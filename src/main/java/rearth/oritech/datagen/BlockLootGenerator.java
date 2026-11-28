@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
 import net.minecraft.world.level.storage.loot.predicates.BonusLevelTableCondition;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePrope
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import rearth.oritech.block.logistics.PipeCoreBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.util.NbtBlockLootFunction;
@@ -56,7 +58,6 @@ public class BlockLootGenerator extends BlockLootSubProvider {
                 BlockContent.BLOCK_PLACER_HEAD.get(),
                 BlockContent.INDUSTRIAL_DOOR_HINGE.get(),
                 BlockContent.HANGAR_DOOR_HELPER.get(),
-                BlockContent.PIPE_CORE.get(), // todo
                 BlockContent.FRAME_GANTRY_ARM.get()
         );
 
@@ -99,6 +100,11 @@ public class BlockLootGenerator extends BlockLootSubProvider {
         dropOther(BlockContent.ENERGY_PIPE_CONNECTION.get(), BlockContent.ENERGY_PIPE);
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
+
+        // the shared core provides one item per ribbon and vanilla applies the explosion drop rule
+        var pipeCore = BlockContent.PIPE_CORE.get();
+        add(pipeCore, LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+            .add(applyExplosionDecay(pipeCore, DynamicLoot.dynamicEntry(PipeCoreBlock.PARTS_DROP)))));
 
         dropOther(BlockContent.TAINTED_REFINERY.get(), BlockContent.REFINERY);
 

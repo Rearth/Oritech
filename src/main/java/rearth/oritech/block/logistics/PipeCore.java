@@ -3,7 +3,9 @@ package rearth.oritech.block.logistics;
 import com.mojang.serialization.Codec;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.item.Item;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.init.ItemContent;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -41,6 +43,14 @@ public class PipeCore {
 
         boolean supportsExtraction() {
             return this == ITEM || this == FLUID;
+        }
+
+        Item item() {
+            return switch (this) {
+                case ITEM -> ItemContent.PIPE_PLACER.get();
+                case FLUID -> ItemContent.FLUID_PIPE_PLACER.get();
+                case ENERGY -> ItemContent.ENERGY_PIPE_PLACER.get();
+            };
         }
 
         @Override

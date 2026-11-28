@@ -535,7 +535,7 @@ public final class PipeNetworks extends SavedData {
         if (chunk == null) {
             resolvePipe(level, pos);
         } else if (chunk.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) {
-            updatePipe(level, pipe, false);
+            pipe.refresh(level, this);
         } else if (hasIndexedPipe(pos)) {
             removePipe(pos);
         }
@@ -620,7 +620,7 @@ public final class PipeNetworks extends SavedData {
     // register a loaded pipe with the network even when its saved arms have not changed
     private void reconcilePipe(PipeCoreBlockEntity pipe) {
         var pos = pipe.getBlockPos();
-        if (indexParts(pos, pipe)) queueRefresh(pos);
+        if (indexParts(pos, pipe) || !pipe.hasPipeParts()) queueRefresh(pos);
         else pipe.applyConnections(this, false);
     }
 

@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:dynamic",
+          "functions": [
+            {
+              "function": "minecraft:explosion_decay"
+            }
+          ],
+          "name": "oritech:ribbon_parts"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "oritech:blocks/pipe_core"
+}

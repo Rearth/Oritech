@@ -40,6 +40,9 @@ public final class PipeMovementRenderer {
     private static final double Y_OFFSET = 0.16;
     private static final int MAX_ACTIVE_EFFECTS = 8192;
     private static final int ENERGY_HOLD_TICKS = 8;
+    private static final int CLOCK_RESYNC_TICKS = 3;
+    // give the next pulse time to arrive before the previous tail leaves the inlet
+    private static final int FLUID_DELAY_TICKS = CLOCK_RESYNC_TICKS + 1;
     private static final ContextKey<Frame> FRAME = new ContextKey<>(Oritech.id("ribbon_movements"));
     private static final ArrayDeque<Motion> active = new ArrayDeque<>();
     private static final LinkedHashMap<List<Vec3>, EnergyBeam> energy = new LinkedHashMap<>(16, 0.75f, true);
@@ -93,13 +96,15 @@ public final class PipeMovementRenderer {
         final PipeMovementPayload movement;
         final double[] distances;
         final AABB bounds;
+        final boolean fluid;
         final long start;
         final double travelTime;
         final double duration;
 
-        Motion(PipeMovementPayload movement, long start) {
+        Motion(PipeMovementPayload movement, long clientStart) {
             this.movement = movement;
-            this.start = start;
+            fluid = !movement.fluid().isEmpty();
+            start = fluid ? movement.tick() : clientStart;
             var points = movement.path();
             // save the distance to each bend so we can find where each effect goes
             distances = new double[points.size()];
@@ -114,9 +119,13 @@ public final class PipeMovementRenderer {
             // the original item timing already speeds up on long routes
             // fluid uses the same curve with a shorter trip
             double itemTime = ItemPipeInterfaceEntity.calculatePathLength((int) Math.ceil(length));
-            boolean fluid = !movement.fluid().isEmpty();
             travelTime = fluid ? Math.min(length / 0.65, itemTime * 0.55) : itemTime;
             duration = travelTime + (fluid ? movement.period() : 0);
+        }
+
+        // keep fluid pulses on the same server clock so a clock correction moves them together
+        double age(double now) {
+            return now - start - (fluid ? clockOffset + FLUID_DELAY_TICKS : 0);
         }
 
         // use the item easing curve to start and finish gently without slowing down long trips too much
@@ -166,7 +175,7 @@ public final class PipeMovementRenderer {
 
         // preserve the server spacing between pulses even if two packets arrive in a single client tick
         long offset = level.getGameTime() - movement.tick();
-        if (active.isEmpty() || Math.abs(offset - clockOffset) > 3) clockOffset = offset;
+        if (active.isEmpty() || Math.abs(offset - clockOffset) > CLOCK_RESYNC_TICKS) clockOffset = offset;
         if (active.size() >= MAX_ACTIVE_EFFECTS) active.removeFirst();
         active.addLast(new Motion(movement, movement.tick() + clockOffset));
     }
@@ -180,7 +189,7 @@ public final class PipeMovementRenderer {
         } else if (level != null) {
             long now = level.getGameTime();
             energy.values().removeIf(beam -> beam.tick(now));
-            active.removeIf(motion -> now - motion.start >= motion.duration);
+            active.removeIf(motion -> motion.age(now) >= motion.duration);
         }
     }
 
@@ -196,13 +205,13 @@ public final class PipeMovementRenderer {
         var frustum = event.getFrustum();
 
         for (var motion : active) {
-            double age = now - motion.start;
+            double age = motion.age(now);
             if (age < 0 || age >= motion.duration || !frustum.isVisible(motion.bounds)) continue;
 
-            if (!motion.movement.item().isEmpty()) {
-                extractItem(frame, motion, age);
-            } else if (!motion.movement.fluid().isEmpty()) {
+            if (motion.fluid) {
                 extractFluid(frame, motion, age, fluidScroll);
+            } else {
+                extractItem(frame, motion, age);
             }
         }
 

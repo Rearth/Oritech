@@ -7,7 +7,10 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -31,9 +34,12 @@ import rearth.oritech.block.logistics.PipeNetworks.Port;
 import rearth.oritech.init.BlockEntitiesContent;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
@@ -72,11 +78,34 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     // let the block choose between removing one ribbon and letting vanilla break the whole core
     boolean hasMultipleParts() {
+        return partCount() > 1;
+    }
+
+    private int partCount() {
         var count = 0;
         for (var kind : PipeKind.values()) {
             count += parts.getByKind(kind).size();
         }
-        return count > 1;
+        return count;
+    }
+
+    boolean hasKind(PipeKind kind) {
+        return !parts.getByKind(kind).isEmpty();
+    }
+
+    boolean hasSurfacePart(Direction side) {
+        var position = PartPosition.FromDirection(side);
+        for (var kind : PipeKind.values()) {
+            if (hasPart(kind, position)) return true;
+        }
+        return false;
+    }
+
+    void collectDrops(Consumer<ItemStack> output) {
+        for (var kind : PipeKind.values()) {
+            var count = parts.getByKind(kind).size();
+            if (count > 0) output.accept(new ItemStack(kind.item(), count));
+        }
     }
 
     @Nullable PipeCoreShape.PartHit findHitPart(Vec3 start, Vec3 end) {
@@ -149,10 +178,49 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     // discard energy stored on the removed ribbon so a later part cannot inherit it
     void removePart(PipeKind kind, PartPosition position) {
-        if (parts.getByKind(kind).remove(position) != null) {
-            if (kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
-            updateConnections(true);
+        if (detachPart(kind, position)) updateConnections(true);
+    }
+
+    private boolean detachPart(PipeKind kind, PartPosition position) {
+        if (parts.getByKind(kind).remove(position) == null) return false;
+        if (kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
+        return true;
+    }
+
+    // check the backing faces after the world edit has finished, including edits across chunk borders
+    void refresh(ServerLevel level, PipeNetworks networks) {
+        // an explosion can hit the support and this core in either order
+        // wait for the refresh so the explosion gets to handle its own drops first
+        var unsupported = EnumSet.noneOf(PartPosition.class);
+        for (var side : Direction.values()) {
+            if (!hasSurfacePart(side)) continue;
+            var support = worldPosition.relative(side);
+            var chunk = PipeCoreBlock.getLoadedChunk(level, support);
+            if (chunk != null && !chunk.getBlockState(support).isFaceSturdy(level, support, side.getOpposite())) {
+                unsupported.add(PartPosition.FromDirection(side));
+            }
         }
+
+        int remaining = partCount();
+        for (var position : unsupported) {
+            for (var kind : PipeKind.values()) {
+                if (hasPart(kind, position)) remaining--;
+            }
+        }
+        if (remaining == 0) {
+            // let vanilla drop the saved layout and release any water when the core is gone
+            level.destroyBlock(worldPosition, true);
+            return;
+        }
+
+        for (var kind : PipeKind.values()) {
+            int removed = 0;
+            for (var position : unsupported) {
+                if (detachPart(kind, position)) removed++;
+            }
+            if (removed > 0) Block.popResource(level, worldPosition, new ItemStack(kind.item(), removed));
+        }
+        networks.updatePipe(level, this, !unsupported.isEmpty());
     }
 
     // register this core with the saved network when it becomes available for transfers
@@ -365,6 +433,45 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         if (level instanceof ServerLevel serverLevel) {
             PipeNetworks.get(serverLevel).queueRefresh(worldPosition);
         }
+    }
+
+    // a structure moves the backing faces and port settings along with the blocks around them
+    @Override
+    public void applyStructureRotation(Mirror mirror, Rotation rotation) {
+        if (mirror == Mirror.NONE && rotation == Rotation.NONE) return;
+
+        for (var kind : PipeKind.values()) {
+            var layout = parts.getByKind(kind);
+            if (layout.isEmpty()) continue;
+
+            var original = new EnumMap<>(layout);
+            layout.clear();
+            original.forEach((position, part) -> {
+                // the old connections described the source location, so rebuild them in the new world
+                var rotatedPart = new PipePart();
+                var closedPorts = new EnumMap<Direction, DirectionState>(Direction.class);
+                part.closedPorts.forEach((side, state) -> closedPorts.put(rotation.rotate(mirror.mirror(side)), state));
+                rotatedPart.closedPorts = Map.copyOf(closedPorts);
+                for (var side : part.extractionPorts) rotatedPart.extractionPorts.add(rotation.rotate(mirror.mirror(side)));
+                layout.put(transformPosition(position, mirror, rotation), rotatedPart);
+            });
+        }
+
+        var previousBuffers = new ArrayList<>(energyBuffers.values());
+        energyBuffers.clear();
+        for (var previous : previousBuffers) {
+            var position = transformPosition(previous.port.node().position(), mirror, rotation);
+            var port = new Port(new Node(worldPosition, PipeKind.ENERGY, position), rotation.rotate(mirror.mirror(previous.port.direction())));
+            var buffer = new PipeEnergyBuffer(this, port);
+            buffer.set(previous.getAmountAsInt());
+            energyBuffers.put(port, buffer);
+        }
+        pipeShapes = PipeCoreShape.build(parts);
+    }
+
+    private static PartPosition transformPosition(PartPosition position, Mirror mirror, Rotation rotation) {
+        var surface = PartPosition.ToDirection(position);
+        return surface == null ? PartPosition.CENTER : PartPosition.FromDirection(rotation.rotate(mirror.mirror(surface)));
     }
 
     @Override

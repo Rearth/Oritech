@@ -2,8 +2,12 @@ package rearth.oritech;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ChunkLevel;
+import net.minecraft.server.level.FullChunkStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -17,6 +21,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ChunkTicketLevelUpdatedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -38,7 +43,6 @@ import rearth.oritech.block.entity.interaction.EnergyTransmissionPoleEntity;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
 import rearth.oritech.block.logistics.PipeNetworks;
 import rearth.oritech.block.logistics.PipeToolPreview;
-import rearth.oritech.block.logistics.PipeTransferGameTests;
 import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.init.ModScreens;
 import rearth.oritech.config.OritechConfig;
@@ -79,6 +83,7 @@ public final class Oritech {
         neoEventBus.addListener(this::onLevelTickPos);
         neoEventBus.addListener(this::onNeighborNotify);
         neoEventBus.addListener(this::onChunkLoad);
+        neoEventBus.addListener(this::onChunkTicketLevelUpdated);
         neoEventBus.addListener(this::onPlayerTickPost);
         neoEventBus.addListener(this::onPlayerMinedEvent);
         neoEventBus.addListener(this::onPlayerDamaged);
@@ -87,7 +92,6 @@ public final class Oritech {
         neoEventBus.addListener(LaserMachinePlayer::suppressExperienceDrops);
 
         // registration events
-        PipeTransferGameTests.register(modEventBus);
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(AugmentContent::registerDataPackRegistries);
         modEventBus.addListener(DataMapContent::registerDataMapTypes);
@@ -161,6 +165,17 @@ public final class Oritech {
 
     private void onChunkLoad(ChunkEvent.Load event) {
         if (event.getLevel() instanceof ServerLevel level) PipeNetworks.onChunkLoad(level, event.getChunk());
+    }
+
+    // a chunk that stayed in memory can become accessible again without a chunk load event
+    private void onChunkTicketLevelUpdated(ChunkTicketLevelUpdatedEvent event) {
+        var accessible = ChunkLevel.byStatus(FullChunkStatus.FULL);
+        var holder = event.getChunkHolder();
+        if (event.getOldTicketLevel() <= accessible || event.getNewTicketLevel() > accessible || holder == null) return;
+
+        var chunk = holder.getLatestChunk();
+        if (chunk instanceof LevelChunk loaded) PipeNetworks.onChunkLoad(event.getLevel(), loaded);
+        else if (chunk instanceof ImposterProtoChunk wrapped) PipeNetworks.onChunkLoad(event.getLevel(), wrapped.getWrapped());
     }
 
     private void onLevelTickPos(LevelTickEvent.Post event) {

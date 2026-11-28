@@ -41,6 +41,7 @@ public class Wrench extends Item {
 
         return new Tool(List.of(
                 Tool.Rule.minesAndDrops(HolderSet.direct(
+                        BlockContent.PIPE_CORE,
                         BlockContent.ENERGY_PIPE,
                         BlockContent.SUPERCONDUCTOR,
                         BlockContent.FLUID_PIPE,

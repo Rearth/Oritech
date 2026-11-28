@@ -8,14 +8,18 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.BlockSnapshot;
+import net.neoforged.neoforge.event.EventHooks;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
@@ -121,7 +125,10 @@ public class PipeCoreBlockItem extends BlockItem {
         var level = context.getLevel();
         var player = context.getPlayer();
         if (level instanceof ServerLevel serverLevel) {
-            if (!pipe.addPart(kind, placement.part())) {
+            // filling a slot never changes the block state, so NeoForge cannot capture this placement on its own
+            var snapshot = BlockSnapshot.create(serverLevel.dimension(), serverLevel, pos);
+            if (EventHooks.onBlockPlace(player, snapshot, context.getClickedFace())
+                || level.getBlockEntity(pos) != pipe || !pipe.addPart(kind, placement.part())) {
                 return InteractionResult.FAIL;
             }
 
@@ -173,6 +180,12 @@ public class PipeCoreBlockItem extends BlockItem {
         }
 
         return true;
+    }
+
+    // the item represents one ribbon; pick-block data from a shared core would replace that layout
+    @Override
+    protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, @Nullable Player player, ItemStack stack, BlockState state) {
+        return false;
     }
 
     // check the space taken by this ribbon so a narrow part can fit where a full cube would not

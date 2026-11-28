@@ -1,39 +1,91 @@
 package rearth.oritech.block.logistics;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SimpleWaterloggedBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.level.redstone.Orientation;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.common.CommonHooks;
 import org.jspecify.annotations.Nullable;
+import rearth.oritech.Oritech;
 import rearth.oritech.init.ItemContent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
-public class PipeCoreBlock extends Block implements EntityBlock {
+public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
+    public static final Identifier PARTS_DROP = Oritech.id("ribbon_parts");
 
     public PipeCoreBlock(BlockBehaviour.Properties settings) {
         super(settings.dynamicShape().pushReaction(PushReaction.DESTROY));
+        registerDefaultState(defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(BlockStateProperties.WATERLOGGED);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(BlockStateProperties.WATERLOGGED,
+            context.getLevel().getFluidState(context.getClickedPos()).is(Fluids.WATER));
+    }
+
+    @Override
+    protected FluidState getFluidState(BlockState state) {
+        return state.getValue(BlockStateProperties.WATERLOGGED) ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
+                                     Direction side, BlockPos neighbor, BlockState neighborState, RandomSource random) {
+        if (state.getValue(BlockStateProperties.WATERLOGGED)) {
+            ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        }
+
+        // shape-only updates can also take away a backing face
+        if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe
+            && pipe.hasSurfacePart(side) && !neighborState.isFaceSturdy(level, neighbor, side.getOpposite())) {
+            PipeNetworks.get(serverLevel).queueRefresh(pos);
+        }
+        return super.updateShape(state, level, ticks, pos, side, neighbor, neighborState, random);
     }
 
     @Override
@@ -75,14 +127,26 @@ public class PipeCoreBlock extends Block implements EntityBlock {
         }
     }
 
-    // keep NeoForge neighbor callbacks separate from the block changes that rebuild the arms
+    // the shared block can only tell which items to drop by looking at its layout
     @Override
-    public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
-        super.onNeighborChange(state, level, pos, neighbor);
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PipeCoreBlockEntity pipe) {
+            params.withDynamicDrop(PARTS_DROP, pipe::collectDrops);
+        }
+        return super.getDrops(state, params);
+    }
 
-//        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) {
-//            pipe.updateConnections();
-//        }
+    // the item depends on the ribbon under the crosshair because all three kinds share this block
+    @Override
+    public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData, Player player) {
+        if (level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) {
+            var part = targetedPart(player, pipe);
+            if (part != null) return new ItemStack(part.kind().item());
+            for (var kind : PipeCore.PipeKind.values()) {
+                if (pipe.hasKind(kind)) return new ItemStack(kind.item());
+            }
+        }
+        return ItemStack.EMPTY;
     }
 
     @Override
@@ -94,22 +158,42 @@ public class PipeCoreBlock extends Block implements EntityBlock {
 
         // the server chooses the part and syncs the remaining core to the client
         if (level instanceof ServerLevel serverLevel && player != null) {
-            var start = player.getEyePosition();
-            var end = start.add(player.getViewVector(1).scale(player.blockInteractionRange()));
-            var hit = level.clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-
-            if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pos)) {
-                var part = pipe.findHitPart(start, end);
-                if (part != null) {
-                    pipe.removePart(part.kind(), part.position());
-                    serverLevel.updateNeighborsAt(pos, this);
-                    refreshNearbyPipes(serverLevel, pos);
+            var part = targetedPart(player, pipe);
+            if (part != null) {
+                pipe.removePart(part.kind(), part.position());
+                if (willHarvest && !player.preventsBlockDrops()) {
+                    dropMinedPart(serverLevel, pos, state, pipe, player, toolStack, new ItemStack(part.kind().item()));
                 }
+                serverLevel.updateNeighborsAt(pos, this);
+                refreshNearbyPipes(serverLevel, pos);
             }
         }
 
         // returning false keeps the block and skips the full-block destroy and harvest callbacks
         return false;
+    }
+
+    private static PipeCoreShape.@Nullable PartHit targetedPart(Player player, PipeCoreBlockEntity pipe) {
+        var start = player.getEyePosition();
+        var end = start.add(player.getViewVector(1).scale(player.blockInteractionRange()));
+        var hit = player.level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(pipe.getBlockPos())
+            ? pipe.findHitPart(start, end) : null;
+    }
+
+    // send the usual drop event because vanilla only calls playerDestroy when the whole block is gone
+    private void dropMinedPart(ServerLevel level, BlockPos pos, BlockState state, PipeCoreBlockEntity pipe,
+                               Player player, ItemStack tool, ItemStack stack) {
+        player.awardStat(Stats.BLOCK_MINED.get(this));
+        player.causeFoodExhaustion(0.005F);
+        var drops = new ArrayList<ItemEntity>();
+        if (level.getGameRules().get(GameRules.BLOCK_DROPS) && !level.restoringBlockSnapshots) {
+            var center = Vec3.atCenterOf(pos);
+            var drop = new ItemEntity(level, center.x, center.y, center.z, stack);
+            drop.setDefaultPickUpDelay();
+            drops.add(drop);
+        }
+        CommonHooks.handleBlockDrops(level, pos, state, pipe, drops, player, tool);
     }
 
     static void refreshNearbyPipes(ServerLevel level, BlockPos pos) {
