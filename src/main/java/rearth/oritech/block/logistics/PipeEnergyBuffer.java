@@ -10,6 +10,7 @@ import net.neoforged.neoforge.transfer.transaction.TransactionContext;
 import rearth.oritech.block.logistics.PipeNetworks.Port;
 import rearth.oritech.config.OritechConfig;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
@@ -24,26 +25,29 @@ final class PipeEnergyBuffer extends SimpleEnergyHandler {
         this.port = port;
     }
 
+    // check that this input still belongs to the pipe before accepting a push through a cached handler
     @Override
     public int insert(int amount, TransactionContext transaction) {
-        // A machine may still hold a handler from before a wrench edit or a block entity replacement.
+        // a machine may still hold a handler from before a wrench edit or a block entity replacement
         var part = pipe.getPart(port.node().kind(), port.node().position());
         if (pipe.isRemoved() || pipe.energyBuffers.get(port) != this || part == null
             || part.get(port.direction()) != PipeCore.DirectionState.CONNECTED_MACHINE) return 0;
         return super.insert(amount, transaction);
     }
 
+    // save changes to the input balance and update the list of buffers that have energy to send
     @Override
     protected void onEnergyChanged(int previousAmount) {
-        // A transaction may finish after its ribbon was removed or its saved data replaced.
+        // a transaction may finish after its ribbon was removed or its saved data replaced
         if (pipe.getLevel() instanceof ServerLevel level && !pipe.isRemoved() && pipe.energyBuffers.get(port) == this) {
-            // Mark the chunk dirty without sending shape updates on every push.
+            // mark the chunk dirty without sending shape updates on every push
             level.blockEntityChanged(pipe.getBlockPos());
             PipeNetworks.get(level).transfers.bufferChanged(this);
         }
     }
 
-    static boolean distribute(PipeTransfers.Component component, List<PipeEnergyBuffer> buffers) {
+    // share the buffered energy across the receivers and keep the exact input for each beam
+    static boolean distribute(ServerLevel level, PipeTransfers.Component component, List<PipeEnergyBuffer> buffers) {
         long available = 0;
         var sources = new HashSet<BlockPos>();
         for (var buffer : buffers) {
@@ -51,31 +55,46 @@ final class PipeEnergyBuffer extends SimpleEnergyHandler {
             sources.add(buffer.port.node().pos().relative(buffer.port.direction()));
         }
 
-        // A battery may also accept energy. Don't immediately send its own push back to it.
+        // a battery may also accept energy
+        // don't immediately send its own push back to it
         var receivers = component.receivers.stream().filter(target -> !sources.contains(target.machinePos)).toList();
         if (receivers.isEmpty()) return false;
+
         var remaining = available;
         var start = component.energyCursor % receivers.size();
         component.energyCursor = (start + 1) % receivers.size();
+
+        var visuals = component.hasViewer(level) ? new ArrayList<PipeTransferVisuals.Delivery>() : null;
+        int sourceIndex = 0;
         try (var transaction = Transaction.openRoot()) {
             for (int i = 0; i < receivers.size() && remaining > 0; i++) {
                 var receiver = receivers.get((start + i) % receivers.size());
                 var handler = receiver.energy.getCapability();
                 if (handler == null) continue;
-                // Rejected energy is available to later receivers. Rotate who gets first pick next tick.
+
+                // rejected energy is available to later receivers
+                // rotate who gets first pick next tick
                 var share = Math.ceilDiv(remaining, receivers.size() - i);
-                remaining -= handler.insert((int) Math.min(share, Integer.MAX_VALUE), transaction);
+                int accepted = handler.insert((int) Math.min(share, Integer.MAX_VALUE), transaction);
+                remaining -= accepted;
+
+                // take energy from the inputs in order so each beam can start at the input it used
+                while (accepted > 0) {
+                    if (sourceIndex == buffers.size()) return false;
+                    var buffer = buffers.get(sourceIndex);
+                    int debit = buffer.extract(accepted, transaction);
+                    if (buffer.getAmountAsInt() == 0) sourceIndex++;
+                    else if (debit == 0) return false;
+                    if (debit > 0 && visuals != null) visuals.add(new PipeTransferVisuals.Delivery(buffer.port, receiver.port, null, debit));
+                    accepted -= debit;
+                }
             }
 
-            var moved = available - remaining;
-            if (moved == 0) return false;
-            for (var buffer : buffers) {
-                moved -= buffer.extract((int) Math.min(moved, Integer.MAX_VALUE), transaction);
-                if (moved == 0) break;
-            }
-            if (moved != 0) return false;
+            if (remaining == available) return false;
             transaction.commit();
-            return true;
         }
+
+        if (visuals != null) visuals.forEach(delivery -> delivery.show(level, component, 1));
+        return true;
     }
 }

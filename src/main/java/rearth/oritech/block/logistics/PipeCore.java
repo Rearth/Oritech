@@ -11,7 +11,7 @@ import java.util.Map;
 
 public class PipeCore {
 
-    // each kind has its own set of parts, even when they share a position
+    // each resource kind has its own layout inside the core
     public static class PipeBlockData {
         private final Map<PartPosition, PipePart> itemParts = new EnumMap<>(PartPosition.class);
         private final Map<PartPosition, PipePart> fluidParts = new EnumMap<>(PartPosition.class);
@@ -49,15 +49,13 @@ public class PipeCore {
         }
     }
 
-    // a pipe entity has up to 7 parts per type (e.g. 3 types: item, fluid, energy), meaning up to 21 parts in total
-    // each part has 1 direction state per cardinal direction
-    // state of a single direction of a single part
+    // each ribbon has one arm state per world direction
     public enum DirectionState implements StringRepresentable {
-        NONE, // none is just no state / it not being set
-        CONNECTED,  // connected to a matching pipe part in the neighboring block
-        CONNECTED_EDGE, // connected to a pipe that is "back" by one block relative to the current surface of the part (not possible for center) (outside corner)
-        CONNECTED_INSIDE, // connected from surface to center
-        CONNECTED_CORNER, // for inside connections in the same block space between 2 surfaces (e.g. inside 90 degree angle)
+        NONE,
+        CONNECTED, // straight to the corresponding slot in the neighboring block
+        CONNECTED_EDGE, // wraps around an outside corner of the support block
+        CONNECTED_INSIDE, // connects a surface slot to the center of this core
+        CONNECTED_CORNER, // turns between two perpendicular surfaces inside this core
         CONNECTED_MACHINE; // ends at the neighboring block's capability on the face toward the pipe
 
         public static final Codec<DirectionState> CODEC = StringRepresentable.fromEnum(DirectionState::values);
@@ -68,7 +66,7 @@ public class PipeCore {
         }
     }
 
-    // basically direction but with center
+    // surface slots are named for the direction from the core toward the support
     public enum PartPosition implements StringRepresentable {
         NORTH, EAST, SOUTH, WEST, UP, DOWN, CENTER;
 
@@ -79,7 +77,7 @@ public class PipeCore {
             return name();
         }
 
-        // center  = null
+        // the center has no support direction
         static PartPosition FromDirection(@Nullable Direction direction) {
             return switch (direction) {
                 case NORTH -> NORTH;
@@ -107,10 +105,9 @@ public class PipeCore {
 
     }
 
-    // can be either on a surface (e.g. all 6 cardinal directions) or the center.
     public static class PipePart {
 
-        // These world-space directions contain the connection states after applying wrench settings.
+        // these world-space directions contain the connection states after applying wrench settings
         DirectionState NORTH = DirectionState.NONE;
         DirectionState EAST = DirectionState.NONE;
         DirectionState SOUTH = DirectionState.NONE;
@@ -120,13 +117,13 @@ public class PipeCore {
 
         static final Codec<Map<Direction, DirectionState>> CLOSED_PORTS_CODEC = Codec.unboundedMap(Direction.CODEC, DirectionState.CODEC);
 
-        // Remember which route a closed port had so it can be reopened from either endpoint.
+        // remember which route a closed port had so it can be reopened from either endpoint
         Map<Direction, DirectionState> closedPorts = Map.of();
 
-        // Machine contact geometry is resolved on the server and shared with the client model.
+        // machine contact geometry is resolved on the server and shared with the client model
         Map<Direction, PipeMachineRoute> machineRoutes = Map.of();
 
-        // Keep the setting when a wrench closes the port so reopening restores its mode.
+        // keep the setting when a wrench closes the port so reopening restores its mode
         final EnumSet<Direction> extractionPorts = EnumSet.noneOf(Direction.class);
 
         DirectionState get(Direction direction) {
@@ -159,6 +156,7 @@ public class PipeCore {
             return get(direction) == DirectionState.CONNECTED_MACHINE && extractionPorts.contains(direction);
         }
 
+        // turn old face flags into closed ports before the network finds their matching ends
         static Map<Direction, DirectionState> readLegacyClosedPorts(int mask) {
             if (mask == 0) return Map.of();
             var ports = new EnumMap<Direction, DirectionState>(Direction.class);

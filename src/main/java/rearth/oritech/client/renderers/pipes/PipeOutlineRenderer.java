@@ -1,4 +1,4 @@
-package rearth.oritech.client.renderers;
+package rearth.oritech.client.renderers.pipes;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -54,6 +54,7 @@ public class PipeOutlineRenderer {
 
     private record Preview(BlockPos origin, VoxelShape shape, boolean reopen) {}
 
+    // request a fresh preview when the target changes and keep it current while the player aims
     public static void tick() {
         var minecraft = Minecraft.getInstance();
         var hit = minecraft.hitResult instanceof BlockHitResult blockHit ? blockHit : null;
@@ -65,13 +66,14 @@ public class PipeOutlineRenderer {
             ticksUntilRefresh = 0;
         }
 
-        // Refresh while aiming at the same port because machines can change their capabilities in place.
+        // refresh while aiming at the same port because machines can change their capabilities in place
         if (target != null && ticksUntilRefresh-- <= 0) {
             ClientPacketDistributor.sendToServer(new PipeToolPreview.Request(previewId, target.hand(), hit));
             ticksUntilRefresh = PREVIEW_REFRESH_TICKS - 1;
         }
     }
 
+    // ignore replies for a previous target so a slow response cannot draw in the wrong place
     public static void receivePreview(PipeToolPreview.Outline outline, IPayloadContext context) {
         if (outline.id() != previewId || requestedTarget == null || requestedTarget.level() != context.player().level()) return;
         if (outline.boxes().isEmpty() || !requestedTarget.node().pos().equals(outline.origin())) {
@@ -84,6 +86,7 @@ public class PipeOutlineRenderer {
         preview = new Preview(outline.origin(), shape, outline.reopen());
     }
 
+    // use the held tool and the local hit to decide if a server preview is needed
     private static @Nullable ToolTarget findToolTarget(Minecraft minecraft, BlockHitResult hit) {
         var player = minecraft.player;
         if (player == null || player.isSpectator() || hit.getType() != HitResult.Type.BLOCK || hit.isWorldBorderHit()) return null;
@@ -104,6 +107,7 @@ public class PipeOutlineRenderer {
         return null;
     }
 
+    // show the action a click would take before falling back to the usual ribbon selection
     public static void onExtractBlockOutline(ExtractBlockOutlineRenderStateEvent event) {
         var minecraft = Minecraft.getInstance();
         var hitResult = event.getHitResult();
@@ -144,6 +148,7 @@ public class PipeOutlineRenderer {
         replaceOutline(event, pos, pipe.findHitOutline(start, end), SELECTED_COLOR);
     }
 
+    // draw a placement preview beside the selected block while keeping its normal outline
     private static void addToolOutline(ExtractBlockOutlineRenderStateEvent event, BlockPos pos, VoxelShape shape, int color) {
         event.addCustomRenderer((renderState, buffers, poseStack, translucentPass, levelState) -> {
             if (renderState.isTranslucent() != translucentPass) return false;
@@ -163,6 +168,7 @@ public class PipeOutlineRenderer {
         });
     }
 
+    // draw the chosen arm over the rest of its kind while keeping the high contrast option
     private static void replaceOutline(ExtractBlockOutlineRenderStateEvent event, BlockPos pos, @Nullable HitOutline outline, int selectedColor) {
         var origin = pos.immutable();
         var unselected = outline == null ? List.<OutlineEdge>of() : unselectedEdges(outline.kindShape(), outline.partShape());
@@ -191,6 +197,7 @@ public class PipeOutlineRenderer {
         });
     }
 
+    // draw the selected edges once so they do not overlap the base outline
     private static List<OutlineEdge> unselectedEdges(VoxelShape kindShape, VoxelShape partShape) {
         if (kindShape == partShape) return List.of();
 
@@ -203,7 +210,8 @@ public class PipeOutlineRenderer {
             var edge = OutlineEdge.of(x1, y1, z1, x2, y2, z2);
             var start = edge.start();
 
-            // A kind outline can merge several parts into one edge. Trim only the intervals that the highlight draws.
+            // a kind outline can merge several parts into one edge
+            // trim only the intervals that the highlight draws
             for (var highlight : selected) {
                 if (highlight.start() >= edge.end()) break;
                 if (highlight.end() <= start || !edge.line().equals(highlight.line())) continue;

@@ -10,22 +10,17 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
-import net.minecraft.world.phys.shapes.BooleanOp;
-import net.minecraft.world.phys.shapes.Shapes;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ICapabilityInvalidationListener;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.logistics.PipeCore.DirectionState;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
-import rearth.oritech.block.logistics.PipeCore.PipeBlockData;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCore.PipePart;
 import rearth.oritech.init.BlockContent;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -34,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-// Pipe topology stays in the dimension's saved data when chunks unload.
+// pipe topology stays in the dimension's saved data when chunks unload
 public final class PipeNetworks extends SavedData {
 
     private static final int SAVE_VERSION = 1;
@@ -47,16 +42,17 @@ public final class PipeNetworks extends SavedData {
     ).apply(instance, (version, parts) -> new PipeNetworks(parts)));
     private static final SavedDataType<PipeNetworks> TYPE = new SavedDataType<>(Oritech.id("ribbon_pipe_networks"), PipeNetworks::new, CODEC);
 
-    // Remember every pipe part, even an isolated one, and where each arm points.
-    // Two parts belong to the same network when their arms point back at each other.
+    // remember every pipe part, even an isolated one, and where each arm points
+    // two parts belong to the same network when their arms point back at each other
     private final Map<Node, Connections> parts = new HashMap<>();
-    // Group pipe locations by chunk so loading a chunk doesn't require searching the whole dimension.
+    // group pipe locations by chunk so loading a chunk doesn't require searching the whole dimension
     private final Map<ChunkPos, Set<BlockPos>> positionsByChunk = new HashMap<>();
-    // Collect changed block positions so nearby pipes can be checked together at the end of the tick.
+    // collect changed block positions so nearby pipes can be checked together at the end of the tick
     private final Set<BlockPos> pendingRefresh = new HashSet<>();
-    // Remember newly loaded chunks until their block entities are ready to compare with the saved pipes.
+    // remember newly loaded chunks until their block entities are ready to compare with the saved pipes
     private final Set<ChunkPos> pendingChunks = new HashSet<>();
-    // NeoForge holds weak references to these listeners. Share one across all pipes probing a block.
+    // keep these listeners alive because NeoForge holds weak references
+    // share one across all pipes probing a block
     private final Map<BlockPos, ICapabilityInvalidationListener> machineListeners = new HashMap<>();
 
     final PipeTransfers transfers = new PipeTransfers(this);
@@ -74,10 +70,17 @@ public final class PipeNetworks extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    static @Nullable PipeNetworks getExisting(ServerLevel level) {
+    public static @Nullable PipeNetworks getExisting(ServerLevel level) {
         return level.getDataStorage().get(TYPE);
     }
 
+    // placement can preview the very first ribbon without creating saved data for the level
+    static PipeNetworks forPreview(ServerLevel level) {
+        var networks = getExisting(level);
+        return networks == null ? new PipeNetworks() : networks;
+    }
+
+    // each kind and mounting position is its own graph node, even when several share a block
     public record Node(BlockPos pos, PipeKind kind, PartPosition position) {
         private static final Codec<Node> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             BlockPos.CODEC.fieldOf("pos").forGetter(Node::pos),
@@ -90,6 +93,7 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
+    // the direction points out of the ribbon toward its neighbor or machine face
     public record Port(Node node, Direction direction) {}
 
     private record StoredPart(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
@@ -108,6 +112,7 @@ public final class PipeNetworks extends SavedData {
                                Map<Direction, PipeMachineRoute> machineRoutes) {
         private static final Connections EMPTY = new Connections(Map.of(), Set.of(), Map.of(), Map.of());
 
+        // store the neighboring nodes once so a network search does not have to decode the arms again
         private static Connections of(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
                                       Map<Direction, PipeMachineRoute> machineRoutes) {
             if (directions.isEmpty()) return EMPTY.withClosedPorts(closedPorts);
@@ -124,6 +129,7 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
+    // save the arms and port settings so routes can still use parts in unloaded chunks
     private List<StoredPart> storedParts() {
         return parts.entrySet().stream().map(entry -> {
             var connections = entry.getValue();
@@ -131,6 +137,7 @@ public final class PipeNetworks extends SavedData {
         }).toList();
     }
 
+    // count a link only when both arms agree, which matters while nearby pipes are being updated
     public Set<Node> getConnections(Node node) {
         var connections = new HashSet<Node>();
         for (var target : parts.getOrDefault(node, Connections.EMPTY).targets()) {
@@ -139,7 +146,7 @@ public final class PipeNetworks extends SavedData {
         return Collections.unmodifiableSet(connections);
     }
 
-    // Walk the current component on demand, including its saved parts in unloaded chunks.
+    // walk the current component on demand, including its saved parts in unloaded chunks
     public Set<Node> getNetwork(Node start) {
         if (!parts.containsKey(start)) return Set.of();
 
@@ -173,7 +180,8 @@ public final class PipeNetworks extends SavedData {
         return parts.getOrDefault(node, Connections.EMPTY).machineRoutes();
     }
 
-    Set<Node> getLoadedNodes(ServerLevel level) {
+    // limit the debug overlay to loaded chunks even when the network continues past them
+    public Set<Node> getLoadedNodes(ServerLevel level) {
         var nodes = new HashSet<Node>();
         positionsByChunk.forEach((chunk, positions) -> {
             if (level.getChunkSource().getChunkNow(chunk.x(), chunk.z()) == null) return;
@@ -189,6 +197,7 @@ public final class PipeNetworks extends SavedData {
         return nodes;
     }
 
+    // apply the edited core now so its shape is ready while neighbors wait for the refresh
     void updatePipe(ServerLevel level, PipeCoreBlockEntity pipe, boolean partsChanged) {
         var pos = pipe.getBlockPos();
         if (indexParts(pos, pipe)) queueRefresh(pos);
@@ -196,6 +205,7 @@ public final class PipeNetworks extends SavedData {
         pipe.applyConnections(this, partsChanged);
     }
 
+    // reconcile the saved entries with this core and drop cached transfer state for any removed parts
     private boolean indexParts(BlockPos pos, @Nullable PipeCoreBlockEntity pipe) {
         var changed = false;
         var hasParts = false;
@@ -205,7 +215,7 @@ public final class PipeNetworks extends SavedData {
                 var part = pipe == null ? null : pipe.getPart(kind, slot);
                 if (part != null) {
                     hasParts = true;
-                    // Once indexed, the dimension owns the port settings so an unloaded endpoint can be edited.
+                    // once indexed, the dimension owns the port settings so an unloaded endpoint can be edited
                     changed |= parts.putIfAbsent(node, Connections.EMPTY.withClosedPorts(part.closedPorts)) == null;
                 } else if (parts.remove(node) != null) {
                     transfers.invalidate(node);
@@ -215,6 +225,7 @@ public final class PipeNetworks extends SavedData {
         }
 
         if (changed) {
+            transfers.invalidateRoutes(pos);
             if (hasParts) {
                 indexPosition(pos);
             } else {
@@ -243,6 +254,7 @@ public final class PipeNetworks extends SavedData {
         return positionsByChunk.getOrDefault(ChunkPos.containing(pos), Set.of()).contains(pos);
     }
 
+    // recheck the arms and keep the cached component until a link actually changes
     private void resolvePipe(ServerLevel level, BlockPos pos) {
         if (!hasIndexedPipe(pos)) return;
 
@@ -254,10 +266,11 @@ public final class PipeNetworks extends SavedData {
 
                 var resolved = resolvePorts(level, node, TopologyChange.NONE);
                 if (!previous.directions().equals(resolved.directions()) || !previous.machineRoutes().equals(resolved.machineRoutes())) {
+                    transfers.invalidateRoutes(pos);
                     var updated = Connections.of(node, resolved.directions(), getClosedPorts(node), resolved.machineRoutes());
                     if (!previous.directions().equals(updated.directions())) {
                         transfers.invalidate(node);
-                        // A new reciprocal edge can join a component whose own directions did not change.
+                        // a new link can join another network even if its own arms stayed the same
                         for (var target : updated.targets()) {
                             if (!previous.targets().contains(target)) transfers.invalidate(target);
                         }
@@ -269,9 +282,10 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
-    private record ResolvedPorts(Map<Direction, DirectionState> directions, Map<Direction, PipeMachineRoute> machineRoutes) {}
+    record ResolvedPorts(Map<Direction, DirectionState> directions, Map<Direction, PipeMachineRoute> machineRoutes) {}
 
-    private ResolvedPorts resolvePorts(ServerLevel level, Node node, TopologyChange change) {
+    // use the same connection rules for a real edit and a tool preview
+    ResolvedPorts resolvePorts(ServerLevel level, Node node, TopologyChange change) {
         var directions = new EnumMap<Direction, DirectionState>(Direction.class);
         var machineRoutes = new EnumMap<Direction, PipeMachineRoute>(Direction.class);
         var surface = PartPosition.ToDirection(node.position());
@@ -290,6 +304,7 @@ public final class PipeNetworks extends SavedData {
         return new ResolvedPorts(directions, machineRoutes);
     }
 
+    // find where a side arm meets the machine shape and keep the saved bend if the machine is unloaded
     private @Nullable PipeMachineRoute resolveMachineRoute(ServerLevel level, Port port, Direction surface) {
         var target = port.node().pos().relative(port.direction());
         var chunk = PipeCoreBlock.getLoadedChunk(level, target);
@@ -301,11 +316,12 @@ public final class PipeNetworks extends SavedData {
         return PipeMachineRoute.find(port.node().kind(), surface, port.direction(), shape);
     }
 
+    // find the far arm so a wrench can close or reopen both ends of a link
     private static @Nullable Port linkedPort(Port source, DirectionState state) {
         var target = connectionTarget(source.node(), source.direction(), state);
         if (target == null) return null;
 
-        // At corners, the far arm points along the source ribbon's normal instead of back along the same axis.
+        // at corners, the far arm points along the source ribbon's normal instead of back along the same axis
         var targetDirection = switch (state) {
             case CONNECTED_CORNER -> PartPosition.ToDirection(source.node().position());
             case CONNECTED_EDGE -> PartPosition.ToDirection(source.node().position()).getOpposite();
@@ -318,6 +334,7 @@ public final class PipeNetworks extends SavedData {
         return getClosedPorts(port.node()).get(port.direction());
     }
 
+    // start from the last known route so a closed or unloaded arm can still be checked
     private DirectionState autoDirection(ServerLevel level, Port port, TopologyChange change) {
         var node = port.node();
         var direction = port.direction();
@@ -327,16 +344,19 @@ public final class PipeNetworks extends SavedData {
         return resolveConnection(level, node, direction, previous, change);
     }
 
+    // honor a closed setting from either end of the connection
     private boolean isOpen(Port port, DirectionState state, TopologyChange change) {
         if (change.closedState(port, closedState(port)) != null) return false;
         var target = linkedPort(port, state);
         return target == null || change.closedState(target, closedState(target)) == null;
     }
 
+    // restore the matching closed end when an older save only recorded one side
     private void mirrorClosedPort(ServerLevel level, Port source, DirectionState state) {
         var closed = closedState(source);
         if (closed == null || state == DirectionState.NONE) return;
-        // Older saves record only a closed direction. The first valid route supplies the matching endpoint.
+        // older saves record only a closed direction
+        // the first valid route supplies the matching endpoint
         if (closed == DirectionState.NONE) setClosedPort(source, state);
         else if (closed != state) return;
 
@@ -347,6 +367,7 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
+    // record the wrench setting so it still applies when either end unloads
     private void setClosedPort(Port port, @Nullable DirectionState state) {
         var previous = parts.get(port.node());
         if (previous == null || previous.closedPorts().get(port.direction()) == state) return;
@@ -360,9 +381,10 @@ public final class PipeNetworks extends SavedData {
         setDirty();
     }
 
-    private record PortChange(Port source, @Nullable Port target, DirectionState route, boolean reopen) {}
+    record PortChange(Port source, @Nullable Port target, DirectionState route, boolean reopen) {}
 
-    private @Nullable PortChange getPortChange(Port source) {
+    // find the existing route, including closed arms that no longer show up as graph links
+    @Nullable PortChange getPortChange(Port source) {
         var closed = closedState(source);
         var state = closed != null ? closed : getDirection(source.node(), source.direction());
         if (state == DirectionState.NONE && closed == null) return null;
@@ -375,6 +397,7 @@ public final class PipeNetworks extends SavedData {
         return new PortChange(source, target, state, closed != null);
     }
 
+    // apply one wrench action to both matching ends and refresh the affected pipes
     boolean toggleConnection(ServerLevel level, Port source) {
         var change = getPortChange(source);
         if (change == null) return false;
@@ -386,9 +409,10 @@ public final class PipeNetworks extends SavedData {
         return true;
     }
 
-    private record TopologyChange(@Nullable Node added, @Nullable PortChange ports) {
+    record TopologyChange(@Nullable Node added, @Nullable PortChange ports) {
         private static final TopologyChange NONE = new TopologyChange(null, null);
 
+        // let previews override the saved setting while they check a proposed edit
         private @Nullable DirectionState closedState(Port port, @Nullable DirectionState previous) {
             if (ports != null && (port.equals(ports.source()) || port.equals(ports.target()))) {
                 return ports.reopen() ? null : ports.route();
@@ -397,43 +421,29 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
-    // connection rules (part -> part) based on each part's local position
-    // all routes can only connect parts of the same kind
-    // inside the same blockspace:
-    //   routes can go across inside corners to connect two perpendicular surfaces (e.g. from down to east)
-    //   routes cannot connect opposite surfaces (e.g. from the floor to the ceiling)
-    //   routes can connect from a surface to the center
-    // to neighboring blocks across back edges for surface parts:
-    //   routes can wrap around outside corners if both parts use the same support block
-    //   routes can only wrap around a corner if the block along the straight path has no full-block collision shape
-    // to neighboring blocks for surface parts:
-    //   straight routes can only connect if the neighboring block has a part in the same part position (e.g. if they share a surface)
-    //   straight routes take priority over outside wraps
-    // for center parts:
-    //   routes can connect to neighboring center parts or any surface part within the same blockspace
-
-    // connection rules to machines (part -> machine):
-    // a central part can connect to machines in all 6 directions, if there's no a part of that side
-    // a surface part can connect to machines under it (with a special indicator on the model indicating that "down" direction
-    // a surface part cannot connect directly to machines above it
-    // a surface part can connect to machines next to it (e.g. in the neighboring blockspace) if there's no other pipe part on that side
+    // use a fixed order for this arm so a straight run takes priority over an outside wrap
     private DirectionState resolveConnection(ServerLevel level, Node node, Direction direction, DirectionState previous, TopologyChange change) {
         var surface = PartPosition.ToDirection(node.position());
         var neighbor = node.pos().relative(direction);
+        // a surface ribbon can attach to its support
+        // the opposite arm can only reach the center slot
         if (direction == surface) return resolveMachine(level, node.kind(), neighbor, direction, previous, change);
 
         if (surface != null && direction == surface.getOpposite()) {
             return hasPartAt(level, node.pos(), node.kind(), PartPosition.CENTER, change) ? DirectionState.CONNECTED_INSIDE : DirectionState.NONE;
         }
 
+        // prefer connections inside this core, then straight arms to a matching slot in the next block
         if (hasPartAt(level, node.pos(), node.kind(), PartPosition.FromDirection(direction), change)) {
             return surface == null ? DirectionState.CONNECTED_INSIDE : DirectionState.CONNECTED_CORNER;
         }
 
         if (hasPartAt(level, neighbor, node.kind(), node.position(), change)) return DirectionState.CONNECTED;
 
+        // an outside wrap follows the same support block and needs room in the straight path
         if (surface != null && hasPartAt(level, neighbor.relative(surface), node.kind(), PartPosition.FromDirection(direction.getOpposite()), change)) {
-            // A wrap can cross a third chunk. Keep its last verified choice until the obstruction can be checked.
+            // a wrap can cross a third chunk
+            // keep its last verified choice until the obstruction can be checked
             var chunk = PipeCoreBlock.getLoadedChunk(level, neighbor);
             if (chunk == null && previous == DirectionState.CONNECTED_EDGE) return previous;
             if (chunk != null && (change.added() != null && change.added().pos().equals(neighbor)
@@ -445,17 +455,19 @@ public final class PipeNetworks extends SavedData {
         return resolveMachine(level, node.kind(), neighbor, direction, previous, change);
     }
 
+    // check the facing capability and watch for machines that change it without a block update
     private DirectionState resolveMachine(ServerLevel level, PipeKind kind, BlockPos target, Direction direction, DirectionState previous, TopologyChange change) {
         if (level.isOutsideBuildHeight(target)) return DirectionState.NONE;
         if (change.added() != null && change.added().pos().equals(target)) return DirectionState.NONE;
         var chunk = PipeCoreBlock.getLoadedChunk(level, target);
-        // Keep the last known port for rendering across chunk borders. Check it again when the target loads.
+        // keep the last known port for rendering across chunk borders
+        // check it again when the target loads
         if (chunk == null) return previous == DirectionState.CONNECTED_MACHINE ? previous : DirectionState.NONE;
 
         var state = chunk.getBlockState(target);
         if (state.is(BlockContent.PIPE_CORE.get())) return DirectionState.NONE;
 
-        // Also watch empty faces so a machine can expose a new port without replacing its block.
+        // also watch empty faces so a machine can expose a new port without replacing its block
         if (change == TopologyChange.NONE) machineListeners.computeIfAbsent(target, pos -> {
             var listener = new ICapabilityInvalidationListener() {
                 @Override
@@ -479,6 +491,7 @@ public final class PipeNetworks extends SavedData {
             ? DirectionState.CONNECTED_MACHINE : DirectionState.NONE;
     }
 
+    // check the proposed part first, then use saved data when the chunk cannot be read
     private boolean hasPartAt(ServerLevel level, BlockPos pos, PipeKind kind, PartPosition slot, TopologyChange change) {
         var added = change.added();
         if (added != null && added.kind() == kind && added.position() == slot && added.pos().equals(pos)) return true;
@@ -487,69 +500,8 @@ public final class PipeNetworks extends SavedData {
         return chunk.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe && pipe.hasPart(kind, slot);
     }
 
-    static VoxelShape previewPlacement(ServerLevel level, Node added) {
-        var networks = getExisting(level);
-        if (networks == null) networks = new PipeNetworks();
-        var geometry = networks.previewGeometry(level, added, new TopologyChange(added, null), true);
-        return Shapes.or(geometry, PipeCoreShape.partShape(added.kind(), added.position()));
-    }
-
-    @Nullable WrenchPreview previewWrench(ServerLevel level, Port port) {
-        var change = getPortChange(port);
-        if (change == null) return null;
-
-        var node = port.node();
-        var shape = previewGeometry(level, node, new TopologyChange(null, change), change.reopen());
-        if (shape.isEmpty()) shape = PipeCoreShape.portMarker(node.kind(), node.position(), port.direction());
-        return new WrenchPreview(change.reopen(), shape);
-    }
-
-    record WrenchPreview(boolean reopen, VoxelShape shape) {}
-
-    private VoxelShape previewGeometry(ServerLevel level, Node origin, TopologyChange change, boolean adding) {
-        var positions = new ArrayList<BlockPos>();
-        PipeCoreBlock.forEachNearbyPipePosition(origin.pos(), positions::add);
-        var before = Shapes.empty();
-        var after = Shapes.empty();
-        for (var pos : positions) {
-            var pipe = PipeCoreBlock.getLoadedPipe(level, pos);
-            if (pipe == null && !(change.added() != null && change.added().pos().equals(pos))) continue;
-
-            // Leave nearby block entities untouched. Resolve the hypothetical ports into a temporary layout.
-            var preview = new PipeBlockData();
-            var changed = false;
-            for (var kind : KINDS) {
-                for (var slot : POSITIONS) {
-                    var existing = pipe == null ? null : pipe.getPart(kind, slot);
-                    var node = new Node(pos, kind, slot);
-                    if (existing == null && !node.equals(change.added())) continue;
-                    var part = existing;
-                    if (kind == origin.kind()) {
-                        part = new PipePart();
-                        if (existing == null) changed = true;
-                        else part.extractionPorts.addAll(existing.extractionPorts);
-                        var resolved = resolvePorts(level, node, change);
-                        part.machineRoutes = resolved.machineRoutes();
-                        resolved.directions().forEach(part::set);
-                        if (existing != null) {
-                            changed |= !existing.machineRoutes.equals(part.machineRoutes);
-                            for (var direction : DIRECTIONS) changed |= existing.get(direction) != part.get(direction);
-                        }
-                    }
-                    preview.getByKind(kind).put(slot, part);
-                }
-            }
-
-            var offset = pos.subtract(origin.pos());
-            var oldShape = pipe == null ? Shapes.empty() : pipe.modelShape(origin.kind());
-            var newShape = changed ? PipeCoreShape.modelShape(preview, PipeCoreShape.build(preview), origin.kind()) : oldShape;
-            before = Shapes.or(before, oldShape.move(offset));
-            after = Shapes.or(after, newShape.move(offset));
-        }
-        return adding ? Shapes.join(after, before, BooleanOp.ONLY_FIRST) : Shapes.join(before, after, BooleanOp.ONLY_FIRST);
-    }
-
-    static @Nullable Node connectionTarget(Node node, Direction direction, DirectionState state) {
+    // translate the arm shape into the exact block and slot on the other side
+    public static @Nullable Node connectionTarget(Node node, Direction direction, DirectionState state) {
         var pos = node.pos();
         var kind = node.kind();
         var position = node.position();
@@ -571,11 +523,13 @@ public final class PipeNetworks extends SavedData {
         pendingRefresh.add(pos.immutable());
     }
 
+    // check nearby arms right away when a player needs the updated layout
     void refreshNearby(ServerLevel level, BlockPos pos) {
         PipeCoreBlock.forEachNearbyPipePosition(pos, target -> refreshAt(level, target));
         pendingRefresh.remove(pos);
     }
 
+    // update the live core if it is loaded and keep working from the saved arms if it is unloaded
     private void refreshAt(ServerLevel level, BlockPos pos) {
         var chunk = PipeCoreBlock.getLoadedChunk(level, pos);
         if (chunk == null) {
@@ -587,7 +541,7 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
-    // A neighbor notification can reach the graph even when both saved wrap endpoints are offline.
+    // a neighbor notification can reach the graph even when both saved wrap endpoints are offline
     public static void onNeighborNotify(ServerLevel level, BlockPos pos) {
         var networks = getExisting(level);
         if (networks == null || networks.positionsByChunk.isEmpty()) return;
@@ -604,21 +558,24 @@ public final class PipeNetworks extends SavedData {
         return false;
     }
 
+    // queue a later check so a new chunk can reconnect to the saved network when it is ready
     public static void onChunkLoad(ServerLevel level, ChunkAccess chunk) {
         var networks = getExisting(level);
         if (networks == null) {
             if (chunk.getBlockEntitiesPos().stream().noneMatch(pos -> chunk.getBlockState(pos).is(BlockContent.PIPE_CORE.get()))) return;
             networks = get(level);
         }
-        // The event fires before the chunk is fully available. Reconcile at the end of the level tick.
+        // the event fires before the chunk is fully available
+        // reconcile at the end of the level tick
         networks.pendingChunks.add(chunk.getPos());
     }
 
     void onPipeLoad(PipeCoreBlockEntity pipe) {
-        // A pipe can also be installed into a chunk that is already loaded.
+        // a pipe can also be installed into a chunk that is already loaded
         if (!pendingChunks.contains(ChunkPos.containing(pipe.getBlockPos()))) reconcilePipe(pipe);
     }
 
+    // settle pending edits before any transfers use the graph
     public static void tick(ServerLevel level) {
         var networks = getExisting(level);
         if (networks == null) return;
@@ -626,8 +583,8 @@ public final class PipeNetworks extends SavedData {
         networks.transfers.tick(level);
     }
 
+    // combine chunk and neighbor updates so each affected pipe only needs one refresh pass
     private void refreshPending(ServerLevel level) {
-
         var chunks = Set.copyOf(pendingChunks);
         pendingChunks.clear();
         for (var pos : chunks) {
@@ -648,7 +605,7 @@ public final class PipeNetworks extends SavedData {
     }
 
     private void reconcileChunk(LevelChunk chunk) {
-        // Check both sets to discover old pipes and drop stale records after a rollback or an external edit.
+        // check both sets to discover old pipes and drop stale records after a rollback or an external edit
         var positions = new HashSet<>(positionsByChunk.getOrDefault(chunk.getPos(), Set.of()));
         positions.addAll(chunk.getBlockEntitiesPos());
         for (var pos : positions) {
@@ -660,15 +617,17 @@ public final class PipeNetworks extends SavedData {
         }
     }
 
+    // register a loaded pipe with the network even when its saved arms have not changed
     private void reconcilePipe(PipeCoreBlockEntity pipe) {
         var pos = pipe.getBlockPos();
         if (indexParts(pos, pipe)) queueRefresh(pos);
         else pipe.applyConnections(this, false);
     }
 
+    // recheck pipes near the chunk because a new block can also block an outside corner
     private void collectChunkConnections(ChunkPos chunk, Set<BlockPos> affected) {
-        // Check interior machine ports and both sides of the border when their blocks become available.
-        // The arriving chunk can also contain only the obstruction for a wrap.
+        // check interior machine ports and both sides of the border when their blocks become available
+        // the arriving chunk can also contain only the obstruction for a wrap
         ChunkPos.rangeClosed(chunk, 1).forEach(neighbor -> {
             for (var pos : positionsByChunk.getOrDefault(neighbor, Set.of())) {
                 int x = pos.getX();

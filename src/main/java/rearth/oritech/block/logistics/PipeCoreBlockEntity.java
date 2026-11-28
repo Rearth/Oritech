@@ -34,7 +34,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
 public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
@@ -43,22 +42,26 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     public record ModelPart(PipeKind kind, boolean extractionCollar, List<AABB> boxes) {}
 
-    // position = down means we're talking about the part at the bottom of the current block
+    // the parts are the local layout
+    // rebuild its cached geometry after any change to a part or port
     private final PipeBlockData parts = new PipeBlockData();
 
     private PipeCoreShape.BlockShapes pipeShapes = PipeCoreShape.EMPTY;
+
+    // only energy needs local storage
+    // keep one balance per ingress so a split leaves it on the right ribbon
+    final Map<Port, PipeEnergyBuffer> energyBuffers = new HashMap<>();
+    private boolean registerTransfers = true;
 
     public PipeCoreBlockEntity(BlockPos worldPosition, BlockState blockState) {
         super(BlockEntitiesContent.PIPE_CORE.get(), worldPosition, blockState);
     }
 
-    // Only energy needs local storage. Keep one balance per ingress so a split leaves it on the right ribbon.
-    final Map<Port, PipeEnergyBuffer> energyBuffers = new HashMap<>();
-    private boolean registerTransfers = true;
-
+    // give the machine on this side a buffer on the ribbon it feeds
     @Override
     public @Nullable EnergyHandler getEnergyLookup(@Nullable Direction side) {
         if (side == null || !(level instanceof ServerLevel)) return null;
+
         for (var entry : parts.getByKind(PipeKind.ENERGY).entrySet()) {
             if (entry.getValue().get(side) != DirectionState.CONNECTED_MACHINE) continue;
             var port = new Port(new Node(worldPosition, PipeKind.ENERGY, entry.getKey()), side);
@@ -67,6 +70,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return null;
     }
 
+    // let the block choose between removing one ribbon and letting vanilla break the whole core
     boolean hasMultipleParts() {
         var count = 0;
         for (var kind : PipeKind.values()) {
@@ -91,16 +95,27 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return pipeShapes.isRibbonTop(surface, localHit);
     }
 
-    void forEachPart(PipeKind kind, BiConsumer<PartPosition, PipePart> action) {
-        parts.getByKind(kind).forEach(action);
+    // give the overlay a marker for the body even if this ribbon has no connected arms
+    public @Nullable AABB debugPartBounds(PipeKind kind, PartPosition position) {
+        if (!hasPart(kind, position)) return null;
+
+        var surface = PartPosition.ToDirection(position);
+        return PipeCoreShape.partBox(PipeCoreShape.partCenter(kind, surface), surface);
     }
 
-    List<Vec3> connectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
-        return PipeCoreShape.connectionPath(parts, kind, position, direction, state);
+    public DirectionState getConnectionState(PipeKind kind, PartPosition position, Direction direction) {
+        var part = getPart(kind, position);
+        return part == null ? DirectionState.NONE : part.get(direction);
     }
 
-    List<Vec3> debugConnectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
-        var path = connectionPath(kind, position, direction, state);
+    // the debug overlay follows the model, including its bridge hops
+    public List<Vec3> debugConnectionPath(PipeKind kind, PartPosition position, Direction direction) {
+        return connectionPath(kind, position, direction, getConnectionState(kind, position, direction), true);
+    }
+
+    // extend model paths across joins so the overlay and moving resources can reach the next section
+    List<Vec3> connectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state, boolean bridges) {
+        var path = PipeCoreShape.connectionPath(parts, kind, position, direction, state, bridges);
         if (state == DirectionState.CONNECTED_MACHINE) {
             var part = getPart(kind, position);
             var reach = PipeCoreShape.machineReach(part, PartPosition.ToDirection(position), direction);
@@ -110,9 +125,10 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                 return extended;
             }
         }
+
         if (state != DirectionState.CONNECTED_EDGE) return path;
 
-        // Extend the outside corner until it meets the other ribbon's center line.
+        // extend the outside corner until it meets the other ribbon's center line
         var axis = direction.getAxis();
         var targetCenter = PipeCoreShape.partCenter(kind, direction.getOpposite());
         var end = path.getLast().with(axis, targetCenter.get(axis) + direction.getAxisDirection().getStep());
@@ -121,6 +137,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return extended;
     }
 
+    // refresh the arms and shapes as soon as a new slot is filled
     boolean addPart(PipeKind kind, PartPosition position) {
         if (parts.getByKind(kind).putIfAbsent(position, new PipePart()) != null) {
             return false;
@@ -130,6 +147,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return true;
     }
 
+    // discard energy stored on the removed ribbon so a later part cannot inherit it
     void removePart(PipeKind kind, PartPosition position) {
         if (parts.getByKind(kind).remove(position) != null) {
             if (kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
@@ -137,6 +155,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         }
     }
 
+    // register this core with the saved network when it becomes available for transfers
     @Override
     public void onLoad() {
         super.onLoad();
@@ -145,6 +164,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         }
     }
 
+    // stop using the live ports on unload and remove saved links only when the block is gone
     @Override
     public void setRemoved() {
         super.setRemoved();
@@ -153,8 +173,8 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         registerTransfers = true;
         PipeNetworks.get(serverLevel).transfers.unload(worldPosition);
 
-        // the chunk installs the replacement state before removing the old block entity
-        // during a chunk unload the block state itself is still the pipe core
+        // a replacement already changed the block state
+        // during a chunk unload the core is still present
         var chunk = PipeCoreBlock.getLoadedChunk(serverLevel, worldPosition);
         if (chunk == null || chunk.getBlockState(worldPosition).is(getBlockState().getBlock())) return;
 
@@ -169,6 +189,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return !pipeShapes.outlines().isEmpty();
     }
 
+    // return the selected ribbon and the rest of its kind so the outline can draw them differently
     public @Nullable HitOutline findHitOutline(Vec3 start, Vec3 end) {
         var part = findHitPart(start, end);
         return part == null ? null : outlineFor(part.kind(), PipeCoreShape.modelPartShape(parts, part));
@@ -182,6 +203,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     public record WrenchTarget(Port port, boolean reenable) {}
 
+    // use the hit on the ribbon to pick a port, even when a closed arm is hidden
     public @Nullable WrenchTarget findWrenchTarget(BlockHitResult hit) {
         if (!worldPosition.equals(hit.getBlockPos())) return null;
 
@@ -197,6 +219,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return new WrenchTarget(new Port(new Node(worldPosition, kind, position), direction), getPart(kind, position).isDisabled(direction));
     }
 
+    // resolve the hit on the server before changing either end of the link
     public boolean toggleConnection(BlockHitResult hit) {
         if (!(level instanceof ServerLevel serverLevel)) return false;
 
@@ -208,6 +231,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     public record ExtractionTarget(Port port, boolean extracting, VoxelShape shape) {}
 
+    // pick the machine arm and its marker so the preview and click agree
     public @Nullable ExtractionTarget findExtractionTarget(BlockHitResult hit) {
         if (!worldPosition.equals(hit.getBlockPos())) return null;
 
@@ -225,6 +249,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             PipeCoreShape.extractionMarker(parts, kind, position, direction));
     }
 
+    // update the transfer list and the visible collar together when this port changes mode
     boolean toggleExtraction(Port port) {
         var node = port.node();
         if (!(level instanceof ServerLevel) || !worldPosition.equals(node.pos()) || !node.kind().supportsExtraction()) return false;
@@ -243,7 +268,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return PipeCoreShape.modelShape(parts, pipeShapes, kind);
     }
 
-    // mainly for shape caching
+    // rebuild the local shapes and send the new layout to clients that are watching this block
     private void onPartsChanged() {
         pipeShapes = PipeCoreShape.build(parts);
         setChanged();
@@ -254,6 +279,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         }
     }
 
+    // store the local layout and any energy still waiting at its inputs
     @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
@@ -289,6 +315,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         }
     }
 
+    // rebuild the layout from disk or a client update and let the server recheck the live ports
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
@@ -300,7 +327,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             var kindParts = parts.getByKind(kind);
             kindParts.clear();
 
-            // older saves stored positions directly under parts. Those parts become item pipes.
+            // read parts from older saves as item pipes
             var storedKind = kind == PipeKind.ITEM ? storedParts.child(kind.name()).orElse(storedParts) : storedParts.childOrEmpty(kind.name());
             for (var position : PartPosition.values()) {
                 storedKind.child(position.name()).ifPresent(storedPart -> {
@@ -325,7 +352,8 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
         pipeShapes = PipeCoreShape.build(parts);
 
-        // A part update can arrive without changing the block state. Refresh after reading its data.
+        // a part update can arrive without changing the block state
+        // refresh after reading its data
         if (level != null && level.isClientSide()) {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
@@ -333,7 +361,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
         if (level instanceof ServerLevel) level.invalidateCapabilities(worldPosition);
 
-        // Commands can replace the parts of a core that is already loaded.
+        // commands can replace the parts of a core that is already loaded
         if (level instanceof ServerLevel serverLevel) {
             PipeNetworks.get(serverLevel).queueRefresh(worldPosition);
         }
@@ -343,7 +371,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     public ModelData getModelData() {
         if (!hasPipeParts()) return ModelData.EMPTY;
 
-        // Chunk builders use a snapshot instead of reading the live block entity.
+        // chunk builders use a snapshot instead of reading the live block entity
         return ModelData.of(MODEL_LAYOUT, PipeCoreShape.buildModelLayout(parts, pipeShapes));
     }
 
@@ -361,6 +389,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         updateConnections(false);
     }
 
+    // let the server resolve the links and let the client rebuild shapes from its synced layout
     private void updateConnections(boolean partsChanged) {
         if (level instanceof ServerLevel serverLevel) {
             PipeNetworks.get(serverLevel).updatePipe(serverLevel, this, partsChanged);
@@ -369,7 +398,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         }
     }
 
-    // Keep the live geometry in sync with the saved directions, including arms into unloaded chunks.
+    // keep the live geometry in sync with the saved directions, including arms into unloaded chunks
     void applyConnections(PipeNetworks networks, boolean changed) {
         for (var kind : PipeKind.values()) {
             for (var partEntry : parts.getByKind(kind).entrySet()) {
@@ -380,6 +409,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                     part.closedPorts = closedPorts;
                     changed = true;
                 }
+
                 var machineRoutes = networks.getMachineRoutes(node);
                 if (!part.machineRoutes.equals(machineRoutes)) {
                     part.machineRoutes = machineRoutes;
@@ -399,6 +429,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             networks.transfers.sync(this);
             registerTransfers = false;
         }
+
         if (changed) {
             level.invalidateCapabilities(worldPosition);
             onPartsChanged();

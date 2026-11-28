@@ -35,6 +35,7 @@ import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import rearth.oritech.block.entity.augmenter.PlayerAugments;
 import rearth.oritech.block.logistics.PipeToolPreview;
+import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.cablesurfer.ActiveCableRenderer;
 import rearth.oritech.client.cablesurfer.ClientZiplineHandler;
 import rearth.oritech.client.cablesurfer.ZiplineFxHandler;
@@ -43,9 +44,10 @@ import rearth.oritech.client.model.PipeCoreModel;
 import rearth.oritech.client.renderers.BlockOutlineRenderer;
 import rearth.oritech.client.renderers.OreFinderRenderer;
 import rearth.oritech.client.renderers.MachineOutlineRenderer;
-import rearth.oritech.client.renderers.PipeOutlineRenderer;
 import rearth.oritech.client.renderers.PortableTankItemRenderer;
 import rearth.oritech.client.renderers.ResonatorRenderer;
+import rearth.oritech.client.renderers.pipes.PipeMovementRenderer;
+import rearth.oritech.client.renderers.pipes.PipeOutlineRenderer;
 import rearth.oritech.client.ui.AugmentSelectionScreen;
 import rearth.oritech.client.ui.render.PreviewBlockRenderTypes;
 import rearth.oritech.datagen.*;
@@ -88,6 +90,10 @@ public final class OritechClient {
         neoEventBus.addListener(this::onMouseClicked);
         neoEventBus.addListener(this::onBlockOutlinesRendered);
         neoEventBus.addListener(this::onPlayerLoggingIn);
+
+        neoEventBus.addListener(PipeMovementRenderer::tick);
+        neoEventBus.addListener(PipeMovementRenderer::extract);
+        neoEventBus.addListener(PipeMovementRenderer::submit);
 
         // zipline cable rendering uses the split-phase extraction/submission render flow
         neoEventBus.addListener(ActiveCableRenderer::onExtractRenderState);
@@ -248,6 +254,7 @@ public final class OritechClient {
     }
 
     private void registerClientPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(PipeMovementPayload.TYPE, PipeMovementRenderer::receive);
         event.register(PipeToolPreview.Outline.TYPE, PipeOutlineRenderer::receivePreview);
     }
 

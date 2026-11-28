@@ -3,6 +3,7 @@ package rearth.oritech.block.logistics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.ResourceHandler;
@@ -17,11 +18,19 @@ import rearth.oritech.block.logistics.PipeNetworks.Node;
 import rearth.oritech.block.logistics.PipeNetworks.Port;
 import rearth.oritech.config.OritechConfig;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-// Transient state for one level. Only open machine ports need capability caches or transfer work.
+// keep transfer state for the open machine ports in this level
 final class PipeTransfers {
     private final PipeNetworks networks;
+
+    // let each ribbon look up its network without walking all the connections again
     private final Map<Node, Component> components = new HashMap<>();
     private final Map<Port, Endpoint> endpoints = new HashMap<>();
     private final Map<Port, PipeResourceExtractor> extractors = new HashMap<>();
@@ -43,6 +52,7 @@ final class PipeTransfers {
         final BlockCapabilityCache<ResourceHandler<FluidResource>, Direction> fluids;
         final BlockCapabilityCache<EnergyHandler, Direction> energy;
 
+        // cache the capability on the machine side of the shared face for as long as this port stays open
         Endpoint(ServerLevel level, Port port) {
             this.port = port;
             machinePos = port.node().pos().relative(port.direction());
@@ -52,33 +62,58 @@ final class PipeTransfers {
             fluids = kind == PipeKind.FLUID ? BlockCapabilityCache.create(Capabilities.Fluid.BLOCK, level, machinePos, side) : null;
             energy = kind == PipeKind.ENERGY ? BlockCapabilityCache.create(Capabilities.Energy.BLOCK, level, machinePos, side) : null;
         }
-
     }
 
     static final class Component {
         final Set<Node> members;
         final List<Endpoint> receivers;
         final PipeTransferBackoff energyBackoff = backoff(0);
+        final LinkedHashMap<PipeTransferVisuals.Pair, PipeTransferVisuals.Route> routes = new LinkedHashMap<>(16, 0.75f, true);
+        final AABB bounds;
         int energyCursor;
 
-        Component(Set<Node> members, List<Endpoint> receivers) {
+        // keep the receivers and a rough viewing area together so busy pipes can reuse both
+        Component(Node origin, Set<Node> members, List<Endpoint> receivers) {
             this.members = members;
             this.receivers = receivers;
+            var box = new AABB(origin.pos());
+            for (var member : members) box = box.minmax(new AABB(member.pos()));
+            bounds = box;
+        }
+
+        // skip animation work when no player is near this network
+        boolean hasViewer(ServerLevel level) {
+            for (var player : level.players()) {
+                if (bounds.distanceToSqr(player.position()) <= 65 * 65) return true;
+            }
+            return false;
         }
     }
 
+    // drop every lookup for the old component because a changed link can split it in two
     void invalidate(Node node) {
         var old = components.get(node);
         if (old != null) old.members.forEach(components::remove);
     }
 
+    void invalidateRoutes(BlockPos pos) {
+        // machine contact geometry can change without changing the graph edges
+        for (var kind : PipeKind.values()) {
+            for (var slot : PartPosition.values()) {
+                var component = components.get(new Node(pos, kind, slot));
+                if (component != null) component.routes.clear();
+            }
+        }
+    }
+
     private record MachineFace(BlockPos pos, Direction side) {}
 
+    // collect the receivers once per network and rebuild the list when its ports change
     private Component component(Node node) {
         var existing = components.get(node);
         if (existing != null) return existing;
 
-        // Walk saved intermediate ribbons, but only loaded pipe entities register machine endpoints.
+        // walk saved intermediate ribbons, but only loaded pipe entities register machine endpoints
         var members = networks.getNetwork(node);
         var receivers = new LinkedHashMap<MachineFace, Endpoint>();
         var extractingFaces = new HashSet<MachineFace>();
@@ -92,9 +127,10 @@ final class PipeTransfers {
                 else receivers.putIfAbsent(face, endpoint);
             }
         }
-        // Several ribbons can meet one machine face. A face being drained is source-only.
+
+        // skip any machine face already used for extraction, even if more ribbons connect to it
         receivers.keySet().removeAll(extractingFaces);
-        var result = new Component(members, List.copyOf(receivers.values()));
+        var result = new Component(node, members, List.copyOf(receivers.values()));
         for (var member : members) components.put(member, result);
         return result;
     }
@@ -107,6 +143,7 @@ final class PipeTransfers {
         updatePorts(null, pos, null);
     }
 
+    // keep transfer work tied to loaded ports and drop their cached handlers when they close or unload
     private void updatePorts(ServerLevel level, BlockPos pos, PipeCoreBlockEntity pipe) {
         for (var kind : PipeKind.values()) {
             for (var slot : PartPosition.values()) {
@@ -141,21 +178,32 @@ final class PipeTransfers {
         }
     }
 
+    // only keep energy buffers on the tick list while they have something to send
     void bufferChanged(PipeEnergyBuffer buffer) {
         if (buffer.getAmountAsInt() > 0) charged.put(buffer.port, buffer);
         else charged.remove(buffer.port);
     }
 
+    // check the extractors that are due, then handle energy pushed into the network by machines
     void tick(ServerLevel level) {
         var time = level.getGameTime();
-        // Machine callbacks can remove extractors during a transfer. Reuse the snapshot until membership changes.
+        // machine callbacks can remove extractors during a transfer
+        // reuse the snapshot until membership changes
         if (extractorSnapshot == null) extractorSnapshot = List.copyOf(extractors.values());
         for (var extractor : extractorSnapshot) {
             var port = extractor.source.port;
             if (extractor.due(time) && extractors.get(port) == extractor) extractor.transfer(level, component(port.node()));
         }
 
+        distributeEnergy(level, time);
+    }
+
+    // give each network one pass over its receivers, even when many machines push into it
+    private void distributeEnergy(ServerLevel level, long time) {
         if (charged.isEmpty()) return;
+
+        // group the pending pushes before committing any transfer
+        // commits can update the charged map
         var batches = new HashMap<Component, List<PipeEnergyBuffer>>();
         for (var buffer : charged.values()) {
             var component = component(buffer.port.node());
@@ -163,11 +211,12 @@ final class PipeTransfers {
                 batches.computeIfAbsent(component, ignored -> new ArrayList<>()).add(buffer);
             }
         }
+
         for (var entry : batches.entrySet()) {
             var component = entry.getKey();
             var buffers = entry.getValue();
             if (components.get(buffers.getFirst().port.node()) != component) continue;
-            var moved = PipeEnergyBuffer.distribute(component, buffers);
+            var moved = PipeEnergyBuffer.distribute(level, component, buffers);
             component.energyBackoff.recordAttempt(time, 1, moved);
         }
     }

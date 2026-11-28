@@ -24,9 +24,6 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import rearth.oritech.api.networking.NetworkManager;
-import rearth.oritech.block.logistics.PipeNetworks;
-import rearth.oritech.block.logistics.PipeTransferGameTests;
-import rearth.oritech.block.logistics.PipeToolPreview;
 import rearth.oritech.block.behavior.AcceleratorBlockImpactBehavior;
 import rearth.oritech.block.behavior.EndericLaserBlockBehavior;
 import rearth.oritech.block.behavior.EndericLaserEntityBehavior;
@@ -39,6 +36,10 @@ import rearth.oritech.block.entity.accelerator.AcceleratorParticleLogic;
 import rearth.oritech.block.entity.augmenter.PlayerAugments;
 import rearth.oritech.block.entity.interaction.EnergyTransmissionPoleEntity;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
+import rearth.oritech.block.logistics.PipeNetworks;
+import rearth.oritech.block.logistics.PipeToolPreview;
+import rearth.oritech.block.logistics.PipeTransferGameTests;
+import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.init.ModScreens;
 import rearth.oritech.config.OritechConfig;
 import rearth.oritech.config.OritechStartupConfig;
@@ -206,6 +207,7 @@ public final class Oritech {
         NetworkManager.initClientBound(registrar);
         NetworkManager.initServerBound(registrar);
         PipeToolPreview.register(registrar);
+        registrar.playToClient(PipeMovementPayload.TYPE, PipeMovementPayload.CODEC);
     }
 
     private void loadLevelPipeData(ServerLevel level) {

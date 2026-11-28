@@ -1,4 +1,4 @@
-package rearth.oritech.block.logistics;
+package rearth.oritech.client.renderers.pipes;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,6 +19,8 @@ import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.logistics.PipeCore.DirectionState;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
+import rearth.oritech.block.logistics.PipeCoreBlock;
+import rearth.oritech.block.logistics.PipeNetworks;
 import rearth.oritech.block.logistics.PipeNetworks.Node;
 
 import java.util.ArrayList;
@@ -32,7 +34,7 @@ import java.util.concurrent.CompletableFuture;
 @EventBusSubscriber(modid = Oritech.MOD_ID, value = Dist.CLIENT)
 public final class PipeNetworkDebugRenderer {
 
-    private static final boolean ENABLED = true;
+    private static final boolean ENABLED = false;
     private static final int REFRESH_INTERVAL_TICKS = 5;
     private static final Comparator<Node> NODE_ORDER = Comparator.comparing(Node::pos).thenComparing(Node::kind).thenComparing(Node::position);
 
@@ -44,6 +46,7 @@ public final class PipeNetworkDebugRenderer {
     private PipeNetworkDebugRenderer() {}
 
     @SubscribeEvent
+    // ask the server for a snapshot at intervals so the renderer does not walk the graph each frame
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!ENABLED) return;
         var minecraft = Minecraft.getInstance();
@@ -65,7 +68,8 @@ public final class PipeNetworkDebugRenderer {
         if (ticksUntilRefresh > 0) ticksUntilRefresh--;
         if (ticksUntilRefresh > 0 || pendingSnapshot != null) return;
 
-        // The graph and block entities belong to the server thread. Share only the finished lines.
+        // the graph and block entities belong to the server thread
+        // share only the finished lines
         ticksUntilRefresh = REFRESH_INTERVAL_TICKS;
         var dimension = level.dimension();
         pendingSnapshot = server.submit(() -> buildSnapshot(server.getLevel(dimension))).exceptionally(error -> {
@@ -83,6 +87,7 @@ public final class PipeNetworkDebugRenderer {
         }
     }
 
+    // give each connected network one color and draw only the loaded parts of it
     private static List<LineGizmo> buildSnapshot(@Nullable ServerLevel level) {
         if (level == null) return List.of();
         var networks = PipeNetworks.getExisting(level);
@@ -99,7 +104,7 @@ public final class PipeNetworkDebugRenderer {
 
             var network = networks.getNetwork(node);
             visited.addAll(network);
-            // Use the whole component for its color, including its unloaded sections.
+            // use the whole component for its color, including its unloaded sections
             var color = networkColor(Collections.min(network, NODE_ORDER), usedColors);
             for (var member : network) {
                 if (loaded.contains(member)) drawPart(level, member, networks.getConnections(member), color, lines);
@@ -108,6 +113,7 @@ public final class PipeNetworkDebugRenderer {
         return List.copyOf(lines);
     }
 
+    // pick a stable color from the same node and avoid duplicates in this snapshot
     private static int networkColor(Node node, Set<Integer> usedColors) {
         var seed = (node.pos().asLong() * 31 + node.kind().ordinal()) * 31 + node.position().ordinal();
         var random = RandomSource.create(Mth.murmurHash3Mixer(Long.hashCode(seed)));
@@ -118,30 +124,31 @@ public final class PipeNetworkDebugRenderer {
         return color;
     }
 
+    // draw real network links and machine ports so disconnected arms do not look joined
     private static void drawPart(ServerLevel level, Node node, Set<Node> neighbors, int color, List<LineGizmo> lines) {
         var pipe = PipeCoreBlock.getLoadedPipe(level, node.pos());
         if (pipe == null) return;
-        var part = pipe.getPart(node.kind(), node.position());
-        if (part == null) return;
+        var bounds = pipe.debugPartBounds(node.kind(), node.position());
+        if (bounds == null) return;
 
         var origin = Vec3.atLowerCornerOf(node.pos());
         int firstLine = lines.size();
         for (var direction : Direction.values()) {
-            var state = part.get(direction);
+            var state = pipe.getConnectionState(node.kind(), node.position(), direction);
             var target = PipeNetworks.connectionTarget(node, direction, state);
             if (state != DirectionState.CONNECTED_MACHINE && (target == null || !neighbors.contains(target))) continue;
 
-            var path = pipe.debugConnectionPath(node.kind(), node.position(), direction, state);
+            var path = pipe.debugConnectionPath(node.kind(), node.position(), direction);
             for (int i = 1; i < path.size(); i++) {
                 lines.add(new LineGizmo(origin.add(path.get(i - 1)), origin.add(path.get(i)), color, LineGizmo.DEFAULT_WIDTH));
             }
         }
 
         if (neighbors.isEmpty() && lines.size() == firstLine) {
-            // A single disconnected part is still its own network.
-            var surface = PartPosition.ToDirection(node.position());
-            var center = origin.add(PipeCoreShape.partCenter(node.kind(), surface));
-            var direction = surface != null && surface.getAxis() == Direction.Axis.X ? Direction.SOUTH : Direction.EAST;
+            // a single disconnected part is still its own network
+            var center = origin.add(bounds.getCenter());
+            var position = node.position();
+            var direction = position == PartPosition.EAST || position == PartPosition.WEST ? Direction.SOUTH : Direction.EAST;
             lines.add(new LineGizmo(center.relative(direction, -1 / 16.0), center.relative(direction, 1 / 16.0), color, LineGizmo.DEFAULT_WIDTH));
         }
     }

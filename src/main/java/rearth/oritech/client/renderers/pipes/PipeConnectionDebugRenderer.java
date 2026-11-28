@@ -1,4 +1,4 @@
-package rearth.oritech.block.logistics;
+package rearth.oritech.client.renderers.pipes;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
-import rearth.oritech.block.logistics.PipeCore.PipePart;
+import rearth.oritech.block.logistics.PipeCoreBlockEntity;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -59,6 +59,7 @@ public final class PipeConnectionDebugRenderer {
     }
 
     @SubscribeEvent
+    // drop the old level and its chunks so the overlay cannot carry them into a new world
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (!ENABLED) return;
         if (event.getLevel() instanceof ClientLevel level) {
@@ -71,6 +72,7 @@ public final class PipeConnectionDebugRenderer {
     }
 
     @SubscribeEvent
+    // snapshot the live shapes every few ticks so the overlay can reuse them between frames
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!ENABLED) return;
         var minecraft = Minecraft.getInstance();
@@ -100,7 +102,9 @@ public final class PipeConnectionDebugRenderer {
                             case ENERGY -> 0xFFFFAA00;
                         };
 
-                        pipe.forEachPart(kind, (position, part) -> drawPart(gizmos, origin, pipe, kind, position, part, color));
+                        for (var position : PartPosition.values()) {
+                            drawPart(gizmos, origin, pipe, kind, position, color);
+                        }
                     }
                 }
             }
@@ -115,21 +119,21 @@ public final class PipeConnectionDebugRenderer {
         var minecraft = Minecraft.getInstance();
         if (minecraft.level != snapshotLevel || !minecraft.isSingleplayer()) return;
 
-        // Minecraft's frame collector is active here. Reuse the snapshot until the next client refresh.
+        // the frame collector is active here
+        // reuse the snapshot until the next client refresh
         for (var gizmo : snapshot) {
             Gizmos.addGizmo(gizmo);
         }
     }
 
-    private static void drawPart(List<Gizmo> gizmos, Vec3 origin, PipeCoreBlockEntity pipe, PipeKind kind, PartPosition position, PipePart part, int color) {
-        var surface = PartPosition.ToDirection(position);
-        var center = PipeCoreShape.partCenter(kind, surface);
-        var marker = PipeCoreShape.partBox(center, surface).move(origin);
-        gizmos.add(new CuboidGizmo(marker, GizmoStyle.stroke(color), false));
+    // show the body and each local arm to make model and connection mismatches easier to see
+    private static void drawPart(List<Gizmo> gizmos, Vec3 origin, PipeCoreBlockEntity pipe, PipeKind kind, PartPosition position, int color) {
+        var bounds = pipe.debugPartBounds(kind, position);
+        if (bounds == null) return;
 
+        gizmos.add(new CuboidGizmo(bounds.move(origin), GizmoStyle.stroke(color), false));
         for (var direction : Direction.values()) {
-            var state = part.get(direction);
-            var path = pipe.debugConnectionPath(kind, position, direction, state);
+            var path = pipe.debugConnectionPath(kind, position, direction);
             for (int i = 1; i < path.size(); i++) {
                 line(gizmos, origin.add(path.get(i - 1)), origin.add(path.get(i)), color);
             }

@@ -51,6 +51,7 @@ public final class PipeTransferGameTests {
         return pipe;
     }
 
+    // check the last item slot and a whole bucket of fluid on two ribbons sharing one core
     private static void extraction(GameTestHelper test) {
         var level = test.getLevel();
         var pos = test.absolutePos(new BlockPos(1, 2, 1));
@@ -73,6 +74,7 @@ public final class PipeTransferGameTests {
         });
     }
 
+    // check that energy is shared across receivers and that a split keeps stored energy with its input
     private static void energy(GameTestHelper test) {
         var level = test.getLevel();
         var pos = test.absolutePos(new BlockPos(1, 2, 1));

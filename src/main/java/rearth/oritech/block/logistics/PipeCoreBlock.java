@@ -41,6 +41,7 @@ public class PipeCoreBlock extends Block implements EntityBlock {
         return level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe ? pipe.getPipeShape() : PipeCoreShape.CENTER;
     }
 
+    // share the click rules with the client so it only shows an extraction hint when a click can use it
     public static boolean canToggleExtraction(Player player, BlockPos pos) {
         if (player.isSpectator() || player.isHolding(ItemContent.WRENCH.asItem())) return false;
 
@@ -50,6 +51,7 @@ public class PipeCoreBlock extends Block implements EntityBlock {
             || (main.doesSneakBypassUse(player.level(), pos, player) && off.doesSneakBypassUse(player.level(), pos, player));
     }
 
+    // handle clicks on the local machine port before normal item use can place a ribbon
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!canToggleExtraction(player, pos) || !(level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe)) return InteractionResult.PASS;
@@ -63,7 +65,7 @@ public class PipeCoreBlock extends Block implements EntityBlock {
         return InteractionResult.SUCCESS_SERVER;
     }
 
-    // this is called on normal blockstate changed from the neighboring block(?), e.g. redstone update, block placement, destruction, etc.
+    // recheck the arms when a neighboring block changes
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
@@ -73,7 +75,7 @@ public class PipeCoreBlock extends Block implements EntityBlock {
         }
     }
 
-    // this is a neoforge-added things trigger by blockentities calling setChanges for comparator updates?
+    // keep NeoForge neighbor callbacks separate from the block changes that rebuild the arms
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
@@ -114,11 +116,12 @@ public class PipeCoreBlock extends Block implements EntityBlock {
         PipeNetworks.get(level).refreshNearby(level, pos);
     }
 
-    static @Nullable PipeCoreBlockEntity getLoadedPipe(ServerLevel level, BlockPos pos) {
+    public static @Nullable PipeCoreBlockEntity getLoadedPipe(ServerLevel level, BlockPos pos) {
         var chunk = getLoadedChunk(level, pos);
         return chunk != null && chunk.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe ? pipe : null;
     }
 
+    // read the chunk only if it is already available so a pipe check never loads new terrain
     static @Nullable LevelChunk getLoadedChunk(ServerLevel level, BlockPos pos) {
         return level.getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(pos.getX()), SectionPos.blockToSectionCoord(pos.getZ()));
     }

@@ -39,7 +39,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     private static final ModelState IDENTITY = new ModelState() {};
     private static final Direction[] DIRECTIONS = Direction.values();
 
-    // Chunk rebuilds only need the atlas material from the resource reload.
+    // chunk rebuilds only need the atlas material from the resource reload
     private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
         @Override
         public Vector3fc vector(Vector3fc vector) {
@@ -60,7 +60,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         this.texture = texture;
         material = BakedQuad.MaterialInfo.of(texture, texture.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
 
-        // Each resource reload creates a new model and cache for the current atlas.
+        // each resource reload creates a new model and cache for the current atlas
         bakedLayouts = CacheBuilder.newBuilder()
             .maximumWeight(CACHED_QUAD_LIMIT)
             .weigher((List<ModelPart> layout, SimpleModelWrapper model) -> model.quads().getAll().size())
@@ -71,12 +71,14 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         event.registerModel(Oritech.id("pipe_core"), Unbaked.CODEC);
     }
 
+    // reuse the baked mesh when another core has the same boxes
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> output) {
         var layout = level.getModelData(pos).get(PipeCoreBlockEntity.MODEL_LAYOUT);
         if (layout != null) output.add(bakedLayouts.getUnchecked(layout));
     }
 
+    // turn the shared block entity layout into tinted quads for this texture atlas
     private SimpleModelWrapper bakeLayout(List<ModelPart> layout) {
         var quads = new QuadCollection.Builder();
         for (var part : layout) {
@@ -86,7 +88,8 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
                 var to = new Vector3f((float) (box.maxX * 16), (float) (box.maxY * 16), (float) (box.maxZ * 16));
                 for (var face : DIRECTIONS) {
                     var uv = FaceBakery.defaultFaceUV(from, to, face);
-                    // Outside elbows and machine fittings extend past the block bounds. Keep their UVs in the sprite.
+                    // outside elbows and machine fittings extend past the block bounds
+                    // keep their UVs in the sprite
                     uv = new CuboidFace.UVs(Mth.clamp(uv.minU(), 0, 16), Mth.clamp(uv.minV(), 0, 16),
                         Mth.clamp(uv.maxU(), 0, 16), Mth.clamp(uv.maxV(), 0, 16));
                     quads.addUnculledFace(FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, Quadrant.R0, material, face, IDENTITY, null, faceData));

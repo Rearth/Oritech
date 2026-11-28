@@ -60,9 +60,10 @@ public class PipeCoreBlockItem extends BlockItem {
 
     private record Placement(BlockPos pos, PartPosition part, @Nullable PipeCoreBlockEntity pipe) {}
 
+    // run the normal placement checks for the outline without placing anything
     public @Nullable Node getPlacementTarget(Player player, InteractionHand hand, BlockHitResult hit) {
         var pos = hit.getBlockPos();
-        // The block handles extraction before the held item can place a part.
+        // the block handles extraction before the held item can place a part
         if (player.level().getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe
             && PipeCoreBlock.canToggleExtraction(player, pos) && pipe.findExtractionTarget(hit) != null) return null;
 
@@ -70,6 +71,7 @@ public class PipeCoreBlockItem extends BlockItem {
         return placement == null ? null : new Node(placement.pos(), kind, placement.part());
     }
 
+    // use the original hit to choose between adding to a core and placing a new one
     private @Nullable Placement findPlacement(BlockPlaceContext context, @Nullable BlockPos hitPos) {
         var level = context.getLevel();
         var player = context.getPlayer();
@@ -79,7 +81,7 @@ public class PipeCoreBlockItem extends BlockItem {
             return null;
         }
 
-        // Use the original hit for a ribbon top, before the normal placement context offsets it.
+        // use the original hit for a ribbon top, before the normal placement context offsets it
         if (hitPos != null && level.getBlockEntity(hitPos) instanceof PipeCoreBlockEntity pipe) {
             var localHit = context.getClickLocation().subtract(Vec3.atLowerCornerOf(hitPos));
             if (pipe.isRibbonTop(context.getClickedFace().getOpposite(), localHit)) {
@@ -97,6 +99,7 @@ public class PipeCoreBlockItem extends BlockItem {
             ? new Placement(pos, part, null) : null;
     }
 
+    // check permissions, the slot and the space around it before adding another ribbon
     private @Nullable Placement existingPartPlacement(BlockPlaceContext context, BlockPos pos, PipeCoreBlockEntity pipe, PartPosition part) {
         return !pipe.hasPart(kind, part) && canInteract(context, pos) && canPlacePart(context, pos, part)
             ? new Placement(pos, part, pipe) : null;
@@ -108,6 +111,7 @@ public class PipeCoreBlockItem extends BlockItem {
             && (context.getPlayer() == null || level.mayInteract(context.getPlayer(), pos));
     }
 
+    // reuse vanilla placement for a new core and update the existing core directly for extra ribbons
     private InteractionResult place(BlockPlaceContext context, @Nullable Placement placement) {
         if (placement == null) return InteractionResult.FAIL;
         var pipe = placement.pipe();
@@ -154,7 +158,7 @@ public class PipeCoreBlockItem extends BlockItem {
         var pos = context.getClickedPos();
         if (context.getLevel() instanceof ServerLevel level && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe
             && pipe.addPart(kind, part)) {
-            // NeoForge defers the placement update while capturing, so it will already see the first part
+            // the placement update runs after NeoForge captures the first part
             if (!level.captureBlockSnapshots) {
                 level.updateNeighborsAt(pos, placementState.getBlock());
             }
@@ -171,6 +175,7 @@ public class PipeCoreBlockItem extends BlockItem {
         return true;
     }
 
+    // check the space taken by this ribbon so a narrow part can fit where a full cube would not
     private boolean canPlacePart(UseOnContext context, BlockPos pos, PartPosition part) {
         return context.getLevel().isUnobstructed(null, PipeCoreShape.partShape(kind, part).move(pos));
     }
