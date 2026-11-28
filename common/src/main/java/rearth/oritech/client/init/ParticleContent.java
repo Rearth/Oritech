@@ -14,6 +14,7 @@ import rearth.oritech.Oritech;
 import rearth.oritech.api.networking.NetworkManager;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 public class ParticleContent {
     
@@ -150,19 +151,17 @@ public class ParticleContent {
             diff.x, diff.y, diff.z);
     }
     
-    private static void spawnLineStaggered(ParticleOptions particle, Level world, Vec3 start, Vec3 end, float count, long pauseMillis) {
+    private static void spawnLineStaggered(ParticleOptions particle, Level world, Vec3 start, Vec3 end, int count, long pauseMillis) {
+        var client = Minecraft.getInstance();
         var step = end.subtract(start).scale(1f / count);
-        CompletableFuture.runAsync(() -> {
-            for (int i = 0; i < count; i++) {
-                var pos = start.add(step.scale(i));
-                world.addParticle(particle, pos.x(), pos.y(), pos.z(), 0, 0, 0);
-                try {
-                    Thread.sleep(pauseMillis);
-                } catch (InterruptedException e) {
-                    break;
+        for (int i = 0; i < count; i++) {
+            var pos = start.add(step.scale(i));
+            CompletableFuture.delayedExecutor(i * pauseMillis, TimeUnit.MILLISECONDS, client).execute(() -> {
+                if (client.level == world) {
+                    world.addParticle(particle, pos.x(), pos.y(), pos.z(), 0, 0, 0);
                 }
-            }
-        });
+            });
+        }
     }
     
     // Network payload
