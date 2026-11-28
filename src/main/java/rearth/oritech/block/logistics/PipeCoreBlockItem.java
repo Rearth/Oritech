@@ -3,7 +3,9 @@ package rearth.oritech.block.logistics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -12,6 +14,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.pattern.BlockInWorld;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
@@ -57,8 +60,13 @@ public class PipeCoreBlockItem extends BlockItem {
 
     private record Placement(BlockPos pos, PartPosition part, @Nullable PipeCoreBlockEntity pipe) {}
 
-    public @Nullable Node getPlacementTarget(UseOnContext context) {
-        var placement = findPlacement(new BlockPlaceContext(context), context.getClickedPos());
+    public @Nullable Node getPlacementTarget(Player player, InteractionHand hand, BlockHitResult hit) {
+        var pos = hit.getBlockPos();
+        // The block handles extraction before the held item can place a part.
+        if (player.level().getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe
+            && PipeCoreBlock.canToggleExtraction(player, pos) && pipe.findExtractionTarget(hit) != null) return null;
+
+        var placement = findPlacement(new BlockPlaceContext(player, hand, player.getItemInHand(hand), hit), pos);
         return placement == null ? null : new Node(placement.pos(), kind, placement.part());
     }
 

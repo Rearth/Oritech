@@ -8,7 +8,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -97,7 +96,7 @@ public final class PipeToolPreview {
         if (stack.getItem() instanceof PipeCoreBlockItem item
             && PipeCoreBlock.getLoadedChunk(level, pos.relative(hit.getDirection())) != null
             && PipeCoreBlock.getLoadedChunk(level, pos.relative(hit.getDirection().getOpposite())) != null) {
-            var node = item.getPlacementTarget(new UseOnContext(player, request.hand(), hit));
+            var node = item.getPlacementTarget(player, request.hand(), hit);
             if (node != null) outline = new Outline(request.id(), node.pos(), false, PipeNetworks.previewPlacement(level, node));
         } else if (stack.is(ItemContent.WRENCH)) {
             var pipe = PipeCoreBlock.getLoadedPipe(level, pos);

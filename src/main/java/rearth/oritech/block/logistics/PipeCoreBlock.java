@@ -42,7 +42,7 @@ public class PipeCoreBlock extends Block implements EntityBlock {
     }
 
     public static boolean canToggleExtraction(Player player, BlockPos pos) {
-        if (player.isSpectator() || player.isHolding(stack -> stack.is(ItemContent.WRENCH) || stack.getItem() instanceof PipeCoreBlockItem)) return false;
+        if (player.isSpectator() || player.isHolding(ItemContent.WRENCH.asItem())) return false;
 
         var main = player.getMainHandItem();
         var off = player.getOffhandItem();
@@ -68,8 +68,6 @@ public class PipeCoreBlock extends Block implements EntityBlock {
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, block, orientation, movedByPiston);
 
-        System.out.println("neighbor changed");
-
         if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) {
             pipe.updateConnections();
         }
@@ -79,8 +77,6 @@ public class PipeCoreBlock extends Block implements EntityBlock {
     @Override
     public void onNeighborChange(BlockState state, LevelReader level, BlockPos pos, BlockPos neighbor) {
         super.onNeighborChange(state, level, pos, neighbor);
-
-        System.out.println("on neighbor changed");
 
 //        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) {
 //            pipe.updateConnections();

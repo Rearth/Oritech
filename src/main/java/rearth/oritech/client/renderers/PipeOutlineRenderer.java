@@ -9,7 +9,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -94,7 +93,7 @@ public class PipeOutlineRenderer {
         for (var hand : InteractionHand.values()) {
             var stack = player.getItemInHand(hand);
             if (stack.getItem() instanceof PipeCoreBlockItem item) {
-                var node = item.getPlacementTarget(new UseOnContext(player, hand, hit));
+                var node = item.getPlacementTarget(player, hand, hit);
                 return node == null ? null : new ToolTarget(level, hand, node, null);
             }
             if (stack.is(ItemContent.WRENCH)) {

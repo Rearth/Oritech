@@ -18,7 +18,9 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.model.data.ModelData;
 import net.neoforged.neoforge.model.data.ModelProperty;
+import net.neoforged.neoforge.transfer.energy.EnergyHandler;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.api.transfer.energy.EnergyProvider;
 import rearth.oritech.block.logistics.PipeCore.DirectionState;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
 import rearth.oritech.block.logistics.PipeCore.PipeBlockData;
@@ -29,11 +31,12 @@ import rearth.oritech.block.logistics.PipeNetworks.Port;
 import rearth.oritech.init.BlockEntitiesContent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
 
-public class PipeCoreBlockEntity extends BlockEntity {
+public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     public static final ModelProperty<List<ModelPart>> MODEL_LAYOUT = new ModelProperty<>();
     private static final Codec<List<Direction>> EXTRACTION_PORTS_CODEC = Direction.CODEC.listOf();
@@ -47,6 +50,21 @@ public class PipeCoreBlockEntity extends BlockEntity {
 
     public PipeCoreBlockEntity(BlockPos worldPosition, BlockState blockState) {
         super(BlockEntitiesContent.PIPE_CORE.get(), worldPosition, blockState);
+    }
+
+    // Only energy needs local storage. Keep one balance per ingress so a split leaves it on the right ribbon.
+    final Map<Port, PipeEnergyBuffer> energyBuffers = new HashMap<>();
+    private boolean registerTransfers = true;
+
+    @Override
+    public @Nullable EnergyHandler getEnergyLookup(@Nullable Direction side) {
+        if (side == null || !(level instanceof ServerLevel)) return null;
+        for (var entry : parts.getByKind(PipeKind.ENERGY).entrySet()) {
+            if (entry.getValue().get(side) != DirectionState.CONNECTED_MACHINE) continue;
+            var port = new Port(new Node(worldPosition, PipeKind.ENERGY, entry.getKey()), side);
+            return energyBuffers.computeIfAbsent(port, key -> new PipeEnergyBuffer(this, key)).input;
+        }
+        return null;
     }
 
     boolean hasMultipleParts() {
@@ -114,6 +132,7 @@ public class PipeCoreBlockEntity extends BlockEntity {
 
     void removePart(PipeKind kind, PartPosition position) {
         if (parts.getByKind(kind).remove(position) != null) {
+            if (kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
             updateConnections(true);
         }
     }
@@ -130,6 +149,9 @@ public class PipeCoreBlockEntity extends BlockEntity {
     public void setRemoved() {
         super.setRemoved();
         if (!(level instanceof ServerLevel serverLevel)) return;
+
+        registerTransfers = true;
+        PipeNetworks.get(serverLevel).transfers.unload(worldPosition);
 
         // the chunk installs the replacement state before removing the old block entity
         // during a chunk unload the block state itself is still the pipe core
@@ -212,6 +234,7 @@ public class PipeCoreBlockEntity extends BlockEntity {
         if (part == null || part.get(direction) != DirectionState.CONNECTED_MACHINE) return false;
 
         if (!part.extractionPorts.add(direction)) part.extractionPorts.remove(direction);
+        PipeNetworks.get((ServerLevel) level).transfers.sync(this);
         onPartsChanged();
         return true;
     }
@@ -253,6 +276,10 @@ public class PipeCoreBlockEntity extends BlockEntity {
                     storedPart.store("extraction_ports", EXTRACTION_PORTS_CODEC, List.copyOf(entry.getValue().extractionPorts));
                 }
                 for (var direction : Direction.values()) {
+                    if (kind == PipeKind.ENERGY) {
+                        var buffer = energyBuffers.get(new Port(new Node(worldPosition, kind, entry.getKey()), direction));
+                        if (buffer != null && buffer.getAmountAsInt() > 0) buffer.serialize(storedPart.child("buffer_" + direction.getName()));
+                    }
                     var connection = entry.getValue().get(direction);
                     if (connection != PipeCore.DirectionState.NONE) {
                         storedPart.store(direction.getName(), PipeCore.DirectionState.CODEC, connection);
@@ -265,6 +292,8 @@ public class PipeCoreBlockEntity extends BlockEntity {
     @Override
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
+        registerTransfers = true;
+        energyBuffers.clear();
         var storedParts = input.childOrEmpty("parts");
 
         for (var kind : PipeKind.values()) {
@@ -281,6 +310,12 @@ public class PipeCoreBlockEntity extends BlockEntity {
                     part.machineRoutes = storedPart.read("machine_routes", PipeMachineRoute.ROUTES_CODEC).map(Map::copyOf).orElse(Map.of());
                     if (kind.supportsExtraction()) storedPart.read("extraction_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.extractionPorts::addAll);
                     for (var direction : Direction.values()) {
+                        if (kind == PipeKind.ENERGY) storedPart.child("buffer_" + direction.getName()).ifPresent(saved -> {
+                            var port = new Port(new Node(worldPosition, kind, position), direction);
+                            var buffer = new PipeEnergyBuffer(this, port);
+                            buffer.deserialize(saved);
+                            energyBuffers.put(port, buffer);
+                        });
                         part.set(direction, storedPart.read(direction.getName(), PipeCore.DirectionState.CODEC).orElse(PipeCore.DirectionState.NONE));
                     }
                     kindParts.put(position, part);
@@ -295,6 +330,8 @@ public class PipeCoreBlockEntity extends BlockEntity {
             requestModelDataUpdate();
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+
+        if (level instanceof ServerLevel) level.invalidateCapabilities(worldPosition);
 
         // Commands can replace the parts of a core that is already loaded.
         if (level instanceof ServerLevel serverLevel) {
@@ -358,7 +395,12 @@ public class PipeCoreBlockEntity extends BlockEntity {
             }
         }
 
+        if (changed || registerTransfers) {
+            networks.transfers.sync(this);
+            registerTransfers = false;
+        }
         if (changed) {
+            level.invalidateCapabilities(worldPosition);
             onPartsChanged();
         }
     }

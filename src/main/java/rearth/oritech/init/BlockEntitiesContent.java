@@ -229,6 +229,7 @@ public class BlockEntitiesContent {
     public static final Supplier<BlockEntityType<FluidPipeInterfaceEntity>> FLUID_PIPE = BLOCK_ENTITY_TYPES.register("fluid_pipe", () -> new BlockEntityType<>(FluidPipeInterfaceEntity::new, BlockContent.FLUID_PIPE_CONNECTION.get(), BlockContent.FRAMED_FLUID_PIPE_CONNECTION.get()));
 
 
+    @AssignSidedEnergy
     public static final Supplier<BlockEntityType<PipeCoreBlockEntity>> PIPE_CORE = BLOCK_ENTITY_TYPES.register("pipe_core", () -> new BlockEntityType<>(PipeCoreBlockEntity::new, BlockContent.PIPE_CORE.get()));
 
 

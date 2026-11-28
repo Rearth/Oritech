@@ -6,18 +6,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ICapabilityInvalidationListener;
-import net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent;
-import net.neoforged.neoforge.event.level.ChunkEvent;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.logistics.PipeCore.DirectionState;
@@ -38,7 +35,6 @@ import java.util.Map;
 import java.util.Set;
 
 // Pipe topology stays in the dimension's saved data when chunks unload.
-@EventBusSubscriber(modid = Oritech.MOD_ID)
 public final class PipeNetworks extends SavedData {
 
     private static final int SAVE_VERSION = 1;
@@ -62,6 +58,8 @@ public final class PipeNetworks extends SavedData {
     private final Set<ChunkPos> pendingChunks = new HashSet<>();
     // NeoForge holds weak references to these listeners. Share one across all pipes probing a block.
     private final Map<BlockPos, ICapabilityInvalidationListener> machineListeners = new HashMap<>();
+
+    final PipeTransfers transfers = new PipeTransfers(this);
 
     private PipeNetworks() {}
 
@@ -209,8 +207,9 @@ public final class PipeNetworks extends SavedData {
                     hasParts = true;
                     // Once indexed, the dimension owns the port settings so an unloaded endpoint can be edited.
                     changed |= parts.putIfAbsent(node, Connections.EMPTY.withClosedPorts(part.closedPorts)) == null;
-                } else {
-                    changed |= parts.remove(node) != null;
+                } else if (parts.remove(node) != null) {
+                    transfers.invalidate(node);
+                    changed = true;
                 }
             }
         }
@@ -255,7 +254,15 @@ public final class PipeNetworks extends SavedData {
 
                 var resolved = resolvePorts(level, node, TopologyChange.NONE);
                 if (!previous.directions().equals(resolved.directions()) || !previous.machineRoutes().equals(resolved.machineRoutes())) {
-                    parts.put(node, Connections.of(node, resolved.directions(), getClosedPorts(node), resolved.machineRoutes()));
+                    var updated = Connections.of(node, resolved.directions(), getClosedPorts(node), resolved.machineRoutes());
+                    if (!previous.directions().equals(updated.directions())) {
+                        transfers.invalidate(node);
+                        // A new reciprocal edge can join a component whose own directions did not change.
+                        for (var target : updated.targets()) {
+                            if (!previous.targets().contains(target)) transfers.invalidate(target);
+                        }
+                    }
+                    parts.put(node, updated);
                     setDirty();
                 }
             }
@@ -581,13 +588,10 @@ public final class PipeNetworks extends SavedData {
     }
 
     // A neighbor notification can reach the graph even when both saved wrap endpoints are offline.
-    @SubscribeEvent
-    public static void onNeighborNotify(NeighborNotifyEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+    public static void onNeighborNotify(ServerLevel level, BlockPos pos) {
         var networks = getExisting(level);
         if (networks == null || networks.positionsByChunk.isEmpty()) return;
 
-        var pos = event.getPos();
         if (networks.hasIndexedPipe(pos) || networks.hasAdjacentPipe(pos)) {
             networks.queueRefresh(pos);
         }
@@ -600,18 +604,14 @@ public final class PipeNetworks extends SavedData {
         return false;
     }
 
-    @SubscribeEvent
-    public static void onChunkLoad(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
-
+    public static void onChunkLoad(ServerLevel level, ChunkAccess chunk) {
         var networks = getExisting(level);
         if (networks == null) {
-            var chunk = event.getChunk();
             if (chunk.getBlockEntitiesPos().stream().noneMatch(pos -> chunk.getBlockState(pos).is(BlockContent.PIPE_CORE.get()))) return;
             networks = get(level);
         }
         // The event fires before the chunk is fully available. Reconcile at the end of the level tick.
-        networks.pendingChunks.add(event.getChunk().getPos());
+        networks.pendingChunks.add(chunk.getPos());
     }
 
     void onPipeLoad(PipeCoreBlockEntity pipe) {
@@ -621,25 +621,30 @@ public final class PipeNetworks extends SavedData {
 
     public static void tick(ServerLevel level) {
         var networks = getExisting(level);
-        if (networks == null || (networks.pendingChunks.isEmpty() && networks.pendingRefresh.isEmpty())) return;
+        if (networks == null) return;
+        if (!networks.pendingChunks.isEmpty() || !networks.pendingRefresh.isEmpty()) networks.refreshPending(level);
+        networks.transfers.tick(level);
+    }
 
-        var chunks = Set.copyOf(networks.pendingChunks);
-        networks.pendingChunks.clear();
+    private void refreshPending(ServerLevel level) {
+
+        var chunks = Set.copyOf(pendingChunks);
+        pendingChunks.clear();
         for (var pos : chunks) {
             var chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
-            if (chunk != null) networks.reconcileChunk(chunk);
+            if (chunk != null) reconcileChunk(chunk);
         }
 
         var nearby = new HashSet<BlockPos>();
         for (var pos : chunks) {
-            networks.collectChunkConnections(pos, nearby);
+            collectChunkConnections(pos, nearby);
         }
-        for (var pos : networks.pendingRefresh) {
+        for (var pos : pendingRefresh) {
             PipeCoreBlock.forEachNearbyPipePosition(pos, nearby::add);
         }
-        networks.pendingRefresh.clear();
+        pendingRefresh.clear();
 
-        for (var pos : nearby) networks.refreshAt(level, pos);
+        for (var pos : nearby) refreshAt(level, pos);
     }
 
     private void reconcileChunk(LevelChunk chunk) {

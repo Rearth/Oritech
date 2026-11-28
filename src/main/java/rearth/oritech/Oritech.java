@@ -15,6 +15,8 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -23,6 +25,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.slf4j.Logger;
 import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.block.logistics.PipeNetworks;
+import rearth.oritech.block.logistics.PipeTransferGameTests;
 import rearth.oritech.block.logistics.PipeToolPreview;
 import rearth.oritech.block.behavior.AcceleratorBlockImpactBehavior;
 import rearth.oritech.block.behavior.EndericLaserBlockBehavior;
@@ -73,6 +76,8 @@ public final class Oritech {
         neoEventBus.addListener(this::onServerTickPost);
         neoEventBus.addListener(this::onServerStopped);
         neoEventBus.addListener(this::onLevelTickPos);
+        neoEventBus.addListener(this::onNeighborNotify);
+        neoEventBus.addListener(this::onChunkLoad);
         neoEventBus.addListener(this::onPlayerTickPost);
         neoEventBus.addListener(this::onPlayerMinedEvent);
         neoEventBus.addListener(this::onPlayerDamaged);
@@ -81,6 +86,7 @@ public final class Oritech {
         neoEventBus.addListener(LaserMachinePlayer::suppressExperienceDrops);
 
         // registration events
+        PipeTransferGameTests.register(modEventBus);
         modEventBus.addListener(this::commonSetup);
         modEventBus.addListener(AugmentContent::registerDataPackRegistries);
         modEventBus.addListener(DataMapContent::registerDataMapTypes);
@@ -146,6 +152,14 @@ public final class Oritech {
     private void onServerTickPost(ServerTickEvent.Post event) {
         AcceleratorParticleLogic.onTickEnd();
         ResonatorSearch.tick();
+    }
+
+    private void onNeighborNotify(NeighborNotifyEvent event) {
+        if (event.getLevel() instanceof ServerLevel level) PipeNetworks.onNeighborNotify(level, event.getPos());
+    }
+
+    private void onChunkLoad(ChunkEvent.Load event) {
+        if (event.getLevel() instanceof ServerLevel level) PipeNetworks.onChunkLoad(level, event.getChunk());
     }
 
     private void onLevelTickPos(LevelTickEvent.Post event) {
