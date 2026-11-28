@@ -120,7 +120,8 @@ public class PipeOutlineRenderer {
         if (!(event.getLevel().getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe) || !pipe.hasPipeParts()) return;
 
         if (currentPreview != null && target.wrench() != null) {
-            replaceOutline(event, pos, new HitOutline(pipe.getPipeShape(), currentPreview.shape()), currentPreview.reopen() ? ENABLE_COLOR : DISABLE_COLOR);
+            var outline = pipe.outlineFor(target.wrench().port().node().kind(), currentPreview.shape());
+            replaceOutline(event, pos, outline, currentPreview.reopen() ? ENABLE_COLOR : DISABLE_COLOR);
             return;
         }
 
@@ -129,7 +130,7 @@ public class PipeOutlineRenderer {
             var extraction = pipe.findExtractionTarget(hitResult);
             if (extraction != null) {
                 var color = extraction.extracting() ? STOP_EXTRACTION_COLOR : START_EXTRACTION_COLOR;
-                replaceOutline(event, pos, new HitOutline(pipe.getPipeShape(), extraction.shape()), color);
+                replaceOutline(event, pos, pipe.outlineFor(extraction.port().node().kind(), extraction.shape()), color);
                 return;
             }
         }

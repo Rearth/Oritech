@@ -86,7 +86,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
                 var to = new Vector3f((float) (box.maxX * 16), (float) (box.maxY * 16), (float) (box.maxZ * 16));
                 for (var face : DIRECTIONS) {
                     var uv = FaceBakery.defaultFaceUV(from, to, face);
-                    // Outside elbows extend past the block bounds. Keep their UVs in the sprite.
+                    // Outside elbows and machine fittings extend past the block bounds. Keep their UVs in the sprite.
                     uv = new CuboidFace.UVs(Mth.clamp(uv.minU(), 0, 16), Mth.clamp(uv.minV(), 0, 16),
                         Mth.clamp(uv.maxU(), 0, 16), Mth.clamp(uv.maxV(), 0, 16));
                     quads.addUnculledFace(FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, Quadrant.R0, material, face, IDENTITY, null, faceData));

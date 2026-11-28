@@ -67,7 +67,7 @@ public final class PipeNetworks extends SavedData {
 
     private PipeNetworks(List<StoredPart> savedParts) {
         for (var part : savedParts) {
-            parts.put(part.node(), Connections.of(part.node(), part.directions(), part.closedPorts()));
+            parts.put(part.node(), Connections.of(part.node(), part.directions(), part.closedPorts(), part.machineRoutes()));
             indexPosition(part.node().pos());
         }
     }
@@ -94,36 +94,43 @@ public final class PipeNetworks extends SavedData {
 
     public record Port(Node node, Direction direction) {}
 
-    private record StoredPart(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts) {
+    private record StoredPart(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
+                              Map<Direction, PipeMachineRoute> machineRoutes) {
         private static final Codec<StoredPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Node.CODEC.fieldOf("part").forGetter(StoredPart::node),
             Codec.unboundedMap(Direction.CODEC, DirectionState.CODEC).fieldOf("directions").forGetter(StoredPart::directions),
             PipePart.CLOSED_PORTS_CODEC.optionalFieldOf("closed_ports", Map.of()).forGetter(StoredPart::closedPorts),
+            PipeMachineRoute.ROUTES_CODEC.optionalFieldOf("machine_routes", Map.of()).forGetter(StoredPart::machineRoutes),
             Codec.INT.optionalFieldOf("disabled_directions", 0).forGetter(part -> 0)
-        ).apply(instance, (node, directions, closedPorts, legacyMask) -> new StoredPart(node, directions,
-            closedPorts.isEmpty() ? PipePart.readLegacyClosedPorts(legacyMask) : closedPorts)));
+        ).apply(instance, (node, directions, closedPorts, machineRoutes, legacyMask) -> new StoredPart(node, directions,
+            closedPorts.isEmpty() ? PipePart.readLegacyClosedPorts(legacyMask) : closedPorts, machineRoutes)));
     }
 
-    private record Connections(Map<Direction, DirectionState> directions, Set<Node> targets, Map<Direction, DirectionState> closedPorts) {
-        private static final Connections EMPTY = new Connections(Map.of(), Set.of(), Map.of());
+    private record Connections(Map<Direction, DirectionState> directions, Set<Node> targets, Map<Direction, DirectionState> closedPorts,
+                               Map<Direction, PipeMachineRoute> machineRoutes) {
+        private static final Connections EMPTY = new Connections(Map.of(), Set.of(), Map.of(), Map.of());
 
-        private static Connections of(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts) {
+        private static Connections of(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
+                                      Map<Direction, PipeMachineRoute> machineRoutes) {
             if (directions.isEmpty()) return EMPTY.withClosedPorts(closedPorts);
             var targets = new HashSet<Node>();
             directions.forEach((direction, state) -> {
                 var target = connectionTarget(node, direction, state);
                 if (target != null) targets.add(target);
             });
-            return new Connections(Map.copyOf(directions), Set.copyOf(targets), Map.copyOf(closedPorts));
+            return new Connections(Map.copyOf(directions), Set.copyOf(targets), Map.copyOf(closedPorts), Map.copyOf(machineRoutes));
         }
 
         private Connections withClosedPorts(Map<Direction, DirectionState> ports) {
-            return closedPorts.equals(ports) ? this : new Connections(directions, targets, Map.copyOf(ports));
+            return closedPorts.equals(ports) ? this : new Connections(directions, targets, Map.copyOf(ports), machineRoutes);
         }
     }
 
     private List<StoredPart> storedParts() {
-        return parts.entrySet().stream().map(entry -> new StoredPart(entry.getKey(), entry.getValue().directions(), entry.getValue().closedPorts())).toList();
+        return parts.entrySet().stream().map(entry -> {
+            var connections = entry.getValue();
+            return new StoredPart(entry.getKey(), connections.directions(), connections.closedPorts(), connections.machineRoutes());
+        }).toList();
     }
 
     public Set<Node> getConnections(Node node) {
@@ -162,6 +169,10 @@ public final class PipeNetworks extends SavedData {
 
     Map<Direction, DirectionState> getClosedPorts(Node node) {
         return parts.getOrDefault(node, Connections.EMPTY).closedPorts();
+    }
+
+    Map<Direction, PipeMachineRoute> getMachineRoutes(Node node) {
+        return parts.getOrDefault(node, Connections.EMPTY).machineRoutes();
     }
 
     Set<Node> getLoadedNodes(ServerLevel level) {
@@ -242,19 +253,45 @@ public final class PipeNetworks extends SavedData {
                 var previous = parts.get(node);
                 if (previous == null) continue;
 
-                var directions = new EnumMap<Direction, DirectionState>(Direction.class);
-                for (var direction : DIRECTIONS) {
-                    var port = new Port(node, direction);
-                    var state = autoDirection(level, port, TopologyChange.NONE);
-                    mirrorClosedPort(level, port, state);
-                    if (state != DirectionState.NONE && isOpen(port, state, TopologyChange.NONE)) directions.put(direction, state);
-                }
-                if (!previous.directions().equals(directions)) {
-                    parts.put(node, Connections.of(node, directions, getClosedPorts(node)));
+                var resolved = resolvePorts(level, node, TopologyChange.NONE);
+                if (!previous.directions().equals(resolved.directions()) || !previous.machineRoutes().equals(resolved.machineRoutes())) {
+                    parts.put(node, Connections.of(node, resolved.directions(), getClosedPorts(node), resolved.machineRoutes()));
                     setDirty();
                 }
             }
         }
+    }
+
+    private record ResolvedPorts(Map<Direction, DirectionState> directions, Map<Direction, PipeMachineRoute> machineRoutes) {}
+
+    private ResolvedPorts resolvePorts(ServerLevel level, Node node, TopologyChange change) {
+        var directions = new EnumMap<Direction, DirectionState>(Direction.class);
+        var machineRoutes = new EnumMap<Direction, PipeMachineRoute>(Direction.class);
+        var surface = PartPosition.ToDirection(node.position());
+        for (var direction : DIRECTIONS) {
+            var port = new Port(node, direction);
+            var state = autoDirection(level, port, change);
+            if (change == TopologyChange.NONE) mirrorClosedPort(level, port, state);
+            if (state == DirectionState.NONE || !isOpen(port, state, change)) continue;
+
+            directions.put(direction, state);
+            if (state == DirectionState.CONNECTED_MACHINE && surface != null && direction != surface) {
+                var route = resolveMachineRoute(level, port, surface);
+                if (route != null) machineRoutes.put(direction, route);
+            }
+        }
+        return new ResolvedPorts(directions, machineRoutes);
+    }
+
+    private @Nullable PipeMachineRoute resolveMachineRoute(ServerLevel level, Port port, Direction surface) {
+        var target = port.node().pos().relative(port.direction());
+        var chunk = PipeCoreBlock.getLoadedChunk(level, target);
+        if (chunk == null) return getMachineRoutes(port.node()).get(port.direction());
+
+        var state = chunk.getBlockState(target);
+        var shape = state.getCollisionShape(level, target);
+        if (shape.isEmpty()) shape = state.getShape(level, target);
+        return PipeMachineRoute.find(port.node().kind(), surface, port.direction(), shape);
     }
 
     private static @Nullable Port linkedPort(Port source, DirectionState state) {
@@ -484,12 +521,12 @@ public final class PipeNetworks extends SavedData {
                         part = new PipePart();
                         if (existing == null) changed = true;
                         else part.extractionPorts.addAll(existing.extractionPorts);
-                        for (var direction : DIRECTIONS) {
-                            var port = new Port(node, direction);
-                            var state = autoDirection(level, port, change);
-                            if (state != DirectionState.NONE && !isOpen(port, state, change)) state = DirectionState.NONE;
-                            part.set(direction, state);
-                            if (existing != null && existing.get(direction) != state) changed = true;
+                        var resolved = resolvePorts(level, node, change);
+                        part.machineRoutes = resolved.machineRoutes();
+                        resolved.directions().forEach(part::set);
+                        if (existing != null) {
+                            changed |= !existing.machineRoutes.equals(part.machineRoutes);
+                            for (var direction : DIRECTIONS) changed |= existing.get(direction) != part.get(direction);
                         }
                     }
                     preview.getByKind(kind).put(slot, part);

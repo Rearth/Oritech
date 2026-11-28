@@ -123,6 +123,9 @@ public class PipeCore {
         // Remember which route a closed port had so it can be reopened from either endpoint.
         Map<Direction, DirectionState> closedPorts = Map.of();
 
+        // Machine contact geometry is resolved on the server and shared with the client model.
+        Map<Direction, PipeMachineRoute> machineRoutes = Map.of();
+
         // Keep the setting when a wrench closes the port so reopening restores its mode.
         final EnumSet<Direction> extractionPorts = EnumSet.noneOf(Direction.class);
 

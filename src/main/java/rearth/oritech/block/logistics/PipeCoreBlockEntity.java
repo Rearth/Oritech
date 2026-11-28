@@ -83,6 +83,15 @@ public class PipeCoreBlockEntity extends BlockEntity {
 
     List<Vec3> debugConnectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
         var path = connectionPath(kind, position, direction, state);
+        if (state == DirectionState.CONNECTED_MACHINE) {
+            var part = getPart(kind, position);
+            var reach = PipeCoreShape.machineReach(part, PartPosition.ToDirection(position), direction);
+            if (reach > 0) {
+                var extended = new ArrayList<>(path);
+                extended.add(path.getLast().relative(direction, reach));
+                return extended;
+            }
+        }
         if (state != DirectionState.CONNECTED_EDGE) return path;
 
         // Extend the outside corner until it meets the other ribbon's center line.
@@ -140,10 +149,14 @@ public class PipeCoreBlockEntity extends BlockEntity {
 
     public @Nullable HitOutline findHitOutline(Vec3 start, Vec3 end) {
         var part = findHitPart(start, end);
-        return part == null ? null : new HitOutline(pipeShapes.outlines().get(part.kind()), part.shape());
+        return part == null ? null : outlineFor(part.kind(), PipeCoreShape.modelPartShape(parts, part));
     }
 
     public record HitOutline(VoxelShape kindShape, VoxelShape partShape) {}
+
+    public HitOutline outlineFor(PipeKind kind, VoxelShape selection) {
+        return new HitOutline(modelShape(kind), selection);
+    }
 
     public record WrenchTarget(Port port, boolean reenable) {}
 
@@ -233,6 +246,9 @@ public class PipeCoreBlockEntity extends BlockEntity {
                 if (!entry.getValue().closedPorts.isEmpty()) {
                     storedPart.store("closed_ports", PipePart.CLOSED_PORTS_CODEC, entry.getValue().closedPorts);
                 }
+                if (!entry.getValue().machineRoutes.isEmpty()) {
+                    storedPart.store("machine_routes", PipeMachineRoute.ROUTES_CODEC, entry.getValue().machineRoutes);
+                }
                 if (!entry.getValue().extractionPorts.isEmpty()) {
                     storedPart.store("extraction_ports", EXTRACTION_PORTS_CODEC, List.copyOf(entry.getValue().extractionPorts));
                 }
@@ -262,6 +278,7 @@ public class PipeCoreBlockEntity extends BlockEntity {
                     var part = new PipePart();
                     part.closedPorts = storedPart.read("closed_ports", PipePart.CLOSED_PORTS_CODEC)
                         .map(Map::copyOf).orElseGet(() -> PipePart.readLegacyClosedPorts(storedPart.getIntOr("disabled_directions", 0)));
+                    part.machineRoutes = storedPart.read("machine_routes", PipeMachineRoute.ROUTES_CODEC).map(Map::copyOf).orElse(Map.of());
                     if (kind.supportsExtraction()) storedPart.read("extraction_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.extractionPorts::addAll);
                     for (var direction : Direction.values()) {
                         part.set(direction, storedPart.read(direction.getName(), PipeCore.DirectionState.CODEC).orElse(PipeCore.DirectionState.NONE));
@@ -324,6 +341,11 @@ public class PipeCoreBlockEntity extends BlockEntity {
                 var closedPorts = networks.getClosedPorts(node);
                 if (!part.closedPorts.equals(closedPorts)) {
                     part.closedPorts = closedPorts;
+                    changed = true;
+                }
+                var machineRoutes = networks.getMachineRoutes(node);
+                if (!part.machineRoutes.equals(machineRoutes)) {
+                    part.machineRoutes = machineRoutes;
                     changed = true;
                 }
                 for (var direction : Direction.values()) {

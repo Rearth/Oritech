@@ -28,7 +28,10 @@ final class PipeCoreShape {
     private static final double THICKNESS = 2 / 16.0;
     private static final double MACHINE_COLLAR_MARGIN = 1 / 32.0;
     private static final double EXTRACTION_SLEEVE_LENGTH = 3 / 16.0;
+    private static final double MACHINE_INSERTION = 1 / 16.0;
     private static final double BRIDGE_STEP_LENGTH = 1 / 16.0;
+    private static final double MACHINE_BEND_INSET = 2 / 16.0;
+    private static final double MACHINE_MODEL_OFFSET = 1 / 1024.0;
     private static final double HIT_TOLERANCE = 1e-5;
     private static final PipeKind[] KINDS = PipeKind.values();
     static final VoxelShape CENTER = Shapes.create(partBox(new Vec3(0.5, 0.5, 0.5), null));
@@ -69,7 +72,7 @@ final class PipeCoreShape {
         var layout = new ArrayList<ModelPart>();
         for (var kind : KINDS) {
             if (!shapes.outlines().containsKey(kind)) continue;
-            var model = modelShape(parts, shapes, kind);
+            var model = modelShape(parts, shapes, kind, true);
             var extractingCollars = Shapes.empty();
             for (var entry : parts.getByKind(kind).entrySet()) {
                 var surface = PartPosition.ToDirection(entry.getKey());
@@ -88,26 +91,66 @@ final class PipeCoreShape {
     }
 
     static VoxelShape modelShape(PipeBlockData parts, BlockShapes shapes, PipeKind kind) {
+        return modelShape(parts, shapes, kind, false);
+    }
+
+    private static VoxelShape modelShape(PipeBlockData parts, BlockShapes shapes, PipeKind kind, boolean bakeModel) {
         var model = shapes.outlines().getOrDefault(kind, Shapes.empty());
         for (var hit : shapes.parts()) {
-            if (hit.kind() != kind) continue;
-            var surface = PartPosition.ToDirection(hit.position());
-            if (surface == null) continue;
+            if (hit.kind() == kind) model = Shapes.or(model, modelExtensions(parts, hit, bakeModel));
+        }
+        return model;
+    }
 
-            var part = parts.getByKind(kind).get(hit.position());
-            for (var direction : Direction.values()) {
-                if (part.get(direction) != DirectionState.CONNECTED_EDGE) continue;
+    static VoxelShape modelPartShape(PipeBlockData parts, PartHit hit) {
+        return Shapes.or(hit.shape(), modelExtensions(parts, hit, false));
+    }
 
+    private static VoxelShape modelExtensions(PipeBlockData parts, PartHit hit, boolean bakeModel) {
+        var surface = PartPosition.ToDirection(hit.position());
+
+        var model = Shapes.empty();
+        var part = parts.getByKind(hit.kind()).get(hit.position());
+        for (var direction : Direction.values()) {
+            var state = part.get(direction);
+            if (state == DirectionState.CONNECTED_MACHINE) {
+                model = Shapes.or(model, machineExtension(parts, hit.kind(), hit.position(), surface, direction, part.isExtracting(direction), bakeModel));
+            } else if (state == DirectionState.CONNECTED_EDGE && surface != null && direction.getAxis().ordinal() < surface.getAxis().ordinal()) {
                 // The two ribbons swap axes at the corner. Give the shared elbow to one of them.
-                if (direction.getAxis().ordinal() >= surface.getAxis().ordinal()) continue;
-
-                var start = pointOnFace(partCenter(kind, surface), direction);
+                var start = pointOnFace(partCenter(hit.kind(), surface), direction);
                 var end = start.relative(direction, THICKNESS);
                 model = Shapes.or(model, Shapes.create(pipeBox(start, end, surface, direction.getAxis())));
             }
         }
 
         return model;
+    }
+
+    private static VoxelShape machineExtension(PipeBlockData parts, PipeKind kind, PartPosition position, @Nullable Direction surface, Direction direction,
+                                               boolean extracting, boolean bakeModel) {
+        var reach = machineReach(parts.getByKind(kind).get(position), surface, direction);
+        if (reach == 0) return Shapes.empty();
+
+        var path = connectionPath(parts, kind, position, direction, DirectionState.CONNECTED_MACHINE);
+        if (extracting && direction != surface) return extractionSleeve(path, surface, direction, reach);
+
+        var face = path.getLast();
+        var start = face.relative(direction.getOpposite(), MACHINE_MODEL_OFFSET);
+        var end = face.relative(direction, reach);
+        var axis = direction.getAxis();
+        var box = pipeBox(start, end, surface, axis);
+        // The mesh needs a tiny inset to avoid z-fighting. The outline keeps the arm's full profile across the join.
+        return Shapes.create(bakeModel ? insetMachineFaces(box, axis) : box);
+    }
+
+    static double machineReach(PipePart part, @Nullable Direction surface, Direction direction) {
+        var route = part.machineRoutes.get(direction);
+        return surface != null && direction != surface && route != null && route.stub() ? 0 : MACHINE_INSERTION;
+    }
+
+    private static AABB insetMachineFaces(AABB box, Direction.Axis axis) {
+        var offset = new Vec3(-MACHINE_MODEL_OFFSET, -MACHINE_MODEL_OFFSET, -MACHINE_MODEL_OFFSET).with(axis, 0);
+        return box.inflate(offset.x, offset.y, offset.z);
     }
 
     record BlockShapes(VoxelShape combined, Map<PipeKind, VoxelShape> outlines, List<PartHit> parts) {
@@ -173,35 +216,56 @@ final class PipeCoreShape {
 
         var result = Shapes.empty();
         var path = connectionPath(parts, kind, position, direction, state);
+        var part = parts.getByKind(kind).get(position);
+        var machineBend = state == DirectionState.CONNECTED_MACHINE && surface != null
+            && path.getFirst().get(surface.getAxis()) != path.getLast().get(surface.getAxis());
         for (int i = 1; i < path.size(); i++) {
-            result = Shapes.or(result, Shapes.create(connectionBox(path.get(i - 1), path.get(i), surface, direction)));
+            var start = path.get(i - 1);
+            var end = path.get(i);
+            if (state == DirectionState.CONNECTED_CORNER && i == path.size() - 1) {
+                // Extend past the two center lines so the arms fill the entire square at the corner.
+                end = pointOnFace(end, direction);
+            }
+            // A machine bend uses the ribbon's full thickness. Only the short steps on a bridge are thinner.
+            var box = machineBend && i == path.size() - 2 ? machineRiser(start, end, surface, direction)
+                : connectionBox(start, end, surface, direction);
+            result = Shapes.or(result, Shapes.create(box));
         }
-        if (state == DirectionState.CONNECTED_MACHINE && parts.getByKind(kind).get(position).isExtracting(direction)) {
-            result = Shapes.or(result, extractionSleeve(path, surface, direction));
+        if (state == DirectionState.CONNECTED_MACHINE && part.isExtracting(direction)) {
+            result = Shapes.or(result, extractionSleeve(path, surface, direction, 0));
         }
         return result;
     }
 
     static VoxelShape extractionMarker(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction) {
         var surface = PartPosition.ToDirection(position);
-        if (direction == surface) return machineCollar(kind, surface);
+        if (direction == surface) {
+            return Shapes.or(machineCollar(kind, surface), machineExtension(parts, kind, position, surface, direction, true, false));
+        }
 
         var path = connectionPath(parts, kind, position, direction, DirectionState.CONNECTED_MACHINE);
-        return extractionSleeve(path, surface, direction);
+        return extractionSleeve(path, surface, direction, machineReach(parts.getByKind(kind).get(position), surface, direction));
     }
 
-    private static VoxelShape extractionSleeve(List<Vec3> path, @Nullable Direction surface, Direction direction) {
+    private static VoxelShape extractionSleeve(List<Vec3> path, @Nullable Direction surface, Direction direction, double insertion) {
         var axis = direction.getAxis();
         var end = path.getLast();
         var legStart = path.get(path.size() - 2);
         // Fit the sleeve on the last leg so it stays clear of any bridge that leads into it.
         var length = Math.min(EXTRACTION_SLEEVE_LENGTH, Math.abs(end.get(axis) - legStart.get(axis)));
         var start = end.relative(direction.getOpposite(), length);
+        // Keep a single cross-section through the block boundary so the sleeve has no seam.
+        var box = extractionBox(start, end.relative(direction, insertion), surface, axis);
+        if (surface != null) box = insetMachineFaces(box, axis).expandTowards(Vec3.ZERO.relative(surface, MACHINE_MODEL_OFFSET));
+        return Shapes.create(box);
+    }
+
+    private static AABB extractionBox(Vec3 start, Vec3 end, @Nullable Direction surface, Direction.Axis axis) {
         var margin = MACHINE_COLLAR_MARGIN;
         var padding = new Vec3(margin, margin, margin).with(axis, 0);
         var box = pipeBox(start, end, surface, axis).inflate(padding.x, padding.y, padding.z);
         if (surface != null) box = box.move(Vec3.ZERO.relative(surface.getOpposite(), margin));
-        return Shapes.create(box);
+        return box;
     }
 
     private static VoxelShape machineCollar(PipeKind kind, Direction surface) {
@@ -284,6 +348,12 @@ final class PipeCoreShape {
         return pipeBox(start, end, surface, axis);
     }
 
+    private static AABB machineRiser(Vec3 start, Vec3 end, Direction surface, Direction direction) {
+        var axis = direction.getAxis();
+        var padding = Vec3.ZERO.with(axis, THICKNESS / 2);
+        return pipeBox(start, end, surface, axis).inflate(padding.x, padding.y, padding.z);
+    }
+
     static List<Vec3> connectionPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
         if (state == DirectionState.NONE) return List.of();
 
@@ -292,6 +362,28 @@ final class PipeCoreShape {
         var end = connectionEnd(center, surface, direction, state);
         if (end == null) return List.of();
 
+        if (state == DirectionState.CONNECTED_MACHINE && surface != null && direction != surface) {
+            var route = parts.getByKind(kind).get(position).machineRoutes.get(direction);
+            if (route != null) {
+                if (route.stub()) return List.of(center, center.relative(direction, WIDTH / 2 + BRIDGE_STEP_LENGTH));
+                var normal = surface.getAxis();
+                var height = route.coordinate(surface);
+                if (height != center.get(normal)) {
+                    // Keep the bend inside the pipe block so it remains selectable from the pipe.
+                    var bend = end.relative(direction.getOpposite(), MACHINE_BEND_INSET);
+                    var path = new ArrayList<>(ribbonPath(parts, kind, position, direction, surface, center, bend));
+                    path.add(bend.with(normal, height));
+                    path.add(end.with(normal, height));
+                    return path;
+                }
+            }
+        }
+
+        return ribbonPath(parts, kind, position, direction, surface, center, end);
+    }
+
+    private static List<Vec3> ribbonPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, @Nullable Direction surface,
+                                         Vec3 center, Vec3 end) {
         var axis = direction.getAxis();
         // only surface arms heading toward lower lanes can rise
         if (surface == null || axis == surface.getAxis() || direction.getAxisDirection() == Direction.AxisDirection.POSITIVE) {
@@ -310,6 +402,8 @@ final class PipeCoreShape {
             // surface arms reach the block edge or an inside corner, both beyond every lane
             var lowerState = lowerPart.get(crossDirection);
             if (lowerState == DirectionState.NONE || lowerState == DirectionState.CONNECTED_INSIDE) continue;
+            var lowerRoute = lowerPart.machineRoutes.get(crossDirection);
+            if (lowerRoute != null && lowerRoute.stub()) continue;
 
             var lane = lowerKind.laneCoordinate / 16.0;
             // lanes are one ribbon width apart, so consecutive crossings share a deck
