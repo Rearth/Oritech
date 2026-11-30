@@ -1199,7 +1199,7 @@
   "oritech.configuration.blockBreakSpeed": "Block Break Speed",
   "oritech.configuration.equipmentCharger": "Equipment Charger",
   "oritech.configuration.visualEffects": "Eye candy",
-  "oritech.configuration.visualEffects.tooltip": "Full: all effects. Reduced: fewer particles, core-only beams, no centrifuge splashes. None: no Oritech particles or beams.",
+  "oritech.configuration.visualEffects.tooltip": "Full enables all effects. Reduced uses fewer particles and core-only beams and skips centrifuge splashes. None disables Oritech particles, beams, ribbon pipe contents and contact shadows.",
   "oritech.configuration.showMachinePreview": "Render Multiblock Placement Preview",
   "oritech.configuration.chainSaw": "Chain Saw",
   "oritech.configuration.catalystCostMultiplier": "Catalyst Soul Cost Multiplier",

@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
@@ -21,9 +22,9 @@ import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.entity.pipes.ItemPipeInterfaceEntity;
+import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.init.OritechClientConfig;
-import rearth.oritech.client.renderers.blocks.EndericLaserRenderer;
 import rearth.oritech.client.renderers.util.RenderHelpers;
 import rearth.oritech.util.ColorHelper;
 
@@ -36,49 +37,48 @@ import java.util.List;
 import java.util.Map;
 
 public final class PipeMovementRenderer {
-    // lift all three effects above the opaque ribbon while testing its routing
-    private static final double Y_OFFSET = 0.16;
     private static final int MAX_ACTIVE_EFFECTS = 8192;
     private static final int ENERGY_HOLD_TICKS = 8;
+    private static final float TEXELS_PER_BLOCK = 16;
+    private static final double FLUID_SCROLL_SPEED = 0.06;
+    private static final Identifier ENERGY_TEXTURE = Oritech.id("textures/entity/ribbon_energy_matter.png");
+    // each frame has a one-pixel gutter on either side. the sheet includes the in-between frames.
+    private static final int ENERGY_FRAME_COUNT = 90;
+    private static final int ENERGY_FRAME_WIDTH = 16;
+    private static final int ENERGY_FRAME_STRIDE = ENERGY_FRAME_WIDTH + 2;
+    private static final int ENERGY_SHEET_WIDTH = ENERGY_FRAME_COUNT * ENERGY_FRAME_STRIDE;
     private static final int CLOCK_RESYNC_TICKS = 3;
     // give the next pulse time to arrive before the previous tail leaves the inlet
     private static final int FLUID_DELAY_TICKS = CLOCK_RESYNC_TICKS + 1;
     private static final ContextKey<Frame> FRAME = new ContextKey<>(Oritech.id("ribbon_movements"));
     private static final ArrayDeque<Motion> active = new ArrayDeque<>();
-    private static final LinkedHashMap<List<Vec3>, EnergyBeam> energy = new LinkedHashMap<>(16, 0.75f, true);
+    private static final LinkedHashMap<BeamRoute, EnergyBeam> energy = new LinkedHashMap<>(16, 0.75f, true);
     private static ClientLevel level;
     private static long clockOffset;
 
     private record Item(Vec3 position, ItemStackRenderState model) {}
-    private record BeamSegment(Vec3 start, Vec3 end) {
-        // give the segment the same key in either direction so overlapping beams can share it
-        static BeamSegment of(Vec3 start, Vec3 end) {
-            // routes can share geometry in either direction
-            var direction = end.subtract(start);
-            double sign = direction.x != 0 ? direction.x : direction.y != 0 ? direction.y : direction.z;
-            return sign >= 0 ? new BeamSegment(start, end) : new BeamSegment(end, start);
-        }
-    }
-    private record Stream(Motion motion, int segment, double begin, double end, Vec3 camera, double scroll, TextureAtlasSprite sprite, int tint) {}
+    private record BeamRoute(List<Vec3> path, List<Byte> thinAxes) {}
+    private record Stream(Motion motion, int segment, double begin, double end, double scroll, TextureAtlasSprite sprite, int tint,
+                          boolean capTail, boolean capHead) {}
     // keep the data for this frame separate from the effects that packets update
-    private record Frame(List<Item> items, Map<BeamSegment, Float> beams, Vec3 camera, List<Stream> streams) {}
+    private record Frame(List<Item> items, Map<PipeFillSection, Float> beams, Vec3 camera, List<Stream> streams, int energyFrame) {}
 
     private static final class EnergyBeam {
         final AABB bounds;
-        final List<BeamSegment> segments;
+        final List<PipeFillSection> segments;
         long lastDelivery;
         float target;
         float previous;
         float brightness;
 
         // cache the line segments and bounds so each frame can work from the same route
-        EnergyBeam(List<Vec3> path) {
+        EnergyBeam(BeamRoute route) {
+            var path = route.path;
             var box = new AABB(path.getFirst(), path.getFirst());
-            segments = new ArrayList<>(path.size() - 1);
+            segments = PipeFillSection.build(path, route.thinAxes, PipeKind.ENERGY);
             for (int i = 1; i < path.size(); i++) {
                 var point = path.get(i);
                 box = box.minmax(new AABB(point, point));
-                segments.add(BeamSegment.of(path.get(i - 1), point));
             }
             bounds = box.inflate(0.4);
         }
@@ -95,6 +95,7 @@ public final class PipeMovementRenderer {
     private static final class Motion {
         final PipeMovementPayload movement;
         final double[] distances;
+        final List<PipeFillSection> sections;
         final AABB bounds;
         final boolean fluid;
         final long start;
@@ -106,6 +107,7 @@ public final class PipeMovementRenderer {
             fluid = !movement.fluid().isEmpty();
             start = fluid ? movement.tick() : clientStart;
             var points = movement.path();
+            sections = fluid ? PipeFillSection.build(points, List.of(), PipeKind.FLUID) : List.of();
             // save the distance to each bend so we can find where each effect goes
             distances = new double[points.size()];
             var box = new AABB(points.getFirst(), points.getFirst());
@@ -153,19 +155,20 @@ public final class PipeMovementRenderer {
     // refresh a sustained beam in place and queue each item or fluid pulse with its server timing
     public static void receive(PipeMovementPayload movement, IPayloadContext context) {
         var current = Minecraft.getInstance().level;
-        if (current == null || movement.path().size() < 2) return;
+        if (current == null || !OritechClientConfig.renderEffects() || movement.path().size() < 2) return;
         if (level != current) {
             active.clear();
             energy.clear();
             level = current;
         }
         if (movement.item().isEmpty() && movement.fluid().isEmpty()) {
-            var path = movement.path();
-            var beam = energy.get(path);
+            if (movement.thinAxes().size() != movement.path().size() - 1) return;
+            var route = new BeamRoute(movement.path(), movement.thinAxes());
+            var beam = energy.get(route);
             if (beam == null) {
                 if (energy.size() >= MAX_ACTIVE_EFFECTS) energy.pollFirstEntry();
-                beam = new EnergyBeam(path);
-                energy.put(path, beam);
+                beam = new EnergyBeam(route);
+                energy.put(route, beam);
             }
 
             beam.lastDelivery = current.getGameTime();
@@ -180,28 +183,31 @@ public final class PipeMovementRenderer {
         active.addLast(new Motion(movement, movement.tick() + clockOffset));
     }
 
-    // expire finished effects and clear them when the player leaves the level
+    // expire finished effects and discard them when the player leaves or turns them off
     public static void tick(ClientTickEvent.Post event) {
-        if (level != Minecraft.getInstance().level) {
+        if (level == null) return;
+        if (level != Minecraft.getInstance().level || !OritechClientConfig.renderEffects()) {
             level = null;
             active.clear();
             energy.clear();
-        } else if (level != null) {
-            long now = level.getGameTime();
-            energy.values().removeIf(beam -> beam.tick(now));
-            active.removeIf(motion -> motion.age(now) >= motion.duration);
+            return;
         }
+
+        long now = level.getGameTime();
+        energy.values().removeIf(beam -> beam.tick(now));
+        active.removeIf(motion -> motion.age(now) >= motion.duration);
     }
 
     // work out which effects are visible and prepare their data before the render pass
     public static void extract(ExtractLevelRenderStateEvent event) {
-        if ((active.isEmpty() && energy.isEmpty()) || event.getLevel() != level) return;
+        if ((active.isEmpty() && energy.isEmpty()) || event.getLevel() != level || !OritechClientConfig.renderEffects()) return;
 
-        var camera = event.getCamera().position().subtract(0, Y_OFFSET, 0);
-        var frame = new Frame(new ArrayList<>(), new HashMap<>(), camera, new ArrayList<>());
+        var camera = event.getCamera().position();
         float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        double now = level.getGameTime() + (double) partialTick;
-        double fluidScroll = -(now % 100) * 0.12;
+        long tick = level.getGameTime();
+        double now = tick + (double) partialTick;
+        var frame = new Frame(new ArrayList<>(), new HashMap<>(), camera, new ArrayList<>(), Math.floorMod(tick, ENERGY_FRAME_COUNT));
+        double fluidScroll = -now * FLUID_SCROLL_SPEED;
         var frustum = event.getFrustum();
 
         for (var motion : active) {
@@ -243,7 +249,7 @@ public final class PipeMovementRenderer {
             double end = Math.min(head, motion.distances[i + 1]);
             if (end <= begin) continue;
 
-            frame.streams.add(new Stream(motion, i, begin, end, frame.camera, scroll, sprite, tint));
+            frame.streams.add(new Stream(motion, i, begin, end, scroll, sprite, tint, begin == tail, end == head));
         }
     }
 
@@ -255,7 +261,7 @@ public final class PipeMovementRenderer {
             float light = beam.previous + (beam.brightness - beam.previous) * partialTick;
             if (light <= 0) continue;
 
-            // draw shared segments once using the brightest beam
+            // draw shared segments once at the strongest brightness
             for (var segment : beam.segments) {
                 frame.beams.merge(segment, light, Math::max);
             }
@@ -278,107 +284,111 @@ public final class PipeMovementRenderer {
             pose.popPose();
         }
 
-        if (OritechClientConfig.renderBeams() && !frame.beams.isEmpty()) {
-            collector.submitCustomGeometry(pose, RenderTypes.eyes(EndericLaserRenderer.BEAM_TEXTURE), (snapshot, buffer) -> {
-                frame.beams.forEach((segment, light) -> drawBeam(snapshot, buffer, segment, frame.camera, light));
+        if (!frame.beams.isEmpty()) {
+            // keep the animation frames across U so V can repeat along long runs
+            int frameStart = frame.energyFrame * ENERGY_FRAME_STRIDE + 1;
+            float uCenter = (frameStart + ENERGY_FRAME_WIDTH * 0.5f) / ENERGY_SHEET_WIDTH;
+            collector.submitCustomGeometry(pose, RenderTypes.eyes(ENERGY_TEXTURE), (snapshot, buffer) -> {
+                frame.beams.forEach((section, light) -> drawBeam(snapshot, buffer, section, frame.camera, light, uCenter));
             });
         }
 
         if (!frame.streams.isEmpty()) {
             collector.submitCustomGeometry(pose, Sheets.translucentBlockSheet(), (snapshot, buffer) -> {
-                for (var stream : frame.streams) drawStream(snapshot, buffer, stream);
+                for (var stream : frame.streams) drawStream(snapshot, buffer, frame.camera, stream);
             });
         }
     }
 
-    // face the camera so the bright center and soft edges read as one beam from most angles
-    private static void drawBeam(PoseStack.Pose pose, VertexConsumer buffer, BeamSegment segment, Vec3 camera, float light) {
-        var start = segment.start.subtract(camera);
-        var end = segment.end.subtract(camera);
-        var axis = end.subtract(start);
-        var side = start.add(end).cross(axis).normalize();
-        if (side.lengthSqr() == 0) {
-            // use a sideways axis when the camera looks straight along the beam
-            var reference = Math.abs(axis.y) > Math.abs(axis.x) ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
-            side = axis.cross(reference).normalize();
-        }
+    // every frame uses the same world coordinates along the pipe
+    private static void drawBeam(PoseStack.Pose pose, VertexConsumer buffer, PipeFillSection section, Vec3 camera, float light, float uCenter) {
+        int color = ((int) (light * 255) << 24) | 0xFFFFFF;
+        double start = energyTextureCoordinate(section.start());
+        double end = energyTextureCoordinate(section.end());
+        double tile = Math.floor(start);
 
-        var core = side.scale(0.025 + 0.023 * light);
-        var glow = side.scale(0.13 + 0.05 * light);
-        int bright = beamColor(light, 190, 245, 255);
-        int blue = beamColor(light * 0.65f, 45, 155, 255);
-        // draw the soft glow with flat strips to avoid rotating a pose for each segment
-        beamQuad(pose, buffer, start, end, core.reverse(), core, bright, bright);
-        beamQuad(pose, buffer, start, end, glow.reverse(), core.reverse(), 0, blue);
-        beamQuad(pose, buffer, start, end, core, glow, blue, 0);
+        // crop to the actual face size. the 16-pixel frame already repeats once per block along V.
+        float halfUPerBlock = TEXELS_PER_BLOCK / (2 * ENERGY_SHEET_WIDTH);
+        drawSides(pose, buffer, section.start(), section.end(), camera, color, uCenter,
+            (float) section.width() * halfUPerBlock, (float) section.height() * halfUPerBlock, (float) (start - tile), (float) (end - tile));
     }
 
-    private static int beamColor(float light, int red, int green, int blue) {
-        return ((int) (light * 255) << 24) | (red << 16) | (green << 8) | blue;
+    // opposite corners give the ring center even on a bend
+    private static double energyTextureCoordinate(PipeFillSection.Ring ring) {
+        var a = ring.a();
+        var c = ring.c();
+        return (a.x + a.y + a.z + c.x + c.y + c.z) * 0.5;
     }
 
-    private static void beamQuad(PoseStack.Pose pose, VertexConsumer buffer, Vec3 start, Vec3 end, Vec3 left, Vec3 right, int leftColor, int rightColor) {
-        drawVertex(pose, buffer, start.add(left), leftColor, 0, 0);
-        drawVertex(pose, buffer, start.add(right), rightColor, 1, 0);
-        drawVertex(pose, buffer, end.add(right), rightColor, 1, 1);
-        drawVertex(pose, buffer, end.add(left), leftColor, 0, 1);
-    }
+    // clip the solid profile at the moving head and tail and scroll the texture along it
+    private static void drawStream(PoseStack.Pose pose, VertexConsumer buffer, Vec3 camera, Stream stream) {
+        var section = stream.motion.sections.get(stream.segment);
+        double sectionStart = stream.motion.distances[stream.segment];
+        double length = stream.motion.distances[stream.segment + 1] - sectionStart;
+        var previous = section.at((stream.begin - sectionStart) / length);
 
-    // tile the texture along the pipe while keeping the fluid surface steady
-    private static void drawStream(PoseStack.Pose pose, VertexConsumer buffer, Stream stream) {
-        // split where the texture repeats so both ends stay inside the fluid sprite
-        double startUv = stream.begin * 2 + stream.scroll;
-        double endUv = stream.end * 2 + stream.scroll;
-        var previous = ring(stream, stream.begin);
+        var sprite = stream.sprite;
+        float uCenter = sprite.getU(0.5f);
+        float uRange = sprite.getU1() - sprite.getU0();
+        float halfWidth = halfSpriteSpan(section.width(), sprite.contents().width()) * uRange;
+        float halfHeight = halfSpriteSpan(section.height(), sprite.contents().width()) * uRange;
+
+        if (stream.capTail) drawCap(pose, buffer, stream, section, previous, camera, false);
+
+        // walk one sprite pixel per world texel and split at tile boundaries to stay inside the atlas sprite
+        double tileLength = sprite.contents().height() / (double) TEXELS_PER_BLOCK;
+        double scroll = (stream.scroll / tileLength) % 1;
+        double startUv = stream.begin / tileLength + scroll;
+        double endUv = stream.end / tileLength + scroll;
         for (double tile = Math.floor(startUv); tile < endUv; tile++) {
             double nextUv = Math.min(tile + 1, endUv);
-            double distance = nextUv == endUv ? stream.end : (nextUv - stream.scroll) / 2;
-            var next = ring(stream, distance);
-            float v0 = (float) (Math.max(startUv, tile) - tile);
-            float v1 = (float) (nextUv - tile);
-            for (int face = 0; face < 4; face++) {
-                int other = (face + 1) % 4;
-                vertex(pose, buffer, stream, previous[face], 0, v0);
-                vertex(pose, buffer, stream, next[face], 0, v1);
-                vertex(pose, buffer, stream, next[other], 1, v1);
-                vertex(pose, buffer, stream, previous[other], 1, v0);
-            }
+            double distance = nextUv == endUv ? stream.end : (nextUv - scroll) * tileLength;
+            var next = section.at((distance - sectionStart) / length);
+            float v0 = sprite.getV((float) (Math.max(startUv, tile) - tile));
+            float v1 = sprite.getV((float) (nextUv - tile));
+            drawSides(pose, buffer, previous, next, camera, stream.tint, uCenter, halfWidth, halfHeight, v0, v1);
             previous = next;
         }
+        if (stream.capHead) drawCap(pose, buffer, stream, section, previous, camera, true);
     }
 
-    // line up the four corners where two fluid sections meet so bends do not leave gaps
-    private static Vec3[] ring(Stream stream, double distance) {
-        var motion = stream.motion;
-        var points = motion.movement.path();
-        int i = stream.segment;
-        double fromStart = distance - motion.distances[i];
-        double toEnd = motion.distances[i + 1] - distance;
-        var direction = points.get(i + 1).subtract(points.get(i)).normalize();
-        // use the same cross-section on both sides of a bend
-        double join = Math.min(0.16, (fromStart + toEnd) / 2);
-        if (i > 0 && fromStart < join) {
-            var incoming = points.get(i).subtract(points.get(i - 1)).normalize();
-            direction = direction.add(incoming.scale(1 - fromStart / join)).normalize();
-        } else if (i + 2 < points.size() && toEnd < join) {
-            var outgoing = points.get(i + 2).subtract(points.get(i + 1)).normalize();
-            direction = direction.add(outgoing.scale(1 - toEnd / join)).normalize();
+    // tiny custom sprites can use their full width without sampling a neighbor in the atlas
+    private static float halfSpriteSpan(double size, int pixels) {
+        return (float) Math.min(0.5, size * TEXELS_PER_BLOCK / (2 * pixels));
+    }
+
+    private static void drawSides(PoseStack.Pose pose, VertexConsumer buffer, PipeFillSection.Ring start, PipeFillSection.Ring end,
+                                  Vec3 camera, int color, float uCenter, float halfWidth, float halfHeight, float v0, float v1) {
+        for (int face = 0; face < 4; face++) {
+            int other = (face + 1) % 4;
+            float halfU = face % 2 == 0 ? halfWidth : halfHeight;
+            float u0 = uCenter - halfU;
+            float u1 = uCenter + halfU;
+            drawVertex(pose, buffer, start.corner(face), camera, color, u0, v0);
+            drawVertex(pose, buffer, end.corner(face), camera, color, u0, v1);
+            drawVertex(pose, buffer, end.corner(other), camera, color, u1, v1);
+            drawVertex(pose, buffer, start.corner(other), camera, color, u1, v0);
         }
-        var side = Math.abs(direction.y) > 0.99 ? new Vec3(1, 0, 0) : direction.cross(new Vec3(0, 1, 0)).normalize();
-        var up = side.cross(direction);
-        var center = motion.point(i, distance).subtract(stream.camera);
-        var width = side.scale(0.052);
-        var bottom = center.subtract(up.scale(0.035));
-        var top = center.add(up.scale(0.045));
-        return new Vec3[]{bottom.subtract(width), bottom.add(width), top.add(width), top.subtract(width)};
     }
 
-    private static void vertex(PoseStack.Pose pose, VertexConsumer buffer, Stream stream, Vec3 point, int u, float v) {
-        drawVertex(pose, buffer, point, stream.tint, stream.sprite.getU(u), stream.sprite.getV(v));
+    // only cap the pulse itself, leaving the intermediate texture tiles and elbows open
+    private static void drawCap(PoseStack.Pose pose, VertexConsumer buffer, Stream stream, PipeFillSection section,
+                                PipeFillSection.Ring ring, Vec3 camera, boolean head) {
+        var sprite = stream.sprite;
+        float halfU = halfSpriteSpan(section.width(), sprite.contents().width());
+        float halfV = halfSpriteSpan(section.height(), sprite.contents().height());
+        float u0 = sprite.getU(0.5f - halfU);
+        float u1 = sprite.getU(0.5f + halfU);
+        float v0 = sprite.getV(0.5f - halfV);
+        float v1 = sprite.getV(0.5f + halfV);
+        drawVertex(pose, buffer, ring.a(), camera, stream.tint, u0, v0);
+        drawVertex(pose, buffer, head ? ring.d() : ring.b(), camera, stream.tint, head ? u0 : u1, head ? v1 : v0);
+        drawVertex(pose, buffer, ring.c(), camera, stream.tint, u1, v1);
+        drawVertex(pose, buffer, head ? ring.b() : ring.d(), camera, stream.tint, head ? u1 : u0, head ? v0 : v1);
     }
 
-    private static void drawVertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 point, int color, float u, float v) {
-        buffer.addVertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
+    private static void drawVertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 point, Vec3 camera, int color, float u, float v) {
+        buffer.addVertex(pose.pose(), (float) (point.x - camera.x), (float) (point.y - camera.y), (float) (point.z - camera.z))
             .setColor(color).setUv(u, v)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(RenderHelpers.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
     }

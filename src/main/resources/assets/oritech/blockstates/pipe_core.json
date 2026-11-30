@@ -2,7 +2,7 @@
   "variants": {
     "": {
       "type": "oritech:pipe_core",
-      "texture": "minecraft:block/white_concrete"
+      "texture": "oritech:block/ribbon_pipe"
     }
   }
 }

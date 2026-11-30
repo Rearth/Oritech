@@ -30,15 +30,28 @@ public class PipeCore {
     }
 
     public enum PipeKind implements StringRepresentable {
-        ITEM(4), FLUID(12), ENERGY(8);
+        // leave one model unit between parallel ribbons and two at the block edges
+        ENERGY(3.5, 3, 2), ITEM(8, 4, 4), FLUID(12.5, 3, 3);
 
         static final Codec<PipeKind> CODEC = StringRepresentable.fromEnum(PipeKind::values);
 
-        // lane coordinate in model units (0 to 16)
-        final int laneCoordinate;
+        // lane center and profile dimensions in model units
+        final double laneCoordinate;
+        final int width;
+        final int surfaceThickness;
 
-        PipeKind(int laneCoordinate) {
+        PipeKind(double laneCoordinate, int width, int surfaceThickness) {
             this.laneCoordinate = laneCoordinate;
+            this.width = width;
+            this.surfaceThickness = surfaceThickness;
+        }
+
+        public double width() {
+            return width / 16.0;
+        }
+
+        public double surfaceThickness() {
+            return surfaceThickness / 16.0;
         }
 
         boolean supportsExtraction() {

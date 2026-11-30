@@ -3,6 +3,7 @@ package rearth.oritech.client.model;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import com.mojang.blaze3d.platform.Transparency;
 import com.mojang.math.Quadrant;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
@@ -17,27 +18,31 @@ import net.minecraft.client.resources.model.geometry.QuadCollection;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.client.event.RegisterBlockStateModels;
 import net.neoforged.neoforge.client.model.DynamicBlockStateModel;
 import net.neoforged.neoforge.client.model.ExtraFaceData;
 import net.neoforged.neoforge.client.model.block.CustomUnbakedBlockStateModel;
+import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import rearth.oritech.Oritech;
-import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCoreBlockEntity;
 import rearth.oritech.block.logistics.PipeCoreBlockEntity.ModelPart;
+import rearth.oritech.client.init.OritechClientConfig;
 
 import java.util.List;
+import java.util.Set;
 
 public final class PipeCoreModel implements DynamicBlockStateModel {
 
     private static final int CACHED_QUAD_LIMIT = 16_384;
+    private static final float SUPPORT_MIN_BRIGHTNESS = 0.30f;
+    private static final float SUPPORT_SHADE_REACH = 2 / 16f;
     private static final ModelState IDENTITY = new ModelState() {};
-    private static final Direction[] DIRECTIONS = Direction.values();
 
     // chunk rebuilds only need the atlas material from the resource reload
     private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
@@ -54,16 +59,20 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     private final Material.Baked texture;
     private final BakedQuad.MaterialInfo material;
-    private final LoadingCache<List<ModelPart>, SimpleModelWrapper> bakedLayouts;
+    private final BakedQuad.MaterialInfo contactMaterial;
+    private final LoadingCache<LayoutKey, SimpleModelWrapper> bakedLayouts;
+
+    private record LayoutKey(List<ModelPart> parts, boolean contactShadows) {}
 
     private PipeCoreModel(Material.Baked texture) {
         this.texture = texture;
         material = BakedQuad.MaterialInfo.of(texture, texture.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
+        contactMaterial = BakedQuad.MaterialInfo.of(texture, Transparency.TRANSLUCENT, CuboidFace.NO_TINT, false, 0, false);
 
         // each resource reload creates a new model and cache for the current atlas
         bakedLayouts = CacheBuilder.newBuilder()
             .maximumWeight(CACHED_QUAD_LIMIT)
-            .weigher((List<ModelPart> layout, SimpleModelWrapper model) -> model.quads().getAll().size())
+            .weigher((LayoutKey layout, SimpleModelWrapper model) -> model.quads().getAll().size())
             .build(CacheLoader.from(this::bakeLayout));
     }
 
@@ -75,36 +84,73 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     @Override
     public void collectParts(BlockAndTintGetter level, BlockPos pos, BlockState state, RandomSource random, List<BlockStateModelPart> output) {
         var layout = level.getModelData(pos).get(PipeCoreBlockEntity.MODEL_LAYOUT);
-        if (layout != null) output.add(bakedLayouts.getUnchecked(layout));
+        if (layout == null) return;
+
+        // use the current setting when a chunk builds, while keeping already built chunks as they are
+        output.add(bakedLayouts.getUnchecked(new LayoutKey(layout, OritechClientConfig.renderEffects())));
     }
 
-    // turn the shared block entity layout into tinted quads for this texture atlas
-    private SimpleModelWrapper bakeLayout(List<ModelPart> layout) {
+    // the atlas owns the colors, while the assembled geometry decides where the border goes
+    private SimpleModelWrapper bakeLayout(LayoutKey layout) {
         var quads = new QuadCollection.Builder();
-        for (var part : layout) {
-            var faceData = new ExtraFaceData(color(part.kind(), part.extractionCollar()), 0, false);
-            for (var box : part.boxes()) {
-                var from = new Vector3f((float) (box.minX * 16), (float) (box.minY * 16), (float) (box.minZ * 16));
-                var to = new Vector3f((float) (box.maxX * 16), (float) (box.maxY * 16), (float) (box.maxZ * 16));
-                for (var face : DIRECTIONS) {
-                    var uv = FaceBakery.defaultFaceUV(from, to, face);
-                    // outside elbows and machine fittings extend past the block bounds
-                    // keep their UVs in the sprite
-                    uv = new CuboidFace.UVs(Mth.clamp(uv.minU(), 0, 16), Mth.clamp(uv.minV(), 0, 16),
-                        Mth.clamp(uv.maxU(), 0, 16), Mth.clamp(uv.maxV(), 0, 16));
-                    quads.addUnculledFace(FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, Quadrant.R0, material, face, IDENTITY, null, faceData));
-                }
-            }
+        for (var part : layout.parts()) {
+            PipeRibbonMesh.build(part, panel -> {
+                var uv = PipeRibbonAtlas.uv(part.kind(), panel);
+                var quad = bakeFace(panel.bounds(), panel.direction(), uv, material, ExtraFaceData.DEFAULT);
+                quads.addUnculledFace(shadeAtSupport(quad, part.supportFaces()));
+            });
+        }
+
+        if (layout.contactShadows()) {
+            PipeRibbonMesh.buildContactShadows(layout.parts(), shadow -> {
+                var quad = bakeFace(shadow.bounds(), shadow.direction(), shadow.uv(), contactMaterial, ExtraFaceData.DEFAULT);
+                var colors = BakedColors.of(shadow.color(quad.position0()), shadow.color(quad.position1()),
+                    shadow.color(quad.position2()), shadow.color(quad.position3()));
+                quads.addUnculledFace(withColors(quad, colors));
+            });
         }
         return new SimpleModelWrapper(quads.build(), false, texture);
     }
 
-    private static int color(PipeKind kind, boolean extractionCollar) {
-        return switch (kind) {
-            case ITEM -> extractionCollar ? 0xFFC2FF91 : 0xFF64BA66;
-            case FLUID -> extractionCollar ? 0xFF9FE6FC : 0xFF589AD9;
-            case ENERGY -> 0xFFE79844;
-        };
+    private static BakedQuad bakeFace(AABB box, Direction face, CuboidFace.UVs uv, BakedQuad.MaterialInfo material, ExtraFaceData color) {
+        var from = new Vector3f((float) (box.minX * 16), (float) (box.minY * 16), (float) (box.minZ * 16));
+        var to = new Vector3f((float) (box.maxX * 16), (float) (box.maxY * 16), (float) (box.maxZ * 16));
+        return FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, Quadrant.R0, material, face, IDENTITY, null, color);
+    }
+
+    // fade toward the mounting surface using vertex colors so the existing rail quads can stay whole
+    private static BakedQuad shadeAtSupport(BakedQuad quad, Set<Direction> supports) {
+        if (supports.isEmpty()) return quad;
+        var colors = BakedColors.of(supportShade(quad.position0(), supports), supportShade(quad.position1(), supports),
+            supportShade(quad.position2(), supports), supportShade(quad.position3(), supports));
+        if (colors == BakedColors.DEFAULT) return quad;
+        return withColors(quad, colors);
+    }
+
+    private static BakedQuad withColors(BakedQuad quad, BakedColors colors) {
+        return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+            quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(),
+            quad.materialInfo(), quad.bakedNormals(), colors);
+    }
+
+    private static int supportShade(Vector3fc position, Set<Direction> supports) {
+        float distance = SUPPORT_SHADE_REACH;
+        for (var support : supports) {
+            // use the finite backing block so an outside elbow does not inherit shade past its edge
+            // both arms of a wrap measure from the same block in their own coordinates
+            float x = distanceToBlockAxis(position.x(), support.getStepX());
+            float y = distanceToBlockAxis(position.y(), support.getStepY());
+            float z = distanceToBlockAxis(position.z(), support.getStepZ());
+            float fromSupport = Math.max(x, Math.max(y, z));
+            distance = Math.min(distance, fromSupport);
+        }
+        float fade = Math.max(0, distance) / SUPPORT_SHADE_REACH;
+        float brightness = SUPPORT_MIN_BRIGHTNESS + (1 - SUPPORT_MIN_BRIGHTNESS) * fade;
+        return ARGB.scaleRGB(0xFFFFFFFF, brightness);
+    }
+
+    private static float distanceToBlockAxis(float coordinate, int blockStart) {
+        return Math.max(blockStart - coordinate, coordinate - (blockStart + 1));
     }
 
     @Override
@@ -114,7 +160,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     @Override
     public int materialFlags() {
-        return material.flags();
+        return material.flags() | contactMaterial.flags();
     }
 
     public record Unbaked(Material texture) implements CustomUnbakedBlockStateModel {

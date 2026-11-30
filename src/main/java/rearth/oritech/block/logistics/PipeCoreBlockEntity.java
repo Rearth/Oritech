@@ -39,6 +39,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
@@ -46,7 +47,8 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     public static final ModelProperty<List<ModelPart>> MODEL_LAYOUT = new ModelProperty<>();
     private static final Codec<List<Direction>> EXTRACTION_PORTS_CODEC = Direction.CODEC.listOf();
 
-    public record ModelPart(PipeKind kind, boolean extractionCollar, List<AABB> boxes) {}
+    public record ModelPart(PipeKind kind, List<AABB> boxes, List<AABB> extractingFittings, List<AABB> continuations,
+                            Set<Direction> supportFaces) {}
 
     // the parts are the local layout
     // rebuild its cached geometry after any change to a part or port
@@ -129,7 +131,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         if (!hasPart(kind, position)) return null;
 
         var surface = PartPosition.ToDirection(position);
-        return PipeCoreShape.partBox(PipeCoreShape.partCenter(kind, surface), surface);
+        return PipeCoreShape.partBox(kind, PipeCoreShape.partCenter(kind, surface), surface);
     }
 
     public DirectionState getConnectionState(PipeKind kind, PartPosition position, Direction direction) {
@@ -144,7 +146,8 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     // extend model paths across joins so the overlay and moving resources can reach the next section
     List<Vec3> connectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state, boolean bridges) {
-        var path = PipeCoreShape.connectionPath(parts, kind, position, direction, state, bridges);
+        var path = bridges ? PipeCoreShape.connectionPath(parts, kind, position, direction, state)
+            : PipeCoreShape.movementPath(parts, kind, position, direction, state);
         if (state == DirectionState.CONNECTED_MACHINE) {
             var part = getPart(kind, position);
             var reach = PipeCoreShape.machineReach(part, PartPosition.ToDirection(position), direction);

@@ -5,7 +5,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -18,14 +17,14 @@ import rearth.oritech.block.logistics.PipeCoreBlockEntity.ModelPart;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 final class PipeCoreShape {
 
     // convert model dimensions to block-local coordinates for shapes and gizmos
-    private static final double WIDTH = 3 / 16.0;
-    private static final double THICKNESS = 2 / 16.0;
     private static final double MACHINE_COLLAR_MARGIN = 1 / 32.0;
     private static final double EXTRACTION_SLEEVE_LENGTH = 3 / 16.0;
     private static final double MACHINE_INSERTION = 1 / 16.0;
@@ -34,12 +33,12 @@ final class PipeCoreShape {
     private static final double MACHINE_MODEL_OFFSET = 1 / 1024.0;
     private static final double HIT_TOLERANCE = 1e-5;
     private static final PipeKind[] KINDS = PipeKind.values();
-    static final VoxelShape CENTER = Shapes.create(partBox(new Vec3(0.5, 0.5, 0.5), null));
+    static final VoxelShape CENTER = Shapes.create(partBox(PipeKind.ITEM, new Vec3(0.5, 0.5, 0.5), null));
     static final BlockShapes EMPTY = new BlockShapes(CENTER, Map.of(), List.of());
 
     static VoxelShape partShape(PipeKind kind, PartPosition position) {
         var surface = PartPosition.ToDirection(position);
-        return Shapes.create(partBox(partCenter(kind, surface), surface));
+        return Shapes.create(partBox(kind, partCenter(kind, surface), surface));
     }
 
     // keep the full collision shape, the kind outlines and the individual hit shapes from the same layout
@@ -75,21 +74,44 @@ final class PipeCoreShape {
         for (var kind : KINDS) {
             if (!shapes.outlines().containsKey(kind)) continue;
             var model = modelShape(parts, shapes, kind, true);
-            var extractingCollars = Shapes.empty();
+            var extractingFittings = Shapes.empty();
+            var continuations = new ArrayList<AABB>();
+            var supportFaces = EnumSet.noneOf(Direction.class);
             for (var entry : parts.getByKind(kind).entrySet()) {
                 var surface = PartPosition.ToDirection(entry.getKey());
-                if (surface != null && entry.getValue().isExtracting(surface)) {
-                    extractingCollars = Shapes.or(extractingCollars, machineCollar(kind, surface));
+                if (surface != null) supportFaces.add(surface);
+                var part = entry.getValue();
+                for (var direction : Direction.values()) {
+                    var state = part.get(direction);
+                    if (state == DirectionState.CONNECTED_MACHINE && part.isExtracting(direction)) {
+                        extractingFittings = Shapes.or(extractingFittings, extractionMarker(parts, kind, entry.getKey(), direction, true));
+                    } else if (state == DirectionState.CONNECTED || state == DirectionState.CONNECTED_EDGE) {
+                        addContinuation(continuations, kind, surface, direction, state);
+                    }
                 }
             }
-            if (!extractingCollars.isEmpty()) {
-                // give backing collars their own tint without drawing the same faces twice
-                layout.add(new ModelPart(kind, true, List.copyOf(extractingCollars.toAabbs())));
-                model = Shapes.join(model, extractingCollars, BooleanOp.ONLY_FIRST);
-            }
-            if (!model.isEmpty()) layout.add(new ModelPart(kind, false, List.copyOf(model.toAabbs())));
+            layout.add(new ModelPart(kind, List.copyOf(model.toAabbs()), List.copyOf(extractingFittings.toAabbs()),
+                List.copyOf(continuations), Set.copyOf(supportFaces)));
         }
         return List.copyOf(layout);
+    }
+
+    // a short piece of the matching arm is enough to continue the outline
+    // use the resolved link so chunk workers do not need neighboring block entities
+    private static void addContinuation(List<AABB> boxes, PipeKind kind, @Nullable Direction surface, Direction direction, DirectionState state) {
+        if (state == DirectionState.CONNECTED) {
+            var end = pointOnFace(partCenter(kind, surface), direction);
+            boxes.add(pipeBox(kind, end, end.relative(direction, kind.width()), surface, direction.getAxis()));
+        } else if (surface != null) {
+            var nextSurface = direction.getOpposite();
+            var nextArm = surface.getOpposite();
+            var offset = Vec3.ZERO.relative(surface, 1).relative(direction, 1);
+            var join = pointOnFace(partCenter(kind, nextSurface), nextArm);
+            boxes.add(pipeBox(kind, join, join.relative(nextArm.getOpposite(), kind.width()), nextSurface, nextArm.getAxis()).move(offset));
+            if (ownsOutsideElbow(nextSurface, nextArm)) {
+                boxes.add(outsideElbow(kind, nextSurface, nextArm).move(offset));
+            }
+        }
     }
 
     static VoxelShape modelShape(PipeBlockData parts, BlockShapes shapes, PipeKind kind) {
@@ -120,16 +142,23 @@ final class PipeCoreShape {
             var state = part.get(direction);
             if (state == DirectionState.CONNECTED_MACHINE) {
                 model = Shapes.or(model, machineExtension(parts, hit.kind(), hit.position(), surface, direction, part.isExtracting(direction), bakeModel));
-            } else if (state == DirectionState.CONNECTED_EDGE && surface != null && direction.getAxis().ordinal() < surface.getAxis().ordinal()) {
+            } else if (state == DirectionState.CONNECTED_EDGE && surface != null && ownsOutsideElbow(surface, direction)) {
                 // the two ribbons swap axes at the corner
                 // give the shared elbow to one of them
-                var start = pointOnFace(partCenter(hit.kind(), surface), direction);
-                var end = start.relative(direction, THICKNESS);
-                model = Shapes.or(model, Shapes.create(pipeBox(start, end, surface, direction.getAxis())));
+                model = Shapes.or(model, Shapes.create(outsideElbow(hit.kind(), surface, direction)));
             }
         }
 
         return model;
+    }
+
+    private static boolean ownsOutsideElbow(Direction surface, Direction direction) {
+        return direction.getAxis().ordinal() < surface.getAxis().ordinal();
+    }
+
+    private static AABB outsideElbow(PipeKind kind, Direction surface, Direction direction) {
+        var start = pointOnFace(partCenter(kind, surface), direction);
+        return pipeBox(kind, start, start.relative(direction, kind.surfaceThickness()), surface, direction.getAxis());
     }
 
     // cover the join into the machine so the pipe looks attached even when it bends to reach it
@@ -138,14 +167,16 @@ final class PipeCoreShape {
         var reach = machineReach(parts.getByKind(kind).get(position), surface, direction);
         if (reach == 0) return Shapes.empty();
 
+        // tuck the visible tip back from the contact plane the animation uses
+        if (bakeModel) reach -= MACHINE_MODEL_OFFSET;
         var path = connectionPath(parts, kind, position, direction, DirectionState.CONNECTED_MACHINE);
-        if (extracting && direction != surface) return extractionSleeve(path, surface, direction, reach);
+        if (extracting && direction != surface) return extractionSleeve(kind, path, surface, direction, reach);
 
         var face = path.getLast();
         var start = face.relative(direction.getOpposite(), MACHINE_MODEL_OFFSET);
         var end = face.relative(direction, reach);
         var axis = direction.getAxis();
-        var box = pipeBox(start, end, surface, axis);
+        var box = pipeBox(kind, start, end, surface, axis);
         // the mesh needs a tiny inset to avoid z-fighting
         // the outline keeps the arm's full profile across the join
         return Shapes.create(bakeModel ? insetMachineFaces(box, axis) : box);
@@ -241,29 +272,34 @@ final class PipeCoreShape {
             }
             // a machine bend uses the ribbon's full thickness
             // only the short steps on a bridge are thinner
-            var box = machineBend && i == path.size() - 2 ? machineRiser(start, end, surface, direction)
-                : connectionBox(start, end, surface, direction);
+            var box = machineBend && i == path.size() - 2 ? machineRiser(kind, start, end, surface, direction)
+                : connectionBox(kind, start, end, surface, direction);
             result = Shapes.or(result, Shapes.create(box));
         }
         if (state == DirectionState.CONNECTED_MACHINE && part.isExtracting(direction)) {
-            result = Shapes.or(result, extractionSleeve(path, surface, direction, 0));
+            result = Shapes.or(result, extractionSleeve(kind, path, surface, direction, 0));
         }
         return result;
     }
 
     // use the same shape as the visible fitting so a player can see which port a click will switch
     static VoxelShape extractionMarker(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction) {
-        var surface = PartPosition.ToDirection(position);
-        if (direction == surface) {
-            return Shapes.or(machineCollar(kind, surface), machineExtension(parts, kind, position, surface, direction, true, false));
-        }
+        return extractionMarker(parts, kind, position, direction, false);
+    }
 
+    private static VoxelShape extractionMarker(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, boolean bakeModel) {
+        var surface = PartPosition.ToDirection(position);
+        var fitting = machineExtension(parts, kind, position, surface, direction, true, bakeModel);
+        if (direction == surface) return Shapes.or(machineCollar(kind, surface), fitting);
+        if (!fitting.isEmpty()) return fitting;
+
+        // a port that stops short of the machine still has its sleeve inside this core
         var path = connectionPath(parts, kind, position, direction, DirectionState.CONNECTED_MACHINE);
-        return extractionSleeve(path, surface, direction, machineReach(parts.getByKind(kind).get(position), surface, direction));
+        return extractionSleeve(kind, path, surface, direction, 0);
     }
 
     // fit a wider sleeve around the last section of the arm without covering its bridge
-    private static VoxelShape extractionSleeve(List<Vec3> path, @Nullable Direction surface, Direction direction, double insertion) {
+    private static VoxelShape extractionSleeve(PipeKind kind, List<Vec3> path, @Nullable Direction surface, Direction direction, double insertion) {
         var axis = direction.getAxis();
         var end = path.getLast();
         var legStart = path.get(path.size() - 2);
@@ -271,23 +307,20 @@ final class PipeCoreShape {
         var length = Math.min(EXTRACTION_SLEEVE_LENGTH, Math.abs(end.get(axis) - legStart.get(axis)));
         var start = end.relative(direction.getOpposite(), length);
         // keep a single cross-section through the block boundary so the sleeve has no seam
-        var box = extractionBox(start, end.relative(direction, insertion), surface, axis);
-        if (surface != null) box = insetMachineFaces(box, axis).expandTowards(Vec3.ZERO.relative(surface, MACHINE_MODEL_OFFSET));
-        return Shapes.create(box);
-    }
-
-    private static AABB extractionBox(Vec3 start, Vec3 end, @Nullable Direction surface, Direction.Axis axis) {
         var margin = MACHINE_COLLAR_MARGIN;
         var padding = new Vec3(margin, margin, margin).with(axis, 0);
-        var box = pipeBox(start, end, surface, axis).inflate(padding.x, padding.y, padding.z);
-        if (surface != null) box = box.move(Vec3.ZERO.relative(surface.getOpposite(), margin));
-        return box;
+        var box = pipeBox(kind, start, end.relative(direction, insertion), surface, axis).inflate(padding.x, padding.y, padding.z);
+        if (surface != null) {
+            box = box.move(Vec3.ZERO.relative(surface.getOpposite(), margin));
+            box = insetMachineFaces(box, axis).expandTowards(Vec3.ZERO.relative(surface, MACHINE_MODEL_OFFSET));
+        }
+        return Shapes.create(box);
     }
 
     private static VoxelShape machineCollar(PipeKind kind, Direction surface) {
         // the ribbon already touches the machine
         // a raised collar marks the hidden port
-        var collar = partBox(partCenter(kind, surface), surface).inflate(MACHINE_COLLAR_MARGIN)
+        var collar = partBox(kind, partCenter(kind, surface), surface).inflate(MACHINE_COLLAR_MARGIN)
             .move(Vec3.ZERO.relative(surface.getOpposite(), MACHINE_COLLAR_MARGIN));
         return Shapes.create(collar);
     }
@@ -298,9 +331,9 @@ final class PipeCoreShape {
         if (direction == surface) return machineCollar(kind, surface);
 
         var center = partCenter(kind, surface);
-        var radius = surface != null && direction.getAxis() == surface.getAxis() ? THICKNESS / 2 : WIDTH / 2;
+        var radius = surface != null && direction.getAxis() == surface.getAxis() ? kind.surfaceThickness() / 2 : kind.width() / 2;
         var start = center.relative(direction, radius);
-        return Shapes.create(pipeBox(start, start.relative(direction, BRIDGE_STEP_LENGTH), surface, direction.getAxis()));
+        return Shapes.create(pipeBox(kind, start, start.relative(direction, BRIDGE_STEP_LENGTH), surface, direction.getAxis()));
     }
 
     // pick the arm by its shape, with a fallback on the ribbon body for hidden ports
@@ -324,7 +357,8 @@ final class PipeCoreShape {
             // the middle selects the hidden backing port, while the surrounding area can reopen the center link
             var offset = localHit.subtract(partCenter(kind, surface)).with(surface.getAxis(), 0);
             var edge = Direction.getApproximateNearest(offset);
-            var nearEdge = offset.lengthSqr() >= WIDTH * WIDTH / 16;
+            var width = kind.width();
+            var nearEdge = offset.lengthSqr() >= width * width / 16;
             if (nearEdge && edge.getAxis() != surface.getAxis() && part.isDisabled(edge)) return edge;
             if ((!nearEdge || !part.isDisabled(face)) && isWrenchable(part, surface)) return surface;
         }
@@ -353,7 +387,7 @@ final class PipeCoreShape {
     }
 
     // give bridge steps enough overlap with the flat sections on either side
-    private static AABB connectionBox(Vec3 start, Vec3 end, @Nullable Direction surface, Direction direction) {
+    private static AABB connectionBox(PipeKind kind, Vec3 start, Vec3 end, @Nullable Direction surface, Direction direction) {
         var axis = direction.getAxis();
         if (surface != null && start.get(axis) == end.get(axis)) {
             // extend the vertical step into the flat side so it clears the pipe below
@@ -366,32 +400,37 @@ final class PipeCoreShape {
             }
         }
 
-        return pipeBox(start, end, surface, axis);
+        return pipeBox(kind, start, end, surface, axis);
     }
 
-    private static AABB machineRiser(Vec3 start, Vec3 end, Direction surface, Direction direction) {
+    private static AABB machineRiser(PipeKind kind, Vec3 start, Vec3 end, Direction surface, Direction direction) {
         var axis = direction.getAxis();
-        var padding = Vec3.ZERO.with(axis, THICKNESS / 2);
-        return pipeBox(start, end, surface, axis).inflate(padding.x, padding.y, padding.z);
+        var padding = Vec3.ZERO.with(axis, kind.surfaceThickness() / 2);
+        return pipeBox(kind, start, end, surface, axis).inflate(padding.x, padding.y, padding.z);
     }
 
     static List<Vec3> connectionPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
         return connectionPath(parts, kind, position, direction, state, true);
     }
 
-    // share the bends with movement while letting it skip the small steps over other lanes
-    static List<Vec3> connectionPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, DirectionState state, boolean bridges) {
+    static List<Vec3> movementPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, DirectionState state) {
+        return connectionPath(parts, kind, position, direction, state, false);
+    }
+
+    // share the machine bends with movement, which can skip the cosmetic bridges
+    private static List<Vec3> connectionPath(PipeBlockData parts, PipeKind kind, PartPosition position, Direction direction, DirectionState state,
+                                             boolean bridges) {
         if (state == DirectionState.NONE) return List.of();
 
         var surface = PartPosition.ToDirection(position);
         var center = partCenter(kind, surface);
-        var end = connectionEnd(center, surface, direction, state);
+        var end = connectionEnd(kind, center, surface, direction, state);
         if (end == null) return List.of();
 
         if (state == DirectionState.CONNECTED_MACHINE && surface != null && direction != surface) {
             var route = parts.getByKind(kind).get(position).machineRoutes.get(direction);
             if (route != null) {
-                if (route.stub()) return List.of(center, center.relative(direction, WIDTH / 2 + BRIDGE_STEP_LENGTH));
+                if (route.stub()) return List.of(center, center.relative(direction, kind.width() / 2 + BRIDGE_STEP_LENGTH));
                 var normal = surface.getAxis();
                 var height = route.coordinate(surface);
                 if (height != center.get(normal)) {
@@ -420,6 +459,7 @@ final class PipeCoreShape {
         var crossDirection = direction.getClockWise(surface.getAxis()).getAxis().getPositive();
         var bridgeMin = center.get(axis);
         var bridgeMax = end.get(axis);
+        var bridgeHeight = 0.0;
 
         // collect all crossed lanes before adding the bridge points
         for (var lowerKind : KINDS) {
@@ -434,9 +474,11 @@ final class PipeCoreShape {
             if (lowerRoute != null && lowerRoute.stub()) continue;
 
             var lane = lowerKind.laneCoordinate / 16.0;
-            // lanes are one ribbon width apart, so consecutive crossings share a deck
-            bridgeMin = Math.min(bridgeMin, lane - WIDTH / 2);
-            bridgeMax = Math.max(bridgeMax, lane + WIDTH / 2);
+            // consecutive crossings share a deck high enough to clear the thickest ribbon
+            var radius = lowerKind.width() / 2;
+            bridgeMin = Math.min(bridgeMin, lane - radius);
+            bridgeMax = Math.max(bridgeMax, lane + radius);
+            bridgeHeight = Math.max(bridgeHeight, lowerKind.surfaceThickness());
         }
 
         if (bridgeMin >= bridgeMax) return List.of(center, end);
@@ -444,38 +486,40 @@ final class PipeCoreShape {
         var startPoint = center.with(axis, bridgeMax);
         var endPoint = center.with(axis, bridgeMin);
         var awayFromSupport = surface.getOpposite();
-        return List.of(center, startPoint, startPoint.relative(awayFromSupport, THICKNESS),
-            endPoint.relative(awayFromSupport, THICKNESS), endPoint, end);
+        return List.of(center, startPoint, startPoint.relative(awayFromSupport, bridgeHeight),
+            endPoint.relative(awayFromSupport, bridgeHeight), endPoint, end);
     }
 
     static Vec3 partCenter(PipeKind kind, @Nullable Direction surface) {
         var lane = kind.laneCoordinate / 16.0;
         var center = new Vec3(lane, lane, lane);
-        // the backing axis stays flush with the support. The other axes follow the lane.
-        return surface == null ? center : center.with(surface.getAxis(), surfaceCoordinate(surface));
+        // adjoining faces share the lane along their common edge so the ends can meet
+        // this uses world coordinates, so opposite walls look mirrored from the exposed side
+        return surface == null ? center : center.with(surface.getAxis(), surfaceCoordinate(kind, surface));
     }
 
-    static AABB partBox(Vec3 center, @Nullable Direction surface) {
-        return pipeBox(center, center, surface, null);
+    static AABB partBox(PipeKind kind, Vec3 center, @Nullable Direction surface) {
+        return pipeBox(kind, center, center, surface, null);
     }
 
     // keep the box thin against a support and stop its ends at the path points
-    private static AABB pipeBox(Vec3 start, Vec3 end, @Nullable Direction surface, @Nullable Direction.Axis travelAxis) {
-        var padding = new Vec3(WIDTH / 2, WIDTH / 2, WIDTH / 2);
-        if (surface != null) padding = padding.with(surface.getAxis(), THICKNESS / 2);
+    private static AABB pipeBox(PipeKind kind, Vec3 start, Vec3 end, @Nullable Direction surface, @Nullable Direction.Axis travelAxis) {
+        var radius = kind.width() / 2;
+        var padding = new Vec3(radius, radius, radius);
+        if (surface != null) padding = padding.with(surface.getAxis(), kind.surfaceThickness() / 2);
         if (travelAxis != null) padding = padding.with(travelAxis, 0);
         return new AABB(start, end).inflate(padding.x, padding.y, padding.z);
     }
 
     // end each arm where it meets the next block or crosses the other ribbon in this core
-    static @Nullable Vec3 connectionEnd(Vec3 center, @Nullable Direction surface, Direction direction, DirectionState state) {
+    private static @Nullable Vec3 connectionEnd(PipeKind kind, Vec3 center, @Nullable Direction surface, Direction direction, DirectionState state) {
         return switch (state) {
             case NONE -> null;
             case CONNECTED, CONNECTED_EDGE, CONNECTED_MACHINE -> pointOnFace(center, direction);
             // the two surface arms meet where their center lines cross
-            case CONNECTED_CORNER -> center.with(direction.getAxis(), surfaceCoordinate(direction));
+            case CONNECTED_CORNER -> center.with(direction.getAxis(), surfaceCoordinate(kind, direction));
             // the center owns the arm between itself and a surface part
-            case CONNECTED_INSIDE -> surface == null ? center.with(direction.getAxis(), surfaceCoordinate(direction)) : null;
+            case CONNECTED_INSIDE -> surface == null ? center.with(direction.getAxis(), surfaceCoordinate(kind, direction)) : null;
         };
     }
 
@@ -483,8 +527,8 @@ final class PipeCoreShape {
         return point.with(face.getAxis(), faceCoordinate(face));
     }
 
-    private static double surfaceCoordinate(Direction surface) {
-        return faceCoordinate(surface) - surface.getAxisDirection().getStep() * THICKNESS / 2;
+    private static double surfaceCoordinate(PipeKind kind, Direction surface) {
+        return faceCoordinate(surface) - surface.getAxisDirection().getStep() * kind.surfaceThickness() / 2;
     }
 
     private static double faceCoordinate(Direction face) {

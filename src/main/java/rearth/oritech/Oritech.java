@@ -222,7 +222,7 @@ public final class Oritech {
         NetworkManager.initClientBound(registrar);
         NetworkManager.initServerBound(registrar);
         PipeToolPreview.register(registrar);
-        registrar.playToClient(PipeMovementPayload.TYPE, PipeMovementPayload.CODEC);
+        registrar.versioned("2").playToClient(PipeMovementPayload.TYPE, PipeMovementPayload.CODEC);
     }
 
     private void loadLevelPipeData(ServerLevel level) {
