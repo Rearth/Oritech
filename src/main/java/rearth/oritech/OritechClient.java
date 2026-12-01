@@ -94,6 +94,7 @@ public final class OritechClient {
         neoEventBus.addListener(PipeMovementRenderer::tick);
         neoEventBus.addListener(PipeMovementRenderer::extract);
         neoEventBus.addListener(PipeMovementRenderer::submit);
+        neoEventBus.addListener(PipeMovementRenderer::renderEnergy);
 
         // zipline cable rendering uses the split-phase extraction/submission render flow
         neoEventBus.addListener(ActiveCableRenderer::onExtractRenderState);

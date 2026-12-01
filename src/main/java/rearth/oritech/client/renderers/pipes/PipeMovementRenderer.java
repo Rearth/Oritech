@@ -5,19 +5,24 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.rendertype.OutputTarget;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import rearth.oritech.Oritech;
@@ -42,6 +47,10 @@ public final class PipeMovementRenderer {
     private static final float TEXELS_PER_BLOCK = 16;
     private static final double FLUID_SCROLL_SPEED = 0.06;
     private static final Identifier ENERGY_TEXTURE = Oritech.id("textures/entity/ribbon_energy_matter.png");
+    private static final RenderType ENERGY_OVERLAY = RenderType.create("oritech_ribbon_energy",
+        RenderSetup.builder(RenderPipelines.EYES).withTexture("Sampler0", ENERGY_TEXTURE)
+            .setOutputTarget(new OutputTarget("oritech_ribbon_energy", () -> Minecraft.getInstance().levelRenderer.getTranslucentTarget()))
+            .sortOnUpload().createRenderSetup());
     // each frame has a one-pixel gutter on either side. the sheet includes the in-between frames.
     private static final int ENERGY_FRAME_COUNT = 90;
     private static final int ENERGY_FRAME_WIDTH = 16;
@@ -268,7 +277,7 @@ public final class PipeMovementRenderer {
         }
     }
 
-    // send the item models and group fluid and beam geometry by render type for the frame
+    // send the item models and group the fluid geometry for the frame
     public static void submit(SubmitCustomGeometryEvent event) {
         var frame = event.getLevelRenderState().getRenderData(FRAME);
         if (frame == null) return;
@@ -284,20 +293,26 @@ public final class PipeMovementRenderer {
             pose.popPose();
         }
 
-        if (!frame.beams.isEmpty()) {
-            // keep the animation frames across U so V can repeat along long runs
-            int frameStart = frame.energyFrame * ENERGY_FRAME_STRIDE + 1;
-            float uCenter = (frameStart + ENERGY_FRAME_WIDTH * 0.5f) / ENERGY_SHEET_WIDTH;
-            collector.submitCustomGeometry(pose, RenderTypes.eyes(ENERGY_TEXTURE), (snapshot, buffer) -> {
-                frame.beams.forEach((section, light) -> drawBeam(snapshot, buffer, section, frame.camera, light, uCenter));
-            });
-        }
-
         if (!frame.streams.isEmpty()) {
             collector.submitCustomGeometry(pose, Sheets.translucentBlockSheet(), (snapshot, buffer) -> {
                 for (var stream : frame.streams) drawStream(snapshot, buffer, frame.camera, stream);
             });
         }
+    }
+
+    // draw after the tinted terrain so it does not blend over the emissive strip again
+    public static void renderEnergy(RenderLevelStageEvent.AfterTranslucentBlocks event) {
+        var frame = event.getLevelRenderState().getRenderData(FRAME);
+        if (frame == null || frame.beams.isEmpty()) return;
+
+        // keep the animation frames across U so V can repeat along long runs
+        int frameStart = frame.energyFrame * ENERGY_FRAME_STRIDE + 1;
+        float uCenter = (frameStart + ENERGY_FRAME_WIDTH * 0.5f) / ENERGY_SHEET_WIDTH;
+        var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        var buffer = buffers.getBuffer(ENERGY_OVERLAY);
+        var pose = event.getPoseStack().last();
+        frame.beams.forEach((section, light) -> drawBeam(pose, buffer, section, frame.camera, light, uCenter));
+        buffers.endBatch(ENERGY_OVERLAY);
     }
 
     // every frame uses the same world coordinates along the pipe
@@ -307,10 +322,25 @@ public final class PipeMovementRenderer {
         double end = energyTextureCoordinate(section.end());
         double tile = Math.floor(start);
 
-        // crop to the actual face size. the 16-pixel frame already repeats once per block along V.
-        float halfUPerBlock = TEXELS_PER_BLOCK / (2 * ENERGY_SHEET_WIDTH);
-        drawSides(pose, buffer, section.start(), section.end(), camera, color, uCenter,
-            (float) section.width() * halfUPerBlock, (float) section.height() * halfUPerBlock, (float) (start - tile), (float) (end - tile));
+        float v0 = (float) (start - tile);
+        float v1 = (float) (end - tile);
+        float halfU = 0.5f / ENERGY_SHEET_WIDTH;
+        for (int face = 0; face < 4; face++) {
+            double span = (face % 2 == 0 ? section.width() : section.height()) * TEXELS_PER_BLOCK;
+            // a two-texel side has two opaque rails and no tinted strip between them
+            if (span < 3) continue;
+
+            int other = (face + 1) % 4;
+            double inset = 0.5 - 0.5 / span;
+            var a = section.start().corner(face);
+            var b = section.end().corner(face);
+            var c = section.end().corner(other);
+            var d = section.start().corner(other);
+            drawStripVertex(pose, buffer, a, d, inset, camera, color, uCenter - halfU, v0);
+            drawStripVertex(pose, buffer, b, c, inset, camera, color, uCenter - halfU, v1);
+            drawStripVertex(pose, buffer, c, b, inset, camera, color, uCenter + halfU, v1);
+            drawStripVertex(pose, buffer, d, a, inset, camera, color, uCenter + halfU, v0);
+        }
     }
 
     // opposite corners give the ring center even on a bend
@@ -396,7 +426,18 @@ public final class PipeMovementRenderer {
     }
 
     private static void drawVertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 point, Vec3 camera, int color, float u, float v) {
-        buffer.addVertex(pose.pose(), (float) (point.x - camera.x), (float) (point.y - camera.y), (float) (point.z - camera.z))
+        drawVertex(pose, buffer, point.x - camera.x, point.y - camera.y, point.z - camera.z, color, u, v);
+    }
+
+    // crop across the mitered ring without allocating new points for every visible strip
+    private static void drawStripVertex(PoseStack.Pose pose, VertexConsumer buffer, Vec3 edge, Vec3 opposite, double inset,
+                                        Vec3 camera, int color, float u, float v) {
+        drawVertex(pose, buffer, Mth.lerp(inset, edge.x, opposite.x) - camera.x,
+            Mth.lerp(inset, edge.y, opposite.y) - camera.y, Mth.lerp(inset, edge.z, opposite.z) - camera.z, color, u, v);
+    }
+
+    private static void drawVertex(PoseStack.Pose pose, VertexConsumer buffer, double x, double y, double z, int color, float u, float v) {
+        buffer.addVertex(pose.pose(), (float) x, (float) y, (float) z)
             .setColor(color).setUv(u, v)
             .setOverlay(OverlayTexture.NO_OVERLAY).setLight(RenderHelpers.FULL_BRIGHT).setNormal(pose, 0, 1, 0);
     }

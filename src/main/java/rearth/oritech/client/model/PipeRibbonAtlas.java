@@ -8,6 +8,7 @@ import net.minecraft.core.Direction.Axis;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
+import rearth.oritech.block.logistics.PipeCoreBlockEntity.ModelPart;
 import rearth.oritech.client.model.PipeRibbonMesh.Panel;
 
 import static rearth.oritech.client.model.PipeRibbonMesh.*;
@@ -75,7 +76,7 @@ final class PipeRibbonAtlas {
         return (closed ? MAX_CLOSED : OPEN - 2) / (double) TEXELS_PER_BLOCK;
     }
 
-    static CuboidFace.UVs uv(PipeKind kind, Panel panel) {
+    static CuboidFace.UVs uv(PipeKind kind, Panel panel, boolean opaqueEnergy) {
         var face = panel.direction();
         var style = switch (kind) {
             case ENERGY -> 0;
@@ -89,9 +90,29 @@ final class PipeRibbonAtlas {
 
         var edges = panel.edges();
         var u = style % COLUMNS * TILE + start(width, (edges & MIN_U) != 0, (edges & MAX_U) != 0);
-        var v = style / COLUMNS * TILE + start(height, (edges & MIN_V) != 0, (edges & MAX_V) != 0);
+        var v = (opaqueEnergy ? TILE : style / COLUMNS * TILE) + start(height, (edges & MIN_V) != 0, (edges & MAX_V) != 0);
 
         return faceUv(face, u, v, u + width, v + height);
+    }
+
+    // a mounted ribbon's top faces away from the support, even when it runs up a wall
+    static boolean opaqueEnergyFace(ModelPart part, Panel panel) {
+        if (part.kind() != PipeKind.ENERGY) return false;
+
+        var face = panel.direction();
+        var supports = part.supportFaces();
+        if (supports.isEmpty()) return face != Direction.UP;
+
+        var axis = face.getAxis();
+        boolean positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+        double depth = positive ? panel.bounds().max(axis) : panel.bounds().min(axis);
+        double thickness = part.kind().surfaceThickness();
+        double top = positive ? thickness : 1 - thickness;
+        // match the top plane, since a core can also contain a side facing this same direction
+        if (supports.contains(face.getOpposite()) && Math.abs(depth - top) <= 1 / 1024.0) return false;
+
+        // the exposed top wraps onto a second axis at the far end of an outside elbow
+        return depth != (positive ? 1 + thickness : -thickness);
     }
 
     // undo the vanilla face flips to map the texture in world coordinates

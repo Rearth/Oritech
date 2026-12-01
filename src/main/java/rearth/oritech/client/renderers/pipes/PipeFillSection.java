@@ -11,6 +11,7 @@ import java.util.List;
 record PipeFillSection(Ring start, Ring end, double width, double height) {
     // sit a little deeper than the baked machine fitting, which already has a 1/1024 inset
     private static final double INSET = 2 / 1024.0;
+    private static final double ENERGY_OVERLAY_OFFSET = 1 / 1024.0;
     private static final Direction.Axis[] AXES = Direction.Axis.values();
 
     record Ring(Vec3 a, Vec3 b, Vec3 c, Vec3 d) {
@@ -33,14 +34,16 @@ record PipeFillSection(Ring start, Ring end, double width, double height) {
     }
 
     static List<PipeFillSection> build(List<Vec3> path, List<Byte> thinAxes, PipeKind kind) {
+        // keep the energy strips just outside the shell while preserving the joints at bends
+        double surfaceOffset = kind == PipeKind.ENERGY ? ENERGY_OVERLAY_OFFSET : -INSET;
         var spans = new ArrayList<Span>(path.size() - 1);
         for (int i = 0; i + 1 < path.size(); i++) {
             var direction = Direction.getApproximateNearest(path.get(i + 1).subtract(path.get(i)));
             int thin = thinAxes.isEmpty() ? 0 : thinAxes.get(i);
             var thinAxis = thin > 0 && thin <= AXES.length ? AXES[thin - 1] : null;
-            var half = kind.width() / 2 - INSET;
+            var half = kind.width() / 2 + surfaceOffset;
             var radii = new Vec3(half, half, half);
-            if (thinAxis != null) radii = radii.with(thinAxis, kind.surfaceThickness() / 2 - INSET);
+            if (thinAxis != null) radii = radii.with(thinAxis, kind.surfaceThickness() / 2 + surfaceOffset);
             spans.add(new Span(direction, radii));
         }
 

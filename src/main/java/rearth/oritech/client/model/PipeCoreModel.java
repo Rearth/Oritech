@@ -64,6 +64,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     private final Material.Baked particles;
     private final BakedQuad.MaterialInfo material;
+    private final BakedQuad.MaterialInfo opaqueEnergyMaterial;
     private final BakedQuad.MaterialInfo extractorMaterial;
     private final BakedQuad.MaterialInfo motorizedExtractorMaterial;
     private final BakedQuad.MaterialInfo contactMaterial;
@@ -74,6 +75,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     private PipeCoreModel(Material.Baked texture, Material.Baked particles, Material.Baked extractors, Material.Baked motorizedExtractors) {
         this.particles = particles;
         material = BakedQuad.MaterialInfo.of(texture, texture.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
+        opaqueEnergyMaterial = BakedQuad.MaterialInfo.of(texture, Transparency.NONE, CuboidFace.NO_TINT, true, 0, false);
         extractorMaterial = BakedQuad.MaterialInfo.of(extractors, extractors.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
         motorizedExtractorMaterial = BakedQuad.MaterialInfo.of(motorizedExtractors, motorizedExtractors.sprite().contents().transparency(),
             CuboidFace.NO_TINT, true, 0, false);
@@ -105,8 +107,9 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         var quads = new QuadCollection.Builder();
         for (var part : layout.parts()) {
             PipeRibbonMesh.build(part, panel -> {
-                var uv = PipeRibbonAtlas.uv(part.kind(), panel);
-                var quad = bakeFace(panel.bounds(), panel.direction(), uv, Quadrant.R0, material);
+                boolean opaqueEnergy = PipeRibbonAtlas.opaqueEnergyFace(part, panel);
+                var uv = PipeRibbonAtlas.uv(part.kind(), panel, opaqueEnergy);
+                var quad = bakeFace(panel.bounds(), panel.direction(), uv, Quadrant.R0, opaqueEnergy ? opaqueEnergyMaterial : material);
                 quads.addUnculledFace(shadeAtSupport(quad, part.supportFaces()));
             });
             for (var fitting : part.extractingFittings()) {
@@ -208,7 +211,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     @Override
     public int materialFlags() {
-        return material.flags() | contactMaterial.flags() | extractorMaterial.flags() | motorizedExtractorMaterial.flags();
+        return material.flags() | opaqueEnergyMaterial.flags() | contactMaterial.flags() | extractorMaterial.flags() | motorizedExtractorMaterial.flags();
     }
 
     public record Unbaked(Material texture) implements CustomUnbakedBlockStateModel {

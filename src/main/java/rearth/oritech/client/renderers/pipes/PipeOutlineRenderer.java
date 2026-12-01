@@ -36,12 +36,9 @@ import java.util.Objects;
 
 public class PipeOutlineRenderer {
 
-    private static final int SELECTED_COLOR = 0xFFFFB84D;
-    private static final int PLACE_COLOR = 0xFF63CFFF;
+    private static final int PREVIEW_COLOR = 0xFFFFFFFF;
+    private static final int CONTEXT_COLOR = 0x66FFFFFF;
     private static final int DISABLE_COLOR = 0xFFFF6565;
-    private static final int ENABLE_COLOR = 0xFF71EB8B;
-    private static final int START_EXTRACTION_COLOR = 0xFFD69AFF;
-    private static final int STOP_EXTRACTION_COLOR = 0xFFE1E7EF;
     private static final float SELECTED_WIDTH_SCALE = 1.35f;
     private static final int PREVIEW_REFRESH_TICKS = 5;
 
@@ -114,7 +111,7 @@ public class PipeOutlineRenderer {
         var target = findToolTarget(minecraft, hitResult);
         var currentPreview = target != null && target.equals(requestedTarget) ? preview : null;
         if (currentPreview != null && target.wrench() == null) {
-            addToolOutline(event, currentPreview.origin(), currentPreview.shape(), PLACE_COLOR);
+            addToolOutline(event, currentPreview.origin(), currentPreview.shape());
         }
 
         if (!event.getBlockState().is(BlockContent.PIPE_CORE.get())) return;
@@ -124,7 +121,7 @@ public class PipeOutlineRenderer {
 
         if (currentPreview != null && target.wrench() != null) {
             var outline = pipe.outlineFor(target.wrench().port().node().kind(), currentPreview.shape());
-            replaceOutline(event, pos, outline, currentPreview.reopen() ? ENABLE_COLOR : DISABLE_COLOR);
+            replaceOutline(event, pos, outline, currentPreview.reopen() ? PREVIEW_COLOR : DISABLE_COLOR);
             return;
         }
 
@@ -132,8 +129,7 @@ public class PipeOutlineRenderer {
         if (player != null && PipeCoreBlock.canToggleExtraction(player, pos)) {
             var extraction = pipe.findExtractionTarget(hitResult);
             if (extraction != null) {
-                var color = extraction.extracting() ? STOP_EXTRACTION_COLOR : START_EXTRACTION_COLOR;
-                replaceOutline(event, pos, pipe.outlineFor(extraction.port().node().kind(), extraction.shape()), color);
+                replaceOutline(event, pos, pipe.outlineFor(extraction.port().node().kind(), extraction.shape()), PREVIEW_COLOR);
                 return;
             }
         }
@@ -145,11 +141,11 @@ public class PipeOutlineRenderer {
         var hit = event.getHitResult().getLocation();
         // the hit lies on the surface, so extend the ray slightly to cross into the part
         var end = hit.add(hit.subtract(start).normalize().scale(0.001));
-        replaceOutline(event, pos, pipe.findHitOutline(start, end), SELECTED_COLOR);
+        replaceOutline(event, pos, pipe.findHitOutline(start, end), PREVIEW_COLOR);
     }
 
     // draw a placement preview beside the selected block while keeping its normal outline
-    private static void addToolOutline(ExtractBlockOutlineRenderStateEvent event, BlockPos pos, VoxelShape shape, int color) {
+    private static void addToolOutline(ExtractBlockOutlineRenderStateEvent event, BlockPos pos, VoxelShape shape) {
         event.addCustomRenderer((renderState, buffers, poseStack, translucentPass, levelState) -> {
             if (renderState.isTranslucent() != translucentPass) return false;
 
@@ -162,7 +158,7 @@ public class PipeOutlineRenderer {
                     x, y, z, ARGB.black(255), 7f * SELECTED_WIDTH_SCALE);
             }
             var width = Minecraft.getInstance().gameRenderer.getGameRenderState().windowRenderState.appropriateLineWidth;
-            ShapeRenderer.renderShape(poseStack, buffers.getBuffer(RenderTypes.lines()), shape, x, y, z, color, width * SELECTED_WIDTH_SCALE);
+            ShapeRenderer.renderShape(poseStack, buffers.getBuffer(RenderTypes.lines()), shape, x, y, z, PREVIEW_COLOR, width * SELECTED_WIDTH_SCALE);
             buffers.endLastBatch();
             return false;
         });
@@ -188,9 +184,8 @@ public class PipeOutlineRenderer {
             }
 
             var consumer = buffers.getBuffer(RenderTypes.lines());
-            var color = renderState.highContrast() ? -11010079 : ARGB.black(102);
             var width = Minecraft.getInstance().gameRenderer.getGameRenderState().windowRenderState.appropriateLineWidth;
-            renderEdges(poseStack.last(), consumer, unselected, x, y, z, color, width);
+            renderEdges(poseStack.last(), consumer, unselected, x, y, z, CONTEXT_COLOR, width);
             ShapeRenderer.renderShape(poseStack, consumer, outline.partShape(), x, y, z, selectedColor, width * SELECTED_WIDTH_SCALE);
             buffers.endLastBatch();
             return true;
