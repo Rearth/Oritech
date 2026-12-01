@@ -120,7 +120,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
         addBurstTicks();
         if (robot != null) robot.getCooldowns().tick();
-        var signal = world.hasNeighborSignal(pos);
+        var signal = hasRedstoneSignal(world, pos, state);
         var rising = signal && !powered;
         if (powered != signal) {
             powered = signal;
@@ -151,6 +151,17 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         if (++elapsed >= duration) finishPhase(world, action);
         updateVisual(running);
         setChanged();
+    }
+
+    private boolean hasRedstoneSignal(ServerLevel world, BlockPos pos, BlockState state) {
+
+        if (world.hasNeighborSignal(pos)) return true;
+        if (!isAssembled(state)) return false;
+
+        for (var corePos : getConnectedCores()) {
+            if (world.hasChunkAt(corePos) && world.hasNeighborSignal(corePos)) return true;
+        }
+        return false;
     }
 
     /**

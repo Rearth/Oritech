@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import rearth.oritech.api.screen.Insets;
 import rearth.oritech.api.screen.OritechSurface;
 import rearth.oritech.api.screen.UIComponent;
 import rearth.oritech.api.screen.widgets.BoxWidget;
@@ -79,6 +80,9 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
 
     // Keep a small border around the resizable screen panel.
     private static final int WINDOW_PADDING = 6;
+    private static final int PANEL_INSET = 6;
+    private static final int PANEL_GAP = 4;
+    private static final int HEADER_BUTTON_HEIGHT = 20;
     private static final int SPEED_BUTTON_WIDTH = 62;
     private static final int SPEED_POPUP_WIDTH = 224;
     private static final int SPEED_POPUP_HEIGHT = 128;
@@ -131,6 +135,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     private ButtonWidget sendMissionButton;
     private LabelWidget missionStateLabel;
     private LabelWidget capacityLabel;
+    private LabelWidget flightSummaryLabel;
     private int fleetTicks;
     private int speedWindowRevision = -1;
     private boolean editingRampSpeed;
@@ -164,10 +169,14 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
 
     private static Component speedSummary(LaunchRampMenu ramp) {
 
+        var previewSpeed = ramp.previewSpeed();
+        if (previewSpeed > LaunchSpeedRules.sampleLimit())
+            return Component.translatable("screen.oritech_space_age.launch_ramp.chip.custom_preview",
+                    LaunchRampPreviewSpeed.number(previewSpeed), LaunchRampPreviewSpeed.metersPerSecond(previewSpeed));
         var advice = LaunchRampPreviewSpeed.speedAdvice(ramp);
         if (advice != null) return advice;
         return LaunchRampPreviewSpeed.windowSummary(ramp).append(Component.translatable("screen.oritech_space_age.launch_ramp.chip.preview",
-                LaunchRampPreviewSpeed.metersPerSecond(ramp.previewSpeed())));
+                LaunchRampPreviewSpeed.metersPerSecond(previewSpeed)));
     }
 
     static String cubeName(CubeSatData cube) {
@@ -286,13 +295,22 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         if (missionStateLabel == null
                 || !(menu instanceof MissionControlMenu control)
                 || control.selectedTelemetry == null) return;
-        missionStateLabel.setText(missionStateText(control));
+        var state = missionStateText(control);
+        var visibleState = fitLabel(state, missionStateLabel.getWidth());
+        missionStateLabel.setText(visibleState);
         updatePowerTooltips();
         missionStateLabel.withColor(isReadOnly() ? 0xFF65532C : 0xFF285522);
         missionStateLabel.setTooltip(List.of(Component.translatable(isReadOnly()
                 ? "screen.oritech_space_age.mission.read_only_state_tooltip"
                 : "screen.oritech_space_age.mission.connected_state_tooltip")));
+        if (visibleState != state) missionStateLabel.addTooltipLine(state);
         MissionControlScreen.serviceDetails(control.selectedTelemetry, control.debugSpeed).forEach(missionStateLabel::addTooltipLine);
+    }
+
+    private Component fitLabel(Component text, int maxWidth) {
+
+        return font.width(text) <= maxWidth ? text
+                : Component.literal(font.plainSubstrByWidth(text.getString(), Math.max(0, maxWidth - font.width("…"))) + "…");
     }
 
     void registerPowerTooltip(UIComponent card) {
@@ -348,7 +366,12 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         if (capacityLabel == null || flightPlanRocket == null) return;
         var computers = NavigationComputerRules.computers(flightPlanRocket,
                 NavigationComputerRules.allSegments(flightPlanRocket));
-        capacityLabel.setText(capacityText());
+        var text = capacityText();
+        var right = capacityLabel.getX() + capacityLabel.getWidth();
+        var textWidth = font.width(text);
+        capacityLabel.setText(text);
+        capacityLabel.setPosition(right - textWidth, capacityLabel.getY());
+        capacityLabel.setWidth(textWidth);
         capacityLabel.withColor(computerIssues().isEmpty() ? LabelWidget.DARK_TEXT : 0xFFB53525);
         var tooltip = new ArrayList<Component>();
         tooltip.add(Component.translatable("screen.oritech_space_age.computer.capacity_help", editableActionCount(),
@@ -492,6 +515,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         missionStateLabel = null;
         powerTooltipCards.clear();
         capacityLabel = null;
+        flightSummaryLabel = null;
         panelWidth = width - WINDOW_PADDING * 2;
         panelHeight = height - WINDOW_PADDING * 2;
         setPanelSize(panelWidth, panelHeight);
@@ -503,43 +527,59 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
             SpaceAgeButtons.missionTabs(2,
                     () -> Minecraft.getInstance().setScreen(new MissionControlScreen(control, screenInventory, screenTitle)),
                     this::switchToRocketScreen, () -> {
-                    }).forEach(this::addComponent);
+                    }).forEach(this::addHeaderTab);
         } else if (menu instanceof LaunchRampMenu ramp) {
             ramp.slotsVisible = false;
-            addComponent(SpaceAgeButtons.launcherBack(() -> {
+            addHeaderTab(SpaceAgeButtons.launcherBack(() -> {
                 RocketAssemblerClientController.submitFlightPlanIfDirty(menu);
                 Minecraft.getInstance().setScreen(new LaunchRampScreen(ramp, screenInventory, screenTitle));
             }));
-            addComponent(SpaceAgeButtons.panel(92, 9, panelWidth < 375 ? 54 : 82, 20, Component.translatable("screen.oritech_space_age.rocket"),
+            addComponent(SpaceAgeButtons.panel(92, PANEL_INSET, panelWidth < 375 ? 54 : 82, HEADER_BUTTON_HEIGHT, Component.translatable("screen.oritech_space_age.rocket"),
                     ignored -> switchToRocketScreen()));
         } else {
             SpaceAgeButtons.assemblerTabs(1, this::switchToRocketScreen, () -> {
-            }).forEach(this::addComponent);
+            }).forEach(this::addHeaderTab);
         }
-        var compactHeader = menu instanceof MissionControlMenu && panelWidth < 505;
+        var showFlightSummary = !(menu instanceof MissionControlMenu || menu instanceof LaunchRampMenu);
+        var compactHeader = menu instanceof MissionControlMenu && panelWidth < 505
+                || showFlightSummary && panelWidth < 394;
         var compactRamp = menu instanceof LaunchRampMenu && panelWidth < 375;
         var actionsX = compactHeader ? 9 : menu instanceof MissionControlMenu ? 252 : compactRamp ? 150 : menu instanceof LaunchRampMenu ? 179 : 200;
         var cardWidth = compactRamp ? 48 : 70;
         var cardEnd = actionsX + (cardWidth + 3) * 2;
-        var actionsY = compactHeader ? 34 : 9;
-        addComponent(SpaceAgeButtons.panel(actionsX, actionsY, cardWidth, 20, Component.translatable(compactRamp ? "screen.oritech_space_age.launch_ramp.save_card_short" : "screen.oritech_space_age.mission.save_card"), ignored -> card(true)));
-        var loadCard = SpaceAgeButtons.panel(actionsX + cardWidth + 3, actionsY, cardWidth, 20, Component.translatable(compactRamp ? "screen.oritech_space_age.launch_ramp.load_card_short" : "screen.oritech_space_age.mission.load_card"), ignored -> card(false));
+        var actionsY = PANEL_INSET + (compactHeader ? HEADER_BUTTON_HEIGHT + PANEL_GAP : 0);
+        var headerBottom = actionsY + HEADER_BUTTON_HEIGHT + PANEL_GAP;
+        addComponent(SpaceAgeButtons.panel(actionsX, actionsY, cardWidth, HEADER_BUTTON_HEIGHT, Component.translatable(compactRamp ? "screen.oritech_space_age.launch_ramp.save_card_short" : "screen.oritech_space_age.mission.save_card"), ignored -> card(true)));
+        var loadCard = SpaceAgeButtons.panel(actionsX + cardWidth + 3, actionsY, cardWidth, HEADER_BUTTON_HEIGHT, Component.translatable(compactRamp ? "screen.oritech_space_age.launch_ramp.load_card_short" : "screen.oritech_space_age.mission.load_card"), ignored -> card(false));
         loadCard.setActive(!isReadOnly());
         addComponent(loadCard);
         if (menu instanceof MissionControlMenu control) {
-            sendMissionButton = SpaceAgeButtons.orangePanel(actionsX + 146, actionsY, 95, 20, Component.translatable("screen.oritech_space_age.mission.send_changes"), ignored -> {
+            sendMissionButton = SpaceAgeButtons.orangePanel(actionsX + 146, actionsY, 95, HEADER_BUTTON_HEIGHT, Component.translatable("screen.oritech_space_age.mission.send_changes"), ignored -> {
                 ClientPacketDistributor.sendToServer(
                         new RocketNetworking.SubmitFlightPlanPayload(menu.blockPos, flightPlanRocket.getRocketId(), draftPlan));
             });
             addComponent(sendMissionButton);
 
         }
-        buildFlightPlanTab();
+        var categoryWidth = Math.max(36, Math.min(150, panelWidth - cardEnd - 12));
+        var summarySpace = panelWidth - PANEL_INSET - cardEnd - categoryWidth - PANEL_GAP;
+        var summaryOnOwnRow = showFlightSummary && summarySpace < 260;
+        var mapY = headerBottom + (menu instanceof MissionControlMenu ? font.lineHeight + PANEL_GAP : 0)
+                + (summaryOnOwnRow ? HEADER_BUTTON_HEIGHT + PANEL_GAP : 0);
+        buildFlightPlanTab(mapY);
+        if (showFlightSummary && capacityLabel != null) {
+            var summaryWidth = Math.min(470, summaryOnOwnRow ? panelWidth - 2 * PANEL_INSET : summarySpace);
+            var summaryY = summaryOnOwnRow ? headerBottom : PANEL_INSET;
+            flightSummaryLabel = new LabelWidget(panelWidth - PANEL_INSET - summaryWidth + 8, summaryY + 6,
+                    summaryWidth - 16, Component.empty());
+            flightSummaryLabel.withSurface(OritechSurface.PANEL_DARK).withPadding(Insets.of(6, 8, 5, 8));
+            updateFlightSummary();
+            addComponent(flightSummaryLabel);
+        }
         if (!(menu instanceof MissionControlMenu) && draftPlan != null) {
             var label = Component.translatable("screen.oritech_space_age.fleet.launch_category_value",
                     FleetViewPreferences.CATEGORIES.label(draftPlan.category()));
-            var categoryWidth = Math.max(36, Math.min(150, panelWidth - cardEnd - 12));
-            var categoryButton = SpaceAgeButtons.panel(cardEnd, actionsY, categoryWidth, 20,
+            var categoryButton = SpaceAgeButtons.panel(cardEnd, actionsY, categoryWidth, HEADER_BUTTON_HEIGHT,
                     Component.literal(font.plainSubstrByWidth(label.getString(), categoryWidth - 8)), ignored -> {
                         closeEditorState();
                         categoryEditor = true;
@@ -550,12 +590,8 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         }
         updateSendButton();
         if (menu instanceof MissionControlMenu control && control.selectedTelemetry != null) {
-            missionStateLabel = new LabelWidget(12, compactHeader ? 61 : 36, panelWidth - 24, 22,
-                    missionStateText(control)).withWrap(true)
-                    .withColor(isReadOnly() ? 0xFF65532C : 0xFF285522);
-            missionStateLabel.withTooltip(Component.translatable(isReadOnly()
-                    ? "screen.oritech_space_age.mission.read_only_state_tooltip"
-                    : "screen.oritech_space_age.mission.connected_state_tooltip"));
+            missionStateLabel = new LabelWidget(PANEL_INSET, headerBottom, panelWidth - 2 * PANEL_INSET, Component.empty());
+            updateMissionStateLabel();
             addComponent(missionStateLabel);
         }
         if (flightPlanMap != null) flightPlanMap.setTooltipsEnabled(!hasOpenPopup());
@@ -563,17 +599,33 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         if (editingRampSpeed && menu instanceof LaunchRampMenu ramp) buildSpeedPopup(ramp, speedInput);
     }
 
-    private void buildFlightPlanTab() {
+    private void addHeaderTab(ButtonWidget tab) {
+
+        tab.setY(PANEL_INSET);
+        addComponent(tab);
+    }
+
+    private void updateFlightSummary() {
+
+        if (flightSummaryLabel == null) return;
+        var summary = flightPlanMap.flightSummary();
+        flightSummaryLabel.setText(fitLabel(summary, flightSummaryLabel.getWidth()));
+        flightSummaryLabel.withTooltip(summary);
+        var path = branchPath(activeBranchId);
+        flightSummaryLabel.withColor(path != null && path.terminalState().isFailure() ? 0xFFFF9999 : 0xFFCAD8E5);
+    }
+
+    private void buildFlightPlanTab(int mapY) {
 
         var rocket = menu.getRocket();
         var snapshot = menu.getFlightPlannerSnapshot();
         if (rocket == null) {
-            addMessagePanel(Component.translatable(menu instanceof LaunchRampMenu ? "screen.oritech_space_age.launch_ramp.no_pattern"
+            addMessagePanel(mapY, Component.translatable(menu instanceof LaunchRampMenu ? "screen.oritech_space_age.launch_ramp.no_pattern"
                     : "screen.oritech_space_age.invalid_rocket"));
             return;
         }
         if (snapshot == null || !snapshot.rocketId().equals(rocket.getRocketId())) {
-            addMessagePanel(Component.translatable("screen.oritech_space_age.loading_flight_plan"));
+            addMessagePanel(mapY, Component.translatable("screen.oritech_space_age.loading_flight_plan"));
             return;
         }
 
@@ -586,54 +638,67 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         recalculateAndSynchronize();
         ensureActiveBranch();
 
-        var mapY = 39;
-        if (menu instanceof MissionControlMenu) mapY = panelWidth < 505 ? 90 : 65;
-        var speedButtonSpace = menu instanceof LaunchRampMenu ? SPEED_BUTTON_WIDTH + 6 : 0;
-        capacityLabel = new LabelWidget(panelWidth - 70 - speedButtonSpace, panelHeight - 17, 58, capacityText())
-                .withDarkColor().withAlignment(LabelWidget.Alignment.RIGHT);
-        updateCapacityLabel();
-        addComponent(capacityLabel);
-        var availableHeight = panelHeight - mapY - 24;
-        editorHeight = Math.min(Math.clamp(availableHeight / 3, 160, 270), Math.max(64, availableHeight - 112));
-        var mapHeight = availableHeight - editorHeight - 6;
-        editorY = mapY + mapHeight + 6;
+        var controlsHeight = menu instanceof LaunchRampMenu ? 20 : font.lineHeight + PANEL_GAP;
+        var availableHeight = panelHeight - mapY - PANEL_INSET - PANEL_GAP;
+        var contentHeight = availableHeight - controlsHeight;
+        editorHeight = controlsHeight + Math.min(Math.clamp(contentHeight / 3, 164, 276), Math.max(64, contentHeight - 114));
+        var mapHeight = availableHeight - editorHeight;
+        editorY = mapY + mapHeight + PANEL_GAP;
+        var contentWidth = panelWidth - 2 * PANEL_INSET;
         var previousMap = flightPlanMap;
-        flightPlanMap = new RocketStarMapWidget(12, mapY, panelWidth - 24, mapHeight,
+        flightPlanMap = new RocketStarMapWidget(PANEL_INSET, mapY, contentWidth, mapHeight,
                 currentDraftSnapshot(), calculatedFlight, rocket, activeBranchId, selectedTarget,
                 this::selectMapTarget, this::openMapContextMenu);
         flightPlanMap.copyViewFrom(previousMap);
-        if (menu instanceof LaunchRampMenu) flightPlanMap.setShowSummary(false);
         if (menu instanceof MissionControlMenu) {
-            flightPlanMap.setShowSummary(false);
             updateLiveMarker(livePathTime());
             flightPlanMap.setCraftLabels(Map.of(draftPlan.root().id(),
                     Component.translatable("screen.oritech_space_age.mission.current_position")));
         }
         addComponent(flightPlanMap);
+        addFlightPlanEditor(rocket);
+        addCardPanelControls();
+    }
+
+    private void addCardPanelControls() {
+
+        var labelPadding = Insets.of(3, 5, 4, 5);
+        var bottom = editorY + editorHeight - 6;
+        var labelY = bottom - font.lineHeight - labelPadding.bottom();
+        var right = panelWidth - PANEL_INSET - 7;
+        var speedButtonSpace = menu instanceof LaunchRampMenu ? SPEED_BUTTON_WIDTH + PANEL_GAP : 0;
+        var capacityX = right - 58 - speedButtonSpace - labelPadding.right();
+        capacityLabel = new LabelWidget(capacityX, labelY, 58, capacityText())
+                .withDarkColor().withAlignment(LabelWidget.Alignment.RIGHT);
+        capacityLabel.withSurface(OritechSurface.PANEL).withPadding(labelPadding).withZIndex(1);
+        updateCapacityLabel();
+        addComponent(capacityLabel);
         if (menu instanceof LaunchRampMenu ramp) {
             speedWindowRevision = ramp.speedWindowRevision;
             var advice = LaunchRampPreviewSpeed.speedAdvice(ramp);
             var summary = speedSummary(ramp);
-            var summaryWidth = panelWidth - 100 - speedButtonSpace;
-            var visibleSummary = font.width(summary) > summaryWidth
-                    ? Component.literal(font.plainSubstrByWidth(summary.getString(), summaryWidth - font.width("…")) + "…") : summary;
-            var speedLabel = new LabelWidget(12, panelHeight - 17, summaryWidth, visibleSummary)
+            var left = PANEL_INSET + 6 + labelPadding.left();
+            var summaryWidth = capacityX - left - labelPadding.horizontal() - PANEL_GAP;
+            var visibleSummary = fitLabel(summary, summaryWidth);
+            var speedLabel = new LabelWidget(left, labelY, font.width(visibleSummary), visibleSummary)
                     .withColor(advice == null ? LabelWidget.DARK_TEXT : 0xFFB53525);
             var tooltip = new ArrayList<>(LaunchRampPreviewSpeed.speedRules());
             tooltip.add(summary);
+            if (ramp.previewSpeed() > LaunchSpeedRules.sampleLimit()) tooltip.add(LaunchRampPreviewSpeed.windowSummary(ramp));
             tooltip.add(flightPlanMap.flightSummary());
             tooltip.add(Component.translatable("screen.oritech_space_age.launch_ramp.footer_help"));
             speedLabel.withTooltip(tooltip);
+            speedLabel.withSurface(OritechSurface.PANEL).withPadding(labelPadding).withZIndex(1);
             addComponent(speedLabel);
-            var button = SpaceAgeButtons.darkPanel(panelWidth - SPEED_BUTTON_WIDTH - 12, panelHeight - 21,
+            var button = SpaceAgeButtons.darkPanel(right - SPEED_BUTTON_WIDTH, bottom - 16,
                     SPEED_BUTTON_WIDTH, 16, speedText("preview_options"), ignored -> {
                         editingRampSpeed = true;
                         rebuildComponents();
                     });
             button.withTooltip(speedText("preview_options_help"));
+            button.withZIndex(1);
             addComponent(button);
         }
-        addFlightPlanEditor(rocket);
     }
 
     private void buildSpeedPopup(LaunchRampMenu ramp, String previousInput) {
@@ -831,7 +896,8 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
 
         currentActionLabels.clear();
         powerTooltipCards.clear();
-        flightPlanActionScroll = new FlightPlannerCards(this).build(rocket, editorY, panelWidth, editorHeight,
+        flightPlanActionScroll = new FlightPlannerCards(this).build(rocket, PANEL_INSET, editorY,
+                panelWidth - 2 * PANEL_INSET, editorHeight,
                 flightPlanActionScrollX, flightPlanActionScrollY);
         addComponent(flightPlanActionScroll);
     }
@@ -957,6 +1023,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
             flightPlanMap.setSelectedTarget(selectedTarget);
         }
         addFlightPlanEditor(flightPlanRocket);
+        updateFlightSummary();
         updateCapacityLabel();
         updateSendButton();
     }
@@ -1105,11 +1172,11 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         return pairs;
     }
 
-    private void addMessagePanel(Component message) {
+    private void addMessagePanel(int mapY, Component message) {
 
-        var contentHeight = panelHeight - 51;
-        addComponent(new SurfaceWidget(12, 39, panelWidth - 24, contentHeight, OritechSurface.PANEL_INSET));
-        var label = new LabelWidget(32, 39 + contentHeight / 2 - 15, panelWidth - 64, 30, message);
+        var contentHeight = panelHeight - mapY - PANEL_INSET;
+        addComponent(new SurfaceWidget(PANEL_INSET, mapY, panelWidth - 2 * PANEL_INSET, contentHeight, OritechSurface.PANEL_INSET));
+        var label = new LabelWidget(32, mapY + contentHeight / 2 - 15, panelWidth - 64, 30, message);
         label.withAlignment(LabelWidget.Alignment.CENTER).withBrightColor().withWrap(true);
         addComponent(label);
     }

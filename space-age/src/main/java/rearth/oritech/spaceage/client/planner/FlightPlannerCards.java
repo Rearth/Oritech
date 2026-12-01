@@ -111,10 +111,10 @@ final class FlightPlannerCards {
         };
     }
 
-    ScrollWidget build(ActiveRocketData rocket, int editorY, int panelWidth, int editorHeight,
+    ScrollWidget build(ActiveRocketData rocket, int editorX, int editorY, int editorWidth, int editorHeight,
                        float scrollX, float scrollY) {
 
-        var scroll = new ScrollWidget(12, editorY, panelWidth - 24, editorHeight)
+        var scroll = new ScrollWidget(editorX, editorY, editorWidth, editorHeight)
                 .withVerticalScroll(true).withHorizontalScroll(true)
                 .withScrollSpeed(24).withDragScrolling(true).withRenderCulling(4);
 
@@ -126,7 +126,7 @@ final class FlightPlannerCards {
         var rowByBranch = new HashMap<UUID, Integer>();
         var xByBranch = new HashMap<UUID, Integer>();
         var rowHeight = 132;
-        var branchStartY = 8;
+        var branchStartY = 5;
 
         for (int row = 0; row < screen.draftPlan().branches().size(); row++) {
             var branch = screen.draftPlan().branches().get(row);

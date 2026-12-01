@@ -10,7 +10,7 @@ import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
 import java.util.Locale;
 
 /**
- * Draws the fixed map controls, compact flight summary, and collapsible path legend.
+ * Draws the fixed map controls and collapsible path legend.
  */
 final class StarMapOverlay {
 
@@ -36,22 +36,12 @@ final class StarMapOverlay {
     }
 
     static void render(GuiGraphicsExtractor graphics, int x, int y, int width, int height,
-                       Component selectedTarget, Component selectedBranch,
-                       RocketFlightPathCalculator.CraftPath selectedPath, boolean legendExpanded, boolean showSummary,
-                       boolean showCommandCoverage) {
+                       Component selectedTarget, boolean legendExpanded, boolean showCommandCoverage) {
 
         var font = Minecraft.getInstance().font;
         graphics.fill(x, y, x + width, y + 20, 0xDD080D18);
         graphics.text(font, Component.translatable("screen.oritech_space_age.star_system"), x + 10, y + 6, 0xFFCAD8E5, true);
         if (selectedTarget != null) graphics.text(font, selectedTarget, x + 82, y + 6, 0xFFF6C65B, false);
-
-        if (showSummary) {
-            var statsRight = x + width - 9;
-            var statsX = Math.max(x + 195, statsRight - 470);
-            OritechSurface.PANEL_DARK.render(graphics, statsX, y - 30, statsRight - statsX, 20);
-            graphics.text(font, flightSummary(selectedBranch, selectedPath), statsX + 8, y - 24,
-                    selectedPath != null && selectedPath.terminalState().isFailure() ? 0xFFFF9999 : 0xFFCAD8E5, false);
-        }
 
         var layout = legendLayout(width, legendExpanded);
         var legendWidth = layout.width();

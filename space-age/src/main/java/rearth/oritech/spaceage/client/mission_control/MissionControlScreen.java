@@ -9,7 +9,6 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -337,14 +336,19 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         revision = menu.fleetRevision;
         telemetryRevision = menu.telemetryRevision;
         addComponent(new SurfaceWidget(0, 0, w, h, OritechSurface.PANEL));
-        addComponent(new LabelWidget(12, 10, w - 170, Component.translatable("block.oritech_space_age.mission_control")).withColor(LabelWidget.DARK_TEXT));
-        speedButton = SpaceAgeButtons.panel(w - 152, 7, 140, 18,
+        var title = Component.translatable("block.oritech_space_age.mission_control");
+        var speedWidth = w < 420 ? 96 : 140;
+        var speedX = w - speedWidth - 12;
+        var rangeWidth = Math.min(105, (speedX - 20) / 2);
+        var rangeX = speedX - rangeWidth - 4;
+        addComponent(new LabelWidget(12, 10, rangeX - 16, fit(title, rangeX - 16)).withDarkColor().withTooltip(title));
+        speedButton = SpaceAgeButtons.panel(speedX, 7, speedWidth, 18,
                 Component.translatable("screen.oritech_space_age.mission.debug_speed", menu.debugSpeed), ignored ->
                         ClientPacketDistributor.sendToServer(new MissionNetworking.DebugSpeed(menu.debugSpeed == 1 ? 5 : menu.debugSpeed == 5 ? 10 : 1)));
         speedButton.setActive(Minecraft.getInstance().player.isCreative());
         speedButton.withTooltip(Component.translatable("screen.oritech_space_age.mission.debug_speed_tooltip"));
         addComponent(speedButton);
-        addNetworkIndicators(w, menu.network);
+        addCommandRange(rangeX, rangeWidth, menu.network);
         var listWidth = Math.min(235, w / 3);
         addComponent(SpaceAgeButtons.panel(8, 30, listWidth, 18, surveyText("reports"), ignored -> {
             earthSurveyOpen = true;
@@ -424,7 +428,6 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
             map.setSunVisibilityListener(this::rebuildComponents);
             map.setHiddenBranches(menu.fleet.stream().filter(this::hidden).map(MissionNetworking.FleetEntry::id).collect(Collectors.toSet()));
             map.setCoverage(nodes);
-            map.setShowSummary(false);
             map.setCommandCoverage(network.groundAntennas() == 0 ? -2 : network.coverageAltitude());
             map.setTugNames(menu.fleet.stream().collect(Collectors.toMap(MissionNetworking.FleetEntry::id,
                     entry -> entry.telemetry().plan().name().isBlank() ? Component.translatable("screen.oritech_space_age.object.craft") : Component.literal(entry.telemetry().plan().name()))));
@@ -1014,51 +1017,33 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         map.setFleetTimes(times);
     }
 
-    private void addNetworkIndicators(int width, SpaceCommunications.NetworkStatus network) {
+    private void addCommandRange(int x, int width, SpaceCommunications.NetworkStatus network) {
 
-        var start = 135;
-        var end = width - 160;
-        var chipWidth = Math.clamp((end - start - 9) / 4, 56, 105);
         var lowSlots = SpaceBalance.slots(SpaceSimulation.OrbitBand.LOW);
         var highSlots = SpaceBalance.slots(SpaceSimulation.OrbitBand.HIGH);
-        addNetworkIndicator(start, chipWidth, SpaceAgeBlocks.MISSION_CONTROL.get().asItem(),
-                Component.translatable("screen.oritech_space_age.mission.ground_short", network.groundAntennas()), network.groundAntennas() > 0,
-                List.of(Component.translatable("screen.oritech_space_age.mission.ground_antennas", network.groundAntennas()),
-                        Component.translatable("screen.oritech_space_age.mission.ground_tooltip")));
-        start += chipWidth + 3;
-        addNetworkIndicator(start, chipWidth, SpaceAgeBlocks.ANTENNA.get().asItem(),
-                Component.translatable("screen.oritech_space_age.mission.low_short", network.lowSlots(), lowSlots), network.lowComplete(),
-                List.of(Component.translatable("screen.oritech_space_age.mission.low_ring", network.lowSlots(), lowSlots),
-                        Component.translatable(network.lowComplete() ? "screen.oritech_space_age.mission.low_complete"
-                                : "screen.oritech_space_age.mission.low_incomplete")));
-        start += chipWidth + 3;
-        addNetworkIndicator(start, chipWidth, SpaceAgeBlocks.ANTENNA.get().asItem(),
-                Component.translatable("screen.oritech_space_age.mission.high_short", network.highSlots(), highSlots), network.highComplete(),
-                List.of(Component.translatable("screen.oritech_space_age.mission.high_ring", network.highSlots(), highSlots),
-                        Component.translatable(network.highComplete() ? "screen.oritech_space_age.mission.high_complete"
-                                : !network.lowComplete() ? "screen.oritech_space_age.mission.high_requires_low"
-                                  : "screen.oritech_space_age.mission.high_incomplete")));
-        start += chipWidth + 3;
-        var coverage = network.groundAntennas() == 0 ? Component.translatable("screen.oritech_space_age.mission.no_range")
-                : network.coverageAltitude() < 0 ? Component.translatable("screen.oritech_space_age.mission.system_range")
-                  : Component.literal(distance(network.coverageAltitude()));
-        addNetworkIndicator(start, chipWidth, SpaceAgeBlocks.ANTENNA.get().asItem(), coverage,
-                network.groundAntennas() > 0,
-                List.of(Component.translatable("screen.oritech_space_age.mission.command_coverage", coverage),
-                        Component.translatable("screen.oritech_space_age.mission.command_boundary_tooltip")));
-    }
-
-    private void addNetworkIndicator(int x, int width, Item item, Component text,
-                                     boolean complete, List<Component> tooltip) {
-
-        var surface = new SurfaceWidget(x, 7, width, 18, complete ? OritechSurface.PANEL_PRESSED : OritechSurface.PANEL);
+        var hasGroundAntenna = network.groundAntennas() > 0;
+        var coverage = hasGroundAntenna ? coverageDistance(network.coverageAltitude())
+                : Component.translatable("screen.oritech_space_age.mission.no_range");
+        List<Component> tooltip = List.of(
+                Component.translatable("screen.oritech_space_age.mission.command_coverage", coverage),
+                Component.translatable("screen.oritech_space_age.mission.command_boundary_tooltip"),
+                Component.translatable("screen.oritech_space_age.mission.ground_antennas", network.groundAntennas()),
+                Component.translatable("screen.oritech_space_age.mission.ground_tooltip"),
+                Component.translatable("screen.oritech_space_age.mission.low_ring", network.lowSlots(), lowSlots),
+                Component.translatable(network.lowComplete() ? "screen.oritech_space_age.mission.low_complete"
+                        : "screen.oritech_space_age.mission.low_incomplete"),
+                Component.translatable("screen.oritech_space_age.mission.high_ring", network.highSlots(), highSlots),
+                Component.translatable(network.highComplete() ? "screen.oritech_space_age.mission.high_complete"
+                        : !network.lowComplete() ? "screen.oritech_space_age.mission.high_requires_low"
+                          : "screen.oritech_space_age.mission.high_incomplete"));
+        var surface = new SurfaceWidget(x, 7, width, 18, hasGroundAntenna ? OritechSurface.PANEL_PRESSED : OritechSurface.PANEL);
         surface.withTooltip(tooltip);
         addComponent(surface);
-        var icon = new ItemWidget(x + 2, 8, 15, new ItemStack(item)).withShowOverlay(false).withTooltipFromStack(false);
+        var icon = new ItemWidget(x + 2, 8, 15, new ItemStack(SpaceAgeBlocks.ANTENNA.get())).withShowOverlay(false).withTooltipFromStack(false);
         icon.withTooltip(tooltip);
         addComponent(icon);
-        addComponent(new LabelWidget(x + 19, 12, width - 22, text)
-                .withColor(complete ? LabelWidget.BRIGHT_TEXT : LabelWidget.DARK_TEXT).withTooltip(tooltip));
+        addComponent(new LabelWidget(x + 19, 12, width - 22, fit(coverage, width - 22))
+                .withColor(hasGroundAntenna ? LabelWidget.BRIGHT_TEXT : LabelWidget.DARK_TEXT).withTooltip(tooltip));
     }
 
     @Override

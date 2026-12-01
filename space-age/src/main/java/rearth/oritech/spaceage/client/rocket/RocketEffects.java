@@ -160,7 +160,7 @@ public final class RocketEffects {
             if (ion) {
                 particle(level, start, velocity, .1f * scale, Kind.ION);
             } else {
-                particle(level, start.add(spread.scale(2)), velocity.scale(.6), .55f * scale, Kind.SMOKE);
+                particle(level, start.add(spread.scale(2)), velocity.scale(.6), .55f * scale, Kind.HOT_SMOKE);
                 if (i % 2 == 0) particle(level, start, velocity.scale(1.8), .1f * scale, Kind.EMBER);
             }
         }
@@ -180,7 +180,7 @@ public final class RocketEffects {
     private static void particle(ClientLevel level, Vec3 position, Vec3 velocity, float size, Kind kind) {
 
         var minecraft = Minecraft.getInstance();
-        if (kind == Kind.SMOKE && level.getRandom().nextInt(4) != 0) return;
+        if (kind.isSmoke() && level.getRandom().nextInt(4) != 0) return;
         if (particleBudget <= 0 || !OritechClientConfig.spawnParticle(level.getRandom())) return;
         var setting = minecraft.options.particles().get();
         if (setting == ParticleStatus.MINIMAL || setting == ParticleStatus.DECREASED && level.getRandom().nextBoolean()) return;

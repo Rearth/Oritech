@@ -41,6 +41,7 @@ import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeComponents;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.util.CollisionShapes;
+import rearth.oritech.util.Geometry;
 
 import java.util.List;
 import java.util.Optional;
@@ -58,9 +59,15 @@ public final class RobotGameTests {
 
         var level = test.getLevel();
         var pos = test.absolutePos(new BlockPos(2, 3, 2));
-        var state = SpaceAgeBlocks.ROBOT_ARM.get().defaultBlockState().setValue(MultiblockMachine.ASSEMBLED, true);
-        level.setBlock(pos, state, 3);
+        var unassembled = SpaceAgeBlocks.ROBOT_ARM.get().defaultBlockState();
+        level.setBlock(pos, unassembled, 3);
         var arm = (RobotArmBlockEntity) level.getBlockEntity(pos);
+        for (var offset : arm.getCorePositions()) {
+            var corePos = pos.offset(Geometry.rotatePosition(offset, arm.getFacingForMultiblock()));
+            level.setBlock(corePos, BlockContent.MACHINE_CORE_1.get().defaultBlockState(), 3);
+        }
+        test.assertTrue(arm.initMultiblock(unassembled), "Robot arm assembles with connected cores");
+        var state = level.getBlockState(pos);
         var outline = CollisionShapes.getOutlineShape(state);
         test.assertTrue(outline != null && outline.bounds().maxX > 1, "Addon collision asset supplies the full machine outline");
         var shape = state.getShape(level, pos);
@@ -139,7 +146,20 @@ public final class RobotGameTests {
         tick(arm, 130);
         test.assertTrue(!arm.running && level.getBlockState(lever).getValue(BlockStateProperties.POWERED),
                 "Cycle-on-pulse runs once even with repeat enabled and a sustained signal");
+        var coreInput = pos.above(2);
+        level.setBlock(coreInput, Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
         level.setBlock(pos.west(), Blocks.AIR.defaultBlockState(), 3);
+        test.assertTrue(!level.hasNeighborSignal(pos) && level.hasNeighborSignal(pos.above()), "Only the core receives the signal");
+        tick(arm, 130);
+        test.assertTrue(!arm.running && level.getBlockState(lever).getValue(BlockStateProperties.POWERED),
+                "Moving power from the controller to a core does not trigger a second cycle");
+        level.setBlock(coreInput, Blocks.AIR.defaultBlockState(), 3);
+        tick(arm, 1);
+        level.setBlock(coreInput, Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        tick(arm, 130);
+        test.assertTrue(!arm.running && !level.getBlockState(lever).getValue(BlockStateProperties.POWERED),
+                "A fresh signal at a connected core triggers exactly one cycle");
+        level.setBlock(coreInput, Blocks.AIR.defaultBlockState(), 3);
         tick(arm, 1);
 
         arm.repeat = false;

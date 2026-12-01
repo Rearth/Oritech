@@ -111,7 +111,6 @@ public final class RocketStarMapWidget extends UIComponent {
     // The compact trajectory key expands only when requested.
     private boolean legendExpanded;
     private UIComponent hoveredMapControl;
-    private boolean showSummary = true;
     private Map<UUID, Component> craftLabels = Map.of();
     private Map<UUID, Component> tugNames = Map.of();
     private double commandAltitude = -2;
@@ -392,8 +391,7 @@ public final class RocketStarMapWidget extends UIComponent {
         renderSeparations(graphics, mouseX, mouseY);
         graphics.disableScissor();
 
-        StarMapOverlay.render(graphics, x, y, width, height, selectedTargetLabel(), selectedBranchLabel(),
-                pathsByBranch.get(selectedBranch), legendExpanded, showSummary, commandAltitude >= 0);
+        StarMapOverlay.render(graphics, x, y, width, height, selectedTargetLabel(), legendExpanded, commandAltitude >= 0);
         fitSystemButton.render(graphics, mouseX, mouseY, delta);
         fitRouteButton.render(graphics, mouseX, mouseY, delta);
         if (legendExpanded) {
@@ -460,11 +458,6 @@ public final class RocketStarMapWidget extends UIComponent {
     public void setCraftLabels(Map<UUID, Component> labels) {
 
         craftLabels = Map.copyOf(labels);
-    }
-
-    public void setShowSummary(boolean show) {
-
-        showSummary = show;
     }
 
     public Component flightSummary() {
