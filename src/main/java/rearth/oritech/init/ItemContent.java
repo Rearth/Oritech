@@ -49,8 +49,11 @@ public class ItemContent {
     public static final DeferredItem<Item> WRENCH = ITEMS.registerItem("wrench", Wrench::new, props -> props.stacksTo(1).component(DataComponents.TOOL, Wrench.createToolComponent()));
 
     // ribbon pipes share a block and each item places its own kind of part
+    @ItemGroupTarget(Groups.MACHINES)
     public static final DeferredItem<Item> PIPE_PLACER = ITEMS.registerItem("pipe_placer", props -> new PipeCoreBlockItem(BlockContent.PIPE_CORE.get(), PipeKind.ITEM, props));
+    @ItemGroupTarget(Groups.MACHINES)
     public static final DeferredItem<Item> FLUID_PIPE_PLACER = ITEMS.registerItem("fluid_pipe_placer", props -> new PipeCoreBlockItem(BlockContent.PIPE_CORE.get(), PipeKind.FLUID, props));
+    @ItemGroupTarget(Groups.MACHINES)
     public static final DeferredItem<Item> ENERGY_PIPE_PLACER = ITEMS.registerItem("energy_pipe_placer", props -> new PipeCoreBlockItem(BlockContent.PIPE_CORE.get(), PipeKind.ENERGY, props));
 
 

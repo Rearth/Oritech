@@ -47,7 +47,7 @@ final class PipeTransferVisuals {
             for (var player : level.players()) {
                 if (route.bounds().distanceToSqr(player.position()) > VIEW_DISTANCE * VIEW_DISTANCE) continue;
                 if (packet == null) {
-                    var item = resource instanceof ItemResource stack ? stack.toStack() : ItemStack.EMPTY;
+                    var item = resource instanceof ItemResource stack ? new ItemStack(stack.getItem()) : ItemStack.EMPTY;
                     var fluid = resource instanceof FluidResource stack ? stack.toStack(amount) : FluidStack.EMPTY;
                     packet = new PipeMovementPayload(route.points(), route.thinAxes(), item, fluid, amount, period, level.getGameTime());
                 }

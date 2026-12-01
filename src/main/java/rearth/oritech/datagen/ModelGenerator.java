@@ -32,7 +32,6 @@ import rearth.oritech.init.ItemContent;
 import rearth.oritech.init.ToolsContent;
 import rearth.oritech.util.RegistryReflectionUtil;
 
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -117,6 +116,9 @@ public class ModelGenerator extends ModelProvider {
             ItemContent.PORTABLE_ENERGY_STORAGE_ITEM.get(),
             ItemContent.PORTABLE_TANK_ITEM.get(),
             ItemContent.CREATIVE_TANK_ITEM.get(),
+            ItemContent.PIPE_PLACER.get(),
+            ItemContent.FLUID_PIPE_PLACER.get(),
+            ItemContent.ENERGY_PIPE_PLACER.get(),
             BlockContent.SMART_SPLITTER.asItem()
     );
 
@@ -398,22 +400,12 @@ public class ModelGenerator extends ModelProvider {
                 ItemModelUtils.plainModel(getBlockModelLocation(ItemContent.PORTABLE_ENERGY_STORAGE_ITEM.asItem()))
         );
 
-        var pipeTextures = Map.of(
-                ItemContent.PIPE_PLACER.get(), BlockContent.ITEM_PIPE.get(),
-                ItemContent.FLUID_PIPE_PLACER.get(), BlockContent.FLUID_PIPE.get(),
-                ItemContent.ENERGY_PIPE_PLACER.get(), BlockContent.ENERGY_PIPE.get());
         RegistryReflectionUtil.IterateFields(ItemContent.class, DeferredItem.class, (field, id, item) -> {
             var value = item.asItem();
             if (HAND_AUTHORED_ITEM_DEFINITIONS.contains(value) || GECKOLIB_ITEM_MODELS.contains(value))
                 return;
 
-            var pipeTexture = pipeTextures.get(value);
-            if (pipeTexture != null) {
-                var model = ModelTemplates.FLAT_ITEM.create(value, TextureMapping.layer0(pipeTexture), itemModelGenerator.modelOutput);
-                itemModelGenerator.itemModelOutput.accept(value, ItemModelUtils.plainModel(model));
-            } else {
-                itemModelGenerator.generateFlatItem(value, ModelTemplates.FLAT_ITEM);
-            }
+            itemModelGenerator.generateFlatItem(value, ModelTemplates.FLAT_ITEM);
         });
 
         for (var bucketItem : FluidContent.BUCKET_ITEMS.getEntries()) {

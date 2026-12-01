@@ -30,6 +30,7 @@ import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCoreBlockEntity;
 import rearth.oritech.block.logistics.PipeCoreBlockEntity.ModelPart;
 import rearth.oritech.client.init.OritechClientConfig;
@@ -43,6 +44,9 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     private static final float SUPPORT_MIN_BRIGHTNESS = 0.30f;
     private static final float SUPPORT_SHADE_REACH = 2 / 16f;
     private static final ModelState IDENTITY = new ModelState() {};
+    private static final Material PARTICLES = new Material(Oritech.id("block/machine_particle_texture"));
+    private static final Material EXTRACTORS = new Material(Oritech.id("block/ribbon_pipe_extractors"));
+    private static final Direction[] DIRECTIONS = Direction.values();
 
     // chunk rebuilds only need the atlas material from the resource reload
     private static final ModelBaker.Interner NO_INTERNING = new ModelBaker.Interner() {
@@ -57,16 +61,18 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         }
     };
 
-    private final Material.Baked texture;
+    private final Material.Baked particles;
     private final BakedQuad.MaterialInfo material;
+    private final BakedQuad.MaterialInfo extractorMaterial;
     private final BakedQuad.MaterialInfo contactMaterial;
     private final LoadingCache<LayoutKey, SimpleModelWrapper> bakedLayouts;
 
     private record LayoutKey(List<ModelPart> parts, boolean contactShadows) {}
 
-    private PipeCoreModel(Material.Baked texture) {
-        this.texture = texture;
+    private PipeCoreModel(Material.Baked texture, Material.Baked particles, Material.Baked extractors) {
+        this.particles = particles;
         material = BakedQuad.MaterialInfo.of(texture, texture.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
+        extractorMaterial = BakedQuad.MaterialInfo.of(extractors, extractors.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
         contactMaterial = BakedQuad.MaterialInfo.of(texture, Transparency.TRANSLUCENT, CuboidFace.NO_TINT, false, 0, false);
 
         // each resource reload creates a new model and cache for the current atlas
@@ -96,26 +102,63 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         for (var part : layout.parts()) {
             PipeRibbonMesh.build(part, panel -> {
                 var uv = PipeRibbonAtlas.uv(part.kind(), panel);
-                var quad = bakeFace(panel.bounds(), panel.direction(), uv, material, ExtraFaceData.DEFAULT);
+                var quad = bakeFace(panel.bounds(), panel.direction(), uv, Quadrant.R0, material);
                 quads.addUnculledFace(shadeAtSupport(quad, part.supportFaces()));
             });
+            for (var fitting : part.extractingFittings()) {
+                for (var face : DIRECTIONS) {
+                    var quad = bakeExtractor(part.kind(), fitting, face);
+                    quads.addUnculledFace(shadeAtSupport(quad, part.supportFaces()));
+                }
+            }
         }
 
         if (layout.contactShadows()) {
-            PipeRibbonMesh.buildContactShadows(layout.parts(), shadow -> {
-                var quad = bakeFace(shadow.bounds(), shadow.direction(), shadow.uv(), contactMaterial, ExtraFaceData.DEFAULT);
-                var colors = BakedColors.of(shadow.color(quad.position0()), shadow.color(quad.position1()),
-                    shadow.color(quad.position2()), shadow.color(quad.position3()));
-                quads.addUnculledFace(withColors(quad, colors));
-            });
+            PipeRibbonMesh.buildContactShadows(layout.parts(), shadow -> quads.addUnculledFace(bakeShadow(shadow)));
         }
-        return new SimpleModelWrapper(quads.build(), false, texture);
+        return new SimpleModelWrapper(quads.build(), false, particles);
     }
 
-    private static BakedQuad bakeFace(AABB box, Direction face, CuboidFace.UVs uv, BakedQuad.MaterialInfo material, ExtraFaceData color) {
+    private BakedQuad bakeExtractor(PipeKind kind, PipeCoreBlockEntity.ExtractionFitting fitting, Direction face) {
+        int width = kind == PipeKind.ITEM ? 5 : 4;
+        int row = kind == PipeKind.ITEM ? 1 : 9;
+        var bounds = fitting.bounds();
+        var port = fitting.port();
+        if (face.getAxis() == port.getAxis()) {
+            var uv = new CuboidFace.UVs(8, row, 8 + width, row + width);
+            return bakeFace(bounds, face, uv, Quadrant.R0, extractorMaterial);
+        }
+
+        // the right edge of the painted strip faces the machine, even on vertical ports
+        var uAxis = face.getAxis() == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
+        boolean alongU = port.getAxis() == uAxis;
+        boolean positiveUv = alongU ? face != Direction.NORTH && face != Direction.EAST : face == Direction.UP;
+        boolean flip = (port.getAxisDirection() == Direction.AxisDirection.POSITIVE) != positiveUv;
+        // short connections crop the pipe end of the strip so the machine end keeps its paint
+        float length = (float) Math.min(4, (bounds.max(port.getAxis()) - bounds.min(port.getAxis())) * 16);
+        float start = 5 - length;
+        var uv = new CuboidFace.UVs(flip ? 5 : start, row, flip ? start : 5, row + width);
+        return bakeFace(bounds, face, uv, alongU ? Quadrant.R0 : Quadrant.R90, extractorMaterial);
+    }
+
+    private BakedQuad bakeShadow(PipeRibbonMesh.Shadow shadow) {
+        var quad = bakeFace(shadow.bounds(), shadow.direction(), shadow.uv(), Quadrant.R0, contactMaterial);
+        if (shadow.contacts().isEmpty()) return quad;
+
+        // map each vertex to its coverage on the same ramp. the UVs interpolate the fade even around corners.
+        var sprite = contactMaterial.sprite();
+        return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+            PipeRibbonAtlas.shadowFadeUv(sprite, shadow.coverage(quad.position0())),
+            PipeRibbonAtlas.shadowFadeUv(sprite, shadow.coverage(quad.position1())),
+            PipeRibbonAtlas.shadowFadeUv(sprite, shadow.coverage(quad.position2())),
+            PipeRibbonAtlas.shadowFadeUv(sprite, shadow.coverage(quad.position3())),
+            quad.direction(), quad.materialInfo(), quad.bakedNormals(), quad.bakedColors());
+    }
+
+    private static BakedQuad bakeFace(AABB box, Direction face, CuboidFace.UVs uv, Quadrant rotation, BakedQuad.MaterialInfo material) {
         var from = new Vector3f((float) (box.minX * 16), (float) (box.minY * 16), (float) (box.minZ * 16));
         var to = new Vector3f((float) (box.maxX * 16), (float) (box.maxY * 16), (float) (box.maxZ * 16));
-        return FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, Quadrant.R0, material, face, IDENTITY, null, color);
+        return FaceBakery.bakeQuad(NO_INTERNING, from, to, uv, rotation, material, face, IDENTITY, null, ExtraFaceData.DEFAULT);
     }
 
     // fade toward the mounting surface using vertex colors so the existing rail quads can stay whole
@@ -155,12 +198,12 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     @Override
     public Material.Baked particleMaterial() {
-        return texture;
+        return particles;
     }
 
     @Override
     public int materialFlags() {
-        return material.flags() | contactMaterial.flags();
+        return material.flags() | contactMaterial.flags() | extractorMaterial.flags();
     }
 
     public record Unbaked(Material texture) implements CustomUnbakedBlockStateModel {
@@ -173,7 +216,9 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
         @Override
         public PipeCoreModel bake(ModelBaker baker) {
-            return new PipeCoreModel(baker.materials().get(texture, () -> "oritech:pipe_core"));
+            var materials = baker.materials();
+            return new PipeCoreModel(materials.get(texture, () -> "oritech:pipe_core"), materials.get(PARTICLES, () -> "oritech:pipe_core"),
+                materials.get(EXTRACTORS, () -> "oritech:pipe_core"));
         }
 
         @Override

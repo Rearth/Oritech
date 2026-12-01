@@ -1,8 +1,12 @@
 package rearth.oritech.client.model;
 
+import net.minecraft.client.model.geom.builders.UVPair;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.cuboid.CuboidFace;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.AABB;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.client.model.PipeRibbonMesh.Panel;
 
@@ -18,11 +22,21 @@ final class PipeRibbonAtlas {
     private static final int COLUMNS = 3;
     private static final float U_PER_PIXEL = 16f / 512;
     private static final float V_PER_PIXEL = 16f / 256;
-    // the shadow uses an opaque swatch and gets its transparency from the quad color
-    static final CuboidFace.UVs CONTACT_UV = new CuboidFace.UVs(504 * U_PER_PIXEL, 248 * V_PER_PIXEL, 504 * U_PER_PIXEL, 248 * V_PER_PIXEL);
+    // the ramp runs from zero to full contact shadow opacity, which is still translucent
+    private static final float SHADOW_RAMP_START = 420.5f;
+    private static final float SHADOW_RAMP_END = 507.5f;
+    private static final float SHADOW_RAMP_ROW = 224;
+    static final CuboidFace.UVs CONTACT_UV = new CuboidFace.UVs(SHADOW_RAMP_END * U_PER_PIXEL, SHADOW_RAMP_ROW * V_PER_PIXEL,
+        SHADOW_RAMP_END * U_PER_PIXEL, SHADOW_RAMP_ROW * V_PER_PIXEL);
     // keep the fade reach and sampling density in sync with add_shadow_profiles in the generator
     static final double SHADOW_PROFILE_REACH = 1.5 / TEXELS_PER_BLOCK;
     private static final int SHADOW_PROFILE_DENSITY = 12;
+    private static final int ELBOW_PIXELS_PER_BLOCK = SHADOW_PROFILE_DENSITY * TEXELS_PER_BLOCK;
+
+    static long shadowFadeUv(TextureAtlasSprite sprite, double coverage) {
+        float u = Mth.lerp((float) coverage, SHADOW_RAMP_START, SHADOW_RAMP_END);
+        return UVPair.pack(sprite.getU(u * U_PER_PIXEL / 16), sprite.getV(SHADOW_RAMP_ROW * V_PER_PIXEL / 16));
+    }
 
     // crop the fade where the next ribbon's shadow meets it
     static CuboidFace.UVs straightShadowUv(Direction face, boolean acrossU, int width, double minFade, double maxFade) {
@@ -31,12 +45,30 @@ final class PipeRibbonAtlas {
         double highFade = flipped ? minFade : maxFade;
         float low = (float) ((SHADOW_PROFILE_REACH - lowFade) * TEXELS_PER_BLOCK * SHADOW_PROFILE_DENSITY);
         float high = (float) ((width + (SHADOW_PROFILE_REACH + highFade) * TEXELS_PER_BLOCK) * SHADOW_PROFILE_DENSITY);
-        int strip = (width - 3) * 32 + 16;
+        int strip = (width - 3) * 16 + 8;
         if (acrossU) {
-            return new CuboidFace.UVs((400 + low) * U_PER_PIXEL, strip * V_PER_PIXEL, (400 + high) * U_PER_PIXEL, strip * V_PER_PIXEL);
+            int v = 128 + strip;
+            return new CuboidFace.UVs((264 + low) * U_PER_PIXEL, v * V_PER_PIXEL, (264 + high) * U_PER_PIXEL, v * V_PER_PIXEL);
         }
         int u = 384 + strip;
-        return new CuboidFace.UVs(u * U_PER_PIXEL, (80 + low) * V_PER_PIXEL, u * U_PER_PIXEL, (80 + high) * V_PER_PIXEL);
+        return new CuboidFace.UVs(u * U_PER_PIXEL, (8 + low) * V_PER_PIXEL, u * U_PER_PIXEL, (8 + high) * V_PER_PIXEL);
+    }
+
+    // anchor the elbow bar at the outside corner. the mask meets a straight profile at the stem edge.
+    static CuboidFace.UVs elbowShadowUv(Direction face, int width, AABB patch, AABB elbow) {
+        boolean armToMinU = elbow.minX == 0;
+        boolean armToMinV = elbow.minZ == 0;
+        double cornerU = armToMinU ? elbow.maxX : elbow.minX;
+        double cornerV = armToMinV ? elbow.maxZ : elbow.minZ;
+        int scaleU = armToMinU ? ELBOW_PIXELS_PER_BLOCK : -ELBOW_PIXELS_PER_BLOCK;
+        int scaleV = armToMinV ? ELBOW_PIXELS_PER_BLOCK : -ELBOW_PIXELS_PER_BLOCK;
+        int tileU = width == 3 ? 480 : 384;
+        int tileV = width == 3 ? 176 : 232;
+        float u0 = (float) (tileU + (patch.minX - cornerU) * scaleU);
+        float v0 = (float) (tileV + (patch.minZ - cornerV) * scaleV);
+        float u1 = (float) (tileU + (patch.maxX - cornerU) * scaleU);
+        float v1 = (float) (tileV + (patch.maxZ - cornerV) * scaleV);
+        return faceUv(face, u0, v0, u1, v1);
     }
 
     static double maxSpan(boolean closed) {
@@ -44,12 +76,13 @@ final class PipeRibbonAtlas {
     }
 
     static CuboidFace.UVs uv(PipeKind kind, Panel panel) {
+        var face = panel.direction();
         var style = switch (kind) {
             case ENERGY -> 0;
-            case ITEM -> panel.extracting() ? 3 : 1;
-            case FLUID -> panel.extracting() ? 4 : 2;
+            case ITEM -> 1;
+            case FLUID -> 2;
         };
-        var axis = panel.direction().getAxis();
+        var axis = face.getAxis();
         var box = panel.bounds();
         var width = texels(axis == Axis.X ? box.getZsize() : box.getXsize());
         var height = texels(axis == Axis.Y ? box.getZsize() : box.getYsize());
@@ -57,7 +90,16 @@ final class PipeRibbonAtlas {
         var edges = panel.edges();
         var u = style % COLUMNS * TILE + start(width, (edges & MIN_U) != 0, (edges & MAX_U) != 0);
         var v = style / COLUMNS * TILE + start(height, (edges & MIN_V) != 0, (edges & MAX_V) != 0);
-        return new CuboidFace.UVs(u * U_PER_PIXEL, v * V_PER_PIXEL, (u + width) * U_PER_PIXEL, (v + height) * V_PER_PIXEL);
+
+        return faceUv(face, u, v, u + width, v + height);
+    }
+
+    // undo the vanilla face flips to map the texture in world coordinates
+    private static CuboidFace.UVs faceUv(Direction face, float u0, float v0, float u1, float v1) {
+        boolean flipU = face == Direction.NORTH || face == Direction.EAST;
+        boolean flipV = face != Direction.UP;
+        return new CuboidFace.UVs((flipU ? u1 : u0) * U_PER_PIXEL, (flipV ? v1 : v0) * V_PER_PIXEL,
+            (flipU ? u0 : u1) * U_PER_PIXEL, (flipV ? v0 : v1) * V_PER_PIXEL);
     }
 
     private static int texels(double blockUnits) {

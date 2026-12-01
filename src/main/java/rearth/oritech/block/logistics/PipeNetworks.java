@@ -14,6 +14,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.ICapabilityInvalidationListener;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.blocks.pipes.AbstractPipeBlock;
 import rearth.oritech.block.logistics.PipeCore.DirectionState;
 import rearth.oritech.block.logistics.PipeCore.PartPosition;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
@@ -207,6 +208,8 @@ public final class PipeNetworks extends SavedData {
 
     // reconcile the saved entries with this core and drop cached transfer state for any removed parts
     private boolean indexParts(BlockPos pos, @Nullable PipeCoreBlockEntity pipe) {
+        if (pipe != null) machineListeners.remove(pos);
+
         var changed = false;
         var hasParts = false;
         for (var kind : KINDS) {
@@ -465,7 +468,7 @@ public final class PipeNetworks extends SavedData {
         if (chunk == null) return previous == DirectionState.CONNECTED_MACHINE ? previous : DirectionState.NONE;
 
         var state = chunk.getBlockState(target);
-        if (state.is(BlockContent.PIPE_CORE.get())) return DirectionState.NONE;
+        if (state.is(BlockContent.PIPE_CORE.get()) || state.getBlock() instanceof AbstractPipeBlock) return DirectionState.NONE;
 
         // also watch empty faces so a machine can expose a new port without replacing its block
         if (change == TopologyChange.NONE) machineListeners.computeIfAbsent(target, pos -> {

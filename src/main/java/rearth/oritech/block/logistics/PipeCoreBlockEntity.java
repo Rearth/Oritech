@@ -47,7 +47,9 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     public static final ModelProperty<List<ModelPart>> MODEL_LAYOUT = new ModelProperty<>();
     private static final Codec<List<Direction>> EXTRACTION_PORTS_CODEC = Direction.CODEC.listOf();
 
-    public record ModelPart(PipeKind kind, List<AABB> boxes, List<AABB> extractingFittings, List<AABB> continuations,
+    public record ExtractionFitting(AABB bounds, Direction port) {}
+
+    public record ModelPart(PipeKind kind, List<AABB> boxes, List<ExtractionFitting> extractingFittings, List<AABB> continuations,
                             Set<Direction> supportFaces) {}
 
     // the parts are the local layout

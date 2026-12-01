@@ -328,10 +328,11 @@ public final class PipeMovementRenderer {
         var previous = section.at((stream.begin - sectionStart) / length);
 
         var sprite = stream.sprite;
-        float uCenter = sprite.getU(0.5f);
+        int spriteWidth = sprite.contents().width();
+        float halfWidth = halfSpriteSpan(section.width(), spriteWidth);
+        float halfHeight = halfSpriteSpan(section.height(), spriteWidth);
+        float uCenter = sprite.getU(fluidTexelCenter(spriteWidth, Math.max(halfWidth, halfHeight)));
         float uRange = sprite.getU1() - sprite.getU0();
-        float halfWidth = halfSpriteSpan(section.width(), sprite.contents().width()) * uRange;
-        float halfHeight = halfSpriteSpan(section.height(), sprite.contents().width()) * uRange;
 
         if (stream.capTail) drawCap(pose, buffer, stream, section, previous, camera, false);
 
@@ -346,7 +347,7 @@ public final class PipeMovementRenderer {
             var next = section.at((distance - sectionStart) / length);
             float v0 = sprite.getV((float) (Math.max(startUv, tile) - tile));
             float v1 = sprite.getV((float) (nextUv - tile));
-            drawSides(pose, buffer, previous, next, camera, stream.tint, uCenter, halfWidth, halfHeight, v0, v1);
+            drawSides(pose, buffer, previous, next, camera, stream.tint, uCenter, halfWidth * uRange, halfHeight * uRange, v0, v1);
             previous = next;
         }
         if (stream.capHead) drawCap(pose, buffer, stream, section, previous, camera, true);
@@ -355,6 +356,11 @@ public final class PipeMovementRenderer {
     // tiny custom sprites can use their full width without sampling a neighbor in the atlas
     private static float halfSpriteSpan(double size, int pixels) {
         return (float) Math.min(0.5, size * TEXELS_PER_BLOCK / (2 * pixels));
+    }
+
+    // center the window on a texel, which shifts an even-sized sprite by half a texel
+    private static float fluidTexelCenter(int pixels, float halfSpan) {
+        return Math.min((pixels / 2 + 0.5f) / pixels, 1 - halfSpan);
     }
 
     private static void drawSides(PoseStack.Pose pose, VertexConsumer buffer, PipeFillSection.Ring start, PipeFillSection.Ring end,
@@ -377,10 +383,12 @@ public final class PipeMovementRenderer {
         var sprite = stream.sprite;
         float halfU = halfSpriteSpan(section.width(), sprite.contents().width());
         float halfV = halfSpriteSpan(section.height(), sprite.contents().height());
-        float u0 = sprite.getU(0.5f - halfU);
-        float u1 = sprite.getU(0.5f + halfU);
-        float v0 = sprite.getV(0.5f - halfV);
-        float v1 = sprite.getV(0.5f + halfV);
+        float uCenter = fluidTexelCenter(sprite.contents().width(), halfU);
+        float vCenter = fluidTexelCenter(sprite.contents().height(), halfV);
+        float u0 = sprite.getU(uCenter - halfU);
+        float u1 = sprite.getU(uCenter + halfU);
+        float v0 = sprite.getV(vCenter - halfV);
+        float v1 = sprite.getV(vCenter + halfV);
         drawVertex(pose, buffer, ring.a(), camera, stream.tint, u0, v0);
         drawVertex(pose, buffer, head ? ring.d() : ring.b(), camera, stream.tint, head ? u0 : u1, head ? v1 : v0);
         drawVertex(pose, buffer, ring.c(), camera, stream.tint, u1, v1);

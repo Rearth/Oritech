@@ -13,6 +13,7 @@ import rearth.oritech.block.logistics.PipeCore.PartPosition;
 import rearth.oritech.block.logistics.PipeCore.PipeBlockData;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCore.PipePart;
+import rearth.oritech.block.logistics.PipeCoreBlockEntity.ExtractionFitting;
 import rearth.oritech.block.logistics.PipeCoreBlockEntity.ModelPart;
 
 import java.util.ArrayList;
@@ -74,7 +75,7 @@ final class PipeCoreShape {
         for (var kind : KINDS) {
             if (!shapes.outlines().containsKey(kind)) continue;
             var model = modelShape(parts, shapes, kind, true);
-            var extractingFittings = Shapes.empty();
+            var extractingFittings = new ArrayList<ExtractionFitting>();
             var continuations = new ArrayList<AABB>();
             var supportFaces = EnumSet.noneOf(Direction.class);
             for (var entry : parts.getByKind(kind).entrySet()) {
@@ -84,13 +85,16 @@ final class PipeCoreShape {
                 for (var direction : Direction.values()) {
                     var state = part.get(direction);
                     if (state == DirectionState.CONNECTED_MACHINE && part.isExtracting(direction)) {
-                        extractingFittings = Shapes.or(extractingFittings, extractionMarker(parts, kind, entry.getKey(), direction, true));
+                        // draw the sleeve as its own box. the backing port still uses a normal arm behind its collar.
+                        var fitting = direction == surface ? machineCollar(kind, surface)
+                            : extractionMarker(parts, kind, entry.getKey(), direction, true);
+                        extractingFittings.add(new ExtractionFitting(fitting.bounds(), direction));
                     } else if (state == DirectionState.CONNECTED || state == DirectionState.CONNECTED_EDGE) {
                         addContinuation(continuations, kind, surface, direction, state);
                     }
                 }
             }
-            layout.add(new ModelPart(kind, List.copyOf(model.toAabbs()), List.copyOf(extractingFittings.toAabbs()),
+            layout.add(new ModelPart(kind, List.copyOf(model.toAabbs()), List.copyOf(extractingFittings),
                 List.copyOf(continuations), Set.copyOf(supportFaces)));
         }
         return List.copyOf(layout);

@@ -15,6 +15,8 @@ import java.util.HashSet;
 import java.util.List;
 
 final class PipeEnergyBuffer extends SimpleEnergyHandler {
+    private static final int ENERGY_VISUAL_INTERVAL = 4;
+
     private final PipeCoreBlockEntity pipe;
     final Port port;
     final EnergyHandler input = new LimitingEnergyHandler(this, Integer.MAX_VALUE, 0);
@@ -64,7 +66,9 @@ final class PipeEnergyBuffer extends SimpleEnergyHandler {
         var start = component.energyCursor % receivers.size();
         component.energyCursor = (start + 1) % receivers.size();
 
-        var visuals = component.hasViewer(level) ? new ArrayList<PipeTransferVisuals.Delivery>() : null;
+        // The client holds beams between updates; sample visuals without slowing energy transfer.
+        var visuals = level.getGameTime() % ENERGY_VISUAL_INTERVAL == 0 && component.hasViewer(level)
+            ? new ArrayList<PipeTransferVisuals.Delivery>() : null;
         int sourceIndex = 0;
         try (var transaction = Transaction.openRoot()) {
             for (int i = 0; i < receivers.size() && remaining > 0; i++) {
@@ -94,7 +98,7 @@ final class PipeEnergyBuffer extends SimpleEnergyHandler {
             transaction.commit();
         }
 
-        if (visuals != null) visuals.forEach(delivery -> delivery.show(level, component, 1));
+        if (visuals != null) visuals.forEach(delivery -> delivery.show(level, component, ENERGY_VISUAL_INTERVAL));
         return true;
     }
 }
