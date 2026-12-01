@@ -88,7 +88,7 @@ final class PipeCoreShape {
                         // draw the sleeve as its own box. the backing port still uses a normal arm behind its collar.
                         var fitting = direction == surface ? machineCollar(kind, surface)
                             : extractionMarker(parts, kind, entry.getKey(), direction, true);
-                        extractingFittings.add(new ExtractionFitting(fitting.bounds(), direction));
+                        extractingFittings.add(new ExtractionFitting(fitting.bounds(), direction, part.motorPorts.contains(direction)));
                     } else if (state == DirectionState.CONNECTED || state == DirectionState.CONNECTED_EDGE) {
                         addContinuation(continuations, kind, surface, direction, state);
                     }

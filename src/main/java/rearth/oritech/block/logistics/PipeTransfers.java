@@ -158,10 +158,13 @@ final class PipeTransfers {
                     } else if (!open && endpoints.remove(port) != null) invalidate(node);
 
                     if (open && part.isExtracting(side)) {
-                        if (!extractors.containsKey(port)) {
-                            extractors.put(port, new PipeResourceExtractor(endpoints.get(port)));
+                        var extractor = extractors.get(port);
+                        var motorized = part.motorPorts.contains(side);
+                        if (extractor == null || extractor.motorized != motorized) {
+                            // start a fresh schedule for the motor without invalidating the component
+                            extractors.put(port, new PipeResourceExtractor(endpoints.get(port), motorized));
                             extractorSnapshot = null;
-                            invalidate(node);
+                            if (extractor == null) invalidate(node);
                         }
                     } else if (extractors.remove(port) != null) {
                         extractorSnapshot = null;

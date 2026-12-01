@@ -15,6 +15,16 @@
         }
       ],
       "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "entries": [
+        {
+          "type": "minecraft:dynamic",
+          "name": "oritech:ribbon_motors"
+        }
+      ],
+      "rolls": 1.0
     }
   ],
   "random_sequence": "oritech:blocks/pipe_core"

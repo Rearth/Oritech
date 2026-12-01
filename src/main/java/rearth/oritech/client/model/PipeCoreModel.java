@@ -46,6 +46,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     private static final ModelState IDENTITY = new ModelState() {};
     private static final Material PARTICLES = new Material(Oritech.id("block/machine_particle_texture"));
     private static final Material EXTRACTORS = new Material(Oritech.id("block/ribbon_pipe_extractors"));
+    private static final Material MOTORIZED_EXTRACTORS = new Material(Oritech.id("block/ribbon_pipe_extractors_motorized"));
     private static final Direction[] DIRECTIONS = Direction.values();
 
     // chunk rebuilds only need the atlas material from the resource reload
@@ -64,15 +65,18 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     private final Material.Baked particles;
     private final BakedQuad.MaterialInfo material;
     private final BakedQuad.MaterialInfo extractorMaterial;
+    private final BakedQuad.MaterialInfo motorizedExtractorMaterial;
     private final BakedQuad.MaterialInfo contactMaterial;
     private final LoadingCache<LayoutKey, SimpleModelWrapper> bakedLayouts;
 
     private record LayoutKey(List<ModelPart> parts, boolean contactShadows) {}
 
-    private PipeCoreModel(Material.Baked texture, Material.Baked particles, Material.Baked extractors) {
+    private PipeCoreModel(Material.Baked texture, Material.Baked particles, Material.Baked extractors, Material.Baked motorizedExtractors) {
         this.particles = particles;
         material = BakedQuad.MaterialInfo.of(texture, texture.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
         extractorMaterial = BakedQuad.MaterialInfo.of(extractors, extractors.sprite().contents().transparency(), CuboidFace.NO_TINT, true, 0, false);
+        motorizedExtractorMaterial = BakedQuad.MaterialInfo.of(motorizedExtractors, motorizedExtractors.sprite().contents().transparency(),
+            CuboidFace.NO_TINT, true, 0, false);
         contactMaterial = BakedQuad.MaterialInfo.of(texture, Transparency.TRANSLUCENT, CuboidFace.NO_TINT, false, 0, false);
 
         // each resource reload creates a new model and cache for the current atlas
@@ -120,13 +124,14 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
     }
 
     private BakedQuad bakeExtractor(PipeKind kind, PipeCoreBlockEntity.ExtractionFitting fitting, Direction face) {
+        var material = fitting.motorized() ? motorizedExtractorMaterial : extractorMaterial;
         int width = kind == PipeKind.ITEM ? 5 : 4;
         int row = kind == PipeKind.ITEM ? 1 : 9;
         var bounds = fitting.bounds();
         var port = fitting.port();
         if (face.getAxis() == port.getAxis()) {
             var uv = new CuboidFace.UVs(8, row, 8 + width, row + width);
-            return bakeFace(bounds, face, uv, Quadrant.R0, extractorMaterial);
+            return bakeFace(bounds, face, uv, Quadrant.R0, material);
         }
 
         // the right edge of the painted strip faces the machine, even on vertical ports
@@ -138,7 +143,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         float length = (float) Math.min(4, (bounds.max(port.getAxis()) - bounds.min(port.getAxis())) * 16);
         float start = 5 - length;
         var uv = new CuboidFace.UVs(flip ? 5 : start, row, flip ? start : 5, row + width);
-        return bakeFace(bounds, face, uv, alongU ? Quadrant.R0 : Quadrant.R90, extractorMaterial);
+        return bakeFace(bounds, face, uv, alongU ? Quadrant.R0 : Quadrant.R90, material);
     }
 
     private BakedQuad bakeShadow(PipeRibbonMesh.Shadow shadow) {
@@ -203,7 +208,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
 
     @Override
     public int materialFlags() {
-        return material.flags() | contactMaterial.flags() | extractorMaterial.flags();
+        return material.flags() | contactMaterial.flags() | extractorMaterial.flags() | motorizedExtractorMaterial.flags();
     }
 
     public record Unbaked(Material texture) implements CustomUnbakedBlockStateModel {
@@ -218,7 +223,7 @@ public final class PipeCoreModel implements DynamicBlockStateModel {
         public PipeCoreModel bake(ModelBaker baker) {
             var materials = baker.materials();
             return new PipeCoreModel(materials.get(texture, () -> "oritech:pipe_core"), materials.get(PARTICLES, () -> "oritech:pipe_core"),
-                materials.get(EXTRACTORS, () -> "oritech:pipe_core"));
+                materials.get(EXTRACTORS, () -> "oritech:pipe_core"), materials.get(MOTORIZED_EXTRACTORS, () -> "oritech:pipe_core"));
         }
 
         @Override

@@ -6,6 +6,7 @@ import net.minecraft.tags.BlockTags;
 import net.neoforged.neoforge.capabilities.BlockCapabilityCache;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.transfer.ResourceHandler;
+import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.resource.Resource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import rearth.oritech.block.entity.pipes.PipeTransferBackoff;
@@ -20,7 +21,10 @@ import java.util.function.Function;
 
 // each extracting face tracks its own slot and retry time
 final class PipeResourceExtractor {
+    private static final int MOTORIZED_FLUID_LIMIT = 64 * FluidType.BUCKET_VOLUME;
+
     final Endpoint source;
+    final boolean motorized;
     private final PipeTransferBackoff backoff;
     private final int period;
     private Component lastComponent;
@@ -30,10 +34,12 @@ final class PipeResourceExtractor {
     private int nextReceiver;
 
     // stagger the normal checks by port so extractors do not all wake up together
-    PipeResourceExtractor(Endpoint source) {
+    PipeResourceExtractor(Endpoint source, boolean motorized) {
         this.source = source;
+        this.motorized = motorized;
         backoff = PipeTransfers.backoff(source.port.hashCode());
-        period = source.items != null ? OritechConfig.itemPipeIntervalDuration.get() : OritechConfig.fluidPipeExtractIntervalDuration.get();
+        int normalPeriod = source.items != null ? OritechConfig.itemPipeIntervalDuration.get() : OritechConfig.fluidPipeExtractIntervalDuration.get();
+        period = motorized ? Math.max(1, normalPeriod / 2) : normalPeriod;
     }
 
     // give a large inventory time between slot batches and respect the idle retry delay
@@ -91,7 +97,7 @@ final class PipeResourceExtractor {
         var tanks = source.fluids.getCapability();
         if (tanks == null) return false;
 
-        int amount = (int) (FluidType.BUCKET_VOLUME * OritechConfig.fluidPipeExtractAmountBuckets.get());
+        int amount = motorized ? MOTORIZED_FLUID_LIMIT : (int) (FluidType.BUCKET_VOLUME * OritechConfig.fluidPipeExtractAmountBuckets.get());
         // cauldrons transfer a whole bucket at a time
         if (level.getBlockState(source.machinePos).is(BlockTags.CAULDRONS)) amount = FluidType.BUCKET_VOLUME;
 
@@ -106,15 +112,19 @@ final class PipeResourceExtractor {
         var visuals = component.hasViewer(level) ? new ArrayList<PipeTransferVisuals.Delivery>() : null;
         int budget = amount;
         boolean moved = false;
+        boolean pullStack = motorized && source.items != null;
         try (var transaction = Transaction.openRoot()) {
             for (int slot = first; slot < end && budget > 0; slot++) {
                 var resource = sourceHandler.getResource(slot);
                 if (resource.isEmpty()) continue;
 
+                // a motor pulls one stack from a source slot, using that item's own stack size
+                int limit = pullStack && resource instanceof ItemResource item ? item.getMaxStackSize() : budget;
+
                 // check how much we can pull before trying to insert it
                 int available;
                 try (var simulation = Transaction.open(transaction)) {
-                    available = sourceHandler.extract(slot, resource, budget, simulation);
+                    available = sourceHandler.extract(slot, resource, limit, simulation);
                 }
 
                 for (int i = 0; i < targets.size() && available > 0; i++) {
@@ -130,10 +140,11 @@ final class PipeResourceExtractor {
 
                     available -= inserted;
                     if (visuals != null) visuals.add(new PipeTransferVisuals.Delivery(source.port, endpoint.port, resource, inserted));
-                    // share the item limit across slots and apply the fluid limit to each tank
-                    if (source.items != null) budget -= inserted;
+                    // a motor's fluid budget is shared across tanks. normal fluid pipes keep their per-tank limit.
+                    if (source.items != null || motorized) budget -= inserted;
                     moved = true;
                 }
+                if (pullStack && moved) break;
             }
             if (moved) transaction.commit();
         }

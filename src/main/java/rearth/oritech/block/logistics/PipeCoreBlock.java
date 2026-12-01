@@ -9,6 +9,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -44,6 +45,7 @@ import net.neoforged.neoforge.common.CommonHooks;
 import org.jspecify.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.init.ItemContent;
+import rearth.oritech.init.SoundContent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,6 +53,7 @@ import java.util.function.Consumer;
 
 public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
     public static final Identifier PARTS_DROP = Oritech.id("ribbon_parts");
+    public static final Identifier MOTORS_DROP = Oritech.id("ribbon_motors");
 
     public PipeCoreBlock(BlockBehaviour.Properties settings) {
         super(settings.dynamicShape().pushReaction(PushReaction.DESTROY));
@@ -95,12 +98,29 @@ public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterlogg
 
     // share the click rules with the client so it only shows an extraction hint when a click can use it
     public static boolean canToggleExtraction(Player player, BlockPos pos) {
-        if (player.isSpectator() || player.isHolding(ItemContent.WRENCH.asItem())) return false;
+        if (player.isSpectator() || player.isHolding(ItemContent.WRENCH.asItem()) || player.isHolding(ItemContent.MOTOR.asItem())) return false;
 
         var main = player.getMainHandItem();
         var off = player.getOffhandItem();
         return !player.isSecondaryUseActive() || (main.isEmpty() && off.isEmpty())
             || (main.doesSneakBypassUse(player.level(), pos, player) && off.doesSneakBypassUse(player.level(), pos, player));
+    }
+
+    // a motor click upgrades an active extractor without falling through to the mode toggle
+    @Override
+    protected InteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                         InteractionHand hand, BlockHitResult hit) {
+        if (!stack.is(ItemContent.MOTOR)) return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        if (!(level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe)) return InteractionResult.PASS;
+
+        var target = pipe.findExtractionTarget(hit);
+        if (target == null || !target.extracting() || target.motorized()) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS_SERVER;
+        if (!pipe.installMotor(target.port())) return InteractionResult.PASS;
+
+        stack.consume(1, player);
+        level.playSound(null, pos, SoundContent.SHORT_SERVO.value(), SoundSource.BLOCKS, 0.9f, 1.0f);
+        return InteractionResult.SUCCESS_SERVER;
     }
 
     // handle clicks on the local machine port before normal item use can place a ribbon
@@ -132,6 +152,7 @@ public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterlogg
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PipeCoreBlockEntity pipe) {
             params.withDynamicDrop(PARTS_DROP, pipe::collectDrops);
+            params.withDynamicDrop(MOTORS_DROP, pipe::collectMotorDrops);
         }
         return super.getDrops(state, params);
     }
@@ -160,9 +181,9 @@ public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterlogg
         if (level instanceof ServerLevel serverLevel && player != null) {
             var part = targetedPart(player, pipe);
             if (part != null) {
-                pipe.removePart(part.kind(), part.position());
+                int motors = pipe.removePart(part.kind(), part.position());
                 if (willHarvest && !player.preventsBlockDrops()) {
-                    dropMinedPart(serverLevel, pos, state, pipe, player, toolStack, new ItemStack(part.kind().item()));
+                    dropMinedPart(serverLevel, pos, state, pipe, player, toolStack, new ItemStack(part.kind().item()), motors);
                 }
                 serverLevel.updateNeighborsAt(pos, this);
                 refreshNearbyPipes(serverLevel, pos);
@@ -183,17 +204,22 @@ public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterlogg
 
     // send the usual drop event because vanilla only calls playerDestroy when the whole block is gone
     private void dropMinedPart(ServerLevel level, BlockPos pos, BlockState state, PipeCoreBlockEntity pipe,
-                               Player player, ItemStack tool, ItemStack stack) {
+                               Player player, ItemStack tool, ItemStack stack, int motors) {
         player.awardStat(Stats.BLOCK_MINED.get(this));
         player.causeFoodExhaustion(0.005F);
         var drops = new ArrayList<ItemEntity>();
         if (level.getGameRules().get(GameRules.BLOCK_DROPS) && !level.restoringBlockSnapshots) {
-            var center = Vec3.atCenterOf(pos);
-            var drop = new ItemEntity(level, center.x, center.y, center.z, stack);
-            drop.setDefaultPickUpDelay();
-            drops.add(drop);
+            drops.add(createDrop(level, pos, stack));
+            if (motors > 0) drops.add(createDrop(level, pos, new ItemStack(ItemContent.MOTOR.get(), motors)));
         }
         CommonHooks.handleBlockDrops(level, pos, state, pipe, drops, player, tool);
+    }
+
+    private static ItemEntity createDrop(ServerLevel level, BlockPos pos, ItemStack stack) {
+        var center = Vec3.atCenterOf(pos);
+        var drop = new ItemEntity(level, center.x, center.y, center.z, stack);
+        drop.setDefaultPickUpDelay();
+        return drop;
     }
 
     static void refreshNearbyPipes(ServerLevel level, BlockPos pos) {

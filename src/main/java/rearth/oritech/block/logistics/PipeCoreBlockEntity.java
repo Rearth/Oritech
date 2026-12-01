@@ -32,6 +32,7 @@ import rearth.oritech.block.logistics.PipeCore.PipePart;
 import rearth.oritech.block.logistics.PipeNetworks.Node;
 import rearth.oritech.block.logistics.PipeNetworks.Port;
 import rearth.oritech.init.BlockEntitiesContent;
+import rearth.oritech.init.ItemContent;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -47,7 +48,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     public static final ModelProperty<List<ModelPart>> MODEL_LAYOUT = new ModelProperty<>();
     private static final Codec<List<Direction>> EXTRACTION_PORTS_CODEC = Direction.CODEC.listOf();
 
-    public record ExtractionFitting(AABB bounds, Direction port) {}
+    public record ExtractionFitting(AABB bounds, Direction port, boolean motorized) {}
 
     public record ModelPart(PipeKind kind, List<AABB> boxes, List<ExtractionFitting> extractingFittings, List<AABB> continuations,
                             Set<Direction> supportFaces) {}
@@ -109,6 +110,24 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         for (var kind : PipeKind.values()) {
             var count = parts.getByKind(kind).size();
             if (count > 0) output.accept(new ItemStack(kind.item(), count));
+        }
+    }
+
+    void collectMotorDrops(Consumer<ItemStack> output) {
+        int motors = 0;
+        for (var kind : PipeKind.values()) {
+            for (var part : parts.getByKind(kind).values()) motors += part.motorPorts.size();
+        }
+        outputMotorDrops(motors, output);
+    }
+
+    // a core can hold more motors than fit in one item stack
+    private static void outputMotorDrops(int motors, Consumer<ItemStack> output) {
+        while (motors > 0) {
+            var stack = new ItemStack(ItemContent.MOTOR.get(), motors);
+            stack.limitSize(stack.getMaxStackSize());
+            motors -= stack.getCount();
+            output.accept(stack);
         }
     }
 
@@ -182,14 +201,17 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     }
 
     // discard energy stored on the removed ribbon so a later part cannot inherit it
-    void removePart(PipeKind kind, PartPosition position) {
-        if (detachPart(kind, position)) updateConnections(true);
+    int removePart(PipeKind kind, PartPosition position) {
+        var removed = detachPart(kind, position);
+        if (removed == null) return 0;
+        updateConnections(true);
+        return removed.motorPorts.size();
     }
 
-    private boolean detachPart(PipeKind kind, PartPosition position) {
-        if (parts.getByKind(kind).remove(position) == null) return false;
-        if (kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
-        return true;
+    private @Nullable PipePart detachPart(PipeKind kind, PartPosition position) {
+        var part = parts.getByKind(kind).remove(position);
+        if (part != null && kind == PipeKind.ENERGY) energyBuffers.keySet().removeIf(port -> port.node().position() == position);
+        return part;
     }
 
     // check the backing faces after the world edit has finished, including edits across chunk borders
@@ -218,13 +240,18 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             return;
         }
 
+        int motors = 0;
         for (var kind : PipeKind.values()) {
             int removed = 0;
             for (var position : unsupported) {
-                if (detachPart(kind, position)) removed++;
+                var part = detachPart(kind, position);
+                if (part == null) continue;
+                removed++;
+                motors += part.motorPorts.size();
             }
             if (removed > 0) Block.popResource(level, worldPosition, new ItemStack(kind.item(), removed));
         }
+        outputMotorDrops(motors, stack -> Block.popResource(level, worldPosition, stack));
         networks.updatePipe(level, this, !unsupported.isEmpty());
     }
 
@@ -302,7 +329,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         return PipeNetworks.get(serverLevel).toggleConnection(serverLevel, target.port());
     }
 
-    public record ExtractionTarget(Port port, boolean extracting, VoxelShape shape) {}
+    public record ExtractionTarget(Port port, boolean extracting, boolean motorized, VoxelShape shape) {}
 
     // pick the machine arm and its marker so the preview and click agree
     public @Nullable ExtractionTarget findExtractionTarget(BlockHitResult hit) {
@@ -318,21 +345,39 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         var kind = partHit.kind();
         var position = partHit.position();
         var port = new Port(new Node(worldPosition, kind, position), direction);
-        return new ExtractionTarget(port, getPart(kind, position).isExtracting(direction),
+        var part = getPart(kind, position);
+        return new ExtractionTarget(port, part.isExtracting(direction), part.motorPorts.contains(direction),
             PipeCoreShape.extractionMarker(parts, kind, position, direction));
     }
 
-    // update the transfer list and the visible collar together when this port changes mode
+    // turning extraction off returns the motor from this port
     boolean toggleExtraction(Port port) {
         var node = port.node();
-        if (!(level instanceof ServerLevel) || !worldPosition.equals(node.pos()) || !node.kind().supportsExtraction()) return false;
+        if (!(level instanceof ServerLevel serverLevel) || !worldPosition.equals(node.pos()) || !node.kind().supportsExtraction()) return false;
 
         var part = getPart(node.kind(), node.position());
         var direction = port.direction();
         if (part == null || part.get(direction) != DirectionState.CONNECTED_MACHINE) return false;
 
-        if (!part.extractionPorts.add(direction)) part.extractionPorts.remove(direction);
-        PipeNetworks.get((ServerLevel) level).transfers.sync(this);
+        if (!part.extractionPorts.add(direction)) {
+            part.extractionPorts.remove(direction);
+            if (part.motorPorts.remove(direction)) Block.popResource(serverLevel, worldPosition, new ItemStack(ItemContent.MOTOR.get()));
+        }
+        PipeNetworks.get(serverLevel).transfers.sync(this);
+        onPartsChanged();
+        return true;
+    }
+
+    // update the transfer schedule and the visible sleeve as soon as the motor is installed
+    boolean installMotor(Port port) {
+        var node = port.node();
+        if (!(level instanceof ServerLevel serverLevel) || !worldPosition.equals(node.pos()) || !node.kind().supportsExtraction()) return false;
+
+        var part = getPart(node.kind(), node.position());
+        var direction = port.direction();
+        if (part == null || !part.isExtracting(direction) || !part.motorPorts.add(direction)) return false;
+
+        PipeNetworks.get(serverLevel).transfers.sync(this);
         onPartsChanged();
         return true;
     }
@@ -374,6 +419,9 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                 if (!entry.getValue().extractionPorts.isEmpty()) {
                     storedPart.store("extraction_ports", EXTRACTION_PORTS_CODEC, List.copyOf(entry.getValue().extractionPorts));
                 }
+                if (!entry.getValue().motorPorts.isEmpty()) {
+                    storedPart.store("motor_ports", EXTRACTION_PORTS_CODEC, List.copyOf(entry.getValue().motorPorts));
+                }
                 for (var direction : Direction.values()) {
                     if (kind == PipeKind.ENERGY) {
                         var buffer = energyBuffers.get(new Port(new Node(worldPosition, kind, entry.getKey()), direction));
@@ -408,7 +456,11 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                     part.closedPorts = storedPart.read("closed_ports", PipePart.CLOSED_PORTS_CODEC)
                         .map(Map::copyOf).orElseGet(() -> PipePart.readLegacyClosedPorts(storedPart.getIntOr("disabled_directions", 0)));
                     part.machineRoutes = storedPart.read("machine_routes", PipeMachineRoute.ROUTES_CODEC).map(Map::copyOf).orElse(Map.of());
-                    if (kind.supportsExtraction()) storedPart.read("extraction_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.extractionPorts::addAll);
+                    if (kind.supportsExtraction()) {
+                        storedPart.read("extraction_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.extractionPorts::addAll);
+                        storedPart.read("motor_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.motorPorts::addAll);
+                        part.motorPorts.retainAll(part.extractionPorts);
+                    }
                     for (var direction : Direction.values()) {
                         if (kind == PipeKind.ENERGY) storedPart.child("buffer_" + direction.getName()).ifPresent(saved -> {
                             var port = new Port(new Node(worldPosition, kind, position), direction);
@@ -458,6 +510,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                 part.closedPorts.forEach((side, state) -> closedPorts.put(rotation.rotate(mirror.mirror(side)), state));
                 rotatedPart.closedPorts = Map.copyOf(closedPorts);
                 for (var side : part.extractionPorts) rotatedPart.extractionPorts.add(rotation.rotate(mirror.mirror(side)));
+                for (var side : part.motorPorts) rotatedPart.motorPorts.add(rotation.rotate(mirror.mirror(side)));
                 layout.put(transformPosition(position, mirror, rotation), rotatedPart);
             });
         }

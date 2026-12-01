@@ -101,10 +101,12 @@ public class BlockLootGenerator extends BlockLootSubProvider {
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
 
-        // the shared core provides one item per ribbon and vanilla applies the explosion drop rule
+        // explosions can destroy the ribbons, but return the installed motors
         var pipeCore = BlockContent.PIPE_CORE.get();
         add(pipeCore, LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
-            .add(applyExplosionDecay(pipeCore, DynamicLoot.dynamicEntry(PipeCoreBlock.PARTS_DROP)))));
+            .add(applyExplosionDecay(pipeCore, DynamicLoot.dynamicEntry(PipeCoreBlock.PARTS_DROP))))
+            .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                .add(DynamicLoot.dynamicEntry(PipeCoreBlock.MOTORS_DROP))));
 
         dropOther(BlockContent.TAINTED_REFINERY.get(), BlockContent.REFINERY);
 

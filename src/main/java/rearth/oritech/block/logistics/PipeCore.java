@@ -148,6 +148,7 @@ public class PipeCore {
 
         // keep the setting when a wrench closes the port so reopening restores its mode
         final EnumSet<Direction> extractionPorts = EnumSet.noneOf(Direction.class);
+        final EnumSet<Direction> motorPorts = EnumSet.noneOf(Direction.class);
 
         DirectionState get(Direction direction) {
             return switch (direction) {
