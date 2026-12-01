@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "c": "#c:ingots/nickel",
+    "i": "#minecraft:planks"
+  },
+  "pattern": [
+    "ici",
+    "ici",
+    "ici"
+  ],
+  "result": {
+    "count": 8,
+    "id": "oritech:pipe_placer"
+  }
+}

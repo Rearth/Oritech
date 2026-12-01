@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
@@ -53,11 +54,9 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     public record ModelPart(PipeKind kind, List<AABB> boxes, List<ExtractionFitting> extractingFittings, List<AABB> continuations,
                             Set<Direction> supportFaces) {}
 
-    // the parts are the local layout
-    // rebuild its cached geometry after any change to a part or port
     private final PipeBlockData parts = new PipeBlockData();
 
-    private PipeCoreShape.BlockShapes pipeShapes = PipeCoreShape.EMPTY;
+    private volatile Supplier<PipeCoreShape.BlockShapes> pipeShapes = () -> PipeCoreShape.EMPTY;
 
     // only energy needs local storage
     // keep one balance per ingress so a split leaves it on the right ribbon
@@ -132,7 +131,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     }
 
     @Nullable PipeCoreShape.PartHit findHitPart(Vec3 start, Vec3 end) {
-        return pipeShapes.findHitPart(worldPosition, start, end);
+        return pipeShapes.get().findHitPart(worldPosition, start, end);
     }
 
     boolean hasPart(PipeKind kind, PartPosition position) {
@@ -144,7 +143,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     }
 
     boolean isRibbonTop(Direction surface, Vec3 localHit) {
-        return pipeShapes.isRibbonTop(surface, localHit);
+        return pipeShapes.get().isRibbonTop(surface, localHit);
     }
 
     // give the overlay a marker for the body even if this ribbon has no connected arms
@@ -282,11 +281,11 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     }
 
     public VoxelShape getPipeShape() {
-        return pipeShapes.combined();
+        return pipeShapes.get().combined();
     }
 
     public boolean hasPipeParts() {
-        return !pipeShapes.outlines().isEmpty();
+        return partCount() != 0;
     }
 
     // return the selected ribbon and the rest of its kind so the outline can draw them differently
@@ -308,7 +307,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         if (!worldPosition.equals(hit.getBlockPos())) return null;
 
         var localHit = hit.getLocation().subtract(Vec3.atLowerCornerOf(worldPosition));
-        var partHit = pipeShapes.findHitPart(hit, localHit);
+        var partHit = pipeShapes.get().findHitPart(hit, localHit);
         if (partHit == null) return null;
 
         var direction = PipeCoreShape.findWrenchDirection(parts, partHit, hit.getDirection(), localHit);
@@ -336,7 +335,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         if (!worldPosition.equals(hit.getBlockPos())) return null;
 
         var localHit = hit.getLocation().subtract(Vec3.atLowerCornerOf(worldPosition));
-        var partHit = pipeShapes.findHitPart(hit, localHit);
+        var partHit = pipeShapes.get().findHitPart(hit, localHit);
         if (partHit == null) return null;
 
         var direction = PipeCoreShape.findExtractionDirection(parts, partHit, hit, localHit);
@@ -383,12 +382,12 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
     }
 
     VoxelShape modelShape(PipeKind kind) {
-        return PipeCoreShape.modelShape(parts, pipeShapes, kind);
+        return PipeCoreShape.modelShape(parts, pipeShapes.get(), kind);
     }
 
-    // rebuild the local shapes and send the new layout to clients that are watching this block
+    // update the shape lookup and send the new layout to clients that are watching this block
     private void onPartsChanged() {
-        pipeShapes = PipeCoreShape.build(parts);
+        pipeShapes = PipeCoreShape.lazy(parts);
         setChanged();
 
         // the client needs the same parts and connections for block targeting
@@ -475,7 +474,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             }
         }
 
-        pipeShapes = PipeCoreShape.build(parts);
+        pipeShapes = PipeCoreShape.lazy(parts);
 
         // a part update can arrive without changing the block state
         // refresh after reading its data
@@ -524,7 +523,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             buffer.set(previous.getAmountAsInt());
             energyBuffers.put(port, buffer);
         }
-        pipeShapes = PipeCoreShape.build(parts);
+        pipeShapes = PipeCoreShape.lazy(parts);
     }
 
     private static PartPosition transformPosition(PartPosition position, Mirror mirror, Rotation rotation) {
@@ -537,7 +536,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
         if (!hasPipeParts()) return ModelData.EMPTY;
 
         // chunk builders use a snapshot instead of reading the live block entity
-        return ModelData.of(MODEL_LAYOUT, PipeCoreShape.buildModelLayout(parts, pipeShapes));
+        return ModelData.of(MODEL_LAYOUT, PipeCoreShape.buildModelLayout(parts, pipeShapes.get()));
     }
 
     @Override

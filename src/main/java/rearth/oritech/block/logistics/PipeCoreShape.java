@@ -1,10 +1,15 @@
 package rearth.oritech.block.logistics;
 
+import com.google.common.base.Suppliers;
+import com.google.common.cache.CacheBuilder;
+import com.google.common.cache.CacheLoader;
+import com.google.common.cache.LoadingCache;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -22,6 +27,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 
 final class PipeCoreShape {
 
@@ -34,8 +40,50 @@ final class PipeCoreShape {
     private static final double MACHINE_MODEL_OFFSET = 1 / 1024.0;
     private static final double HIT_TOLERANCE = 1e-5;
     private static final PipeKind[] KINDS = PipeKind.values();
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final LoadingCache<List<ShapePart>, BlockShapes> SHAPE_CACHE = CacheBuilder.newBuilder()
+        .maximumSize(512)
+        .build(CacheLoader.from(PipeCoreShape::buildSnapshot));
     static final VoxelShape CENTER = Shapes.create(partBox(PipeKind.ITEM, new Vec3(0.5, 0.5, 0.5), null));
-    static final BlockShapes EMPTY = new BlockShapes(CENTER, Map.of(), List.of());
+    static final BlockShapes EMPTY = new BlockShapes(() -> CENTER, Map.of(), List.of());
+
+    private record ShapePart(PipeKind kind, PartPosition position, List<DirectionState> connections,
+                             Map<Direction, PipeMachineRoute> routes, Set<Direction> extracting) {}
+
+    static Supplier<BlockShapes> lazy(PipeBlockData parts) {
+        // Capture geometry inputs while the layout is stable. A later shape query can run on another thread.
+        var layout = new ArrayList<ShapePart>();
+        for (var kind : KINDS) {
+            for (var entry : parts.getByKind(kind).entrySet()) {
+                var part = entry.getValue();
+                var connections = new ArrayList<DirectionState>(DIRECTIONS.length);
+                var extracting = EnumSet.noneOf(Direction.class);
+                for (var direction : DIRECTIONS) {
+                    connections.add(part.get(direction));
+                    if (part.isExtracting(direction)) extracting.add(direction);
+                }
+                layout.add(new ShapePart(kind, entry.getKey(), List.copyOf(connections),
+                    Map.copyOf(part.machineRoutes), Set.copyOf(extracting)));
+            }
+        }
+        if (layout.isEmpty()) return () -> EMPTY;
+        var key = List.copyOf(layout);
+        return Suppliers.memoize(() -> SHAPE_CACHE.getUnchecked(key));
+    }
+
+    private static BlockShapes buildSnapshot(List<ShapePart> layout) {
+        var parts = new PipeBlockData();
+        for (var entry : layout) {
+            var part = new PipePart();
+            for (var direction : DIRECTIONS) {
+                part.set(direction, entry.connections().get(direction.ordinal()));
+            }
+            part.machineRoutes = entry.routes();
+            part.extractionPorts.addAll(entry.extracting());
+            parts.getByKind(entry.kind()).put(entry.position(), part);
+        }
+        return build(parts);
+    }
 
     static VoxelShape partShape(PipeKind kind, PartPosition position) {
         var surface = PartPosition.ToDirection(position);
@@ -44,7 +92,6 @@ final class PipeCoreShape {
 
     // keep the full collision shape, the kind outlines and the individual hit shapes from the same layout
     static BlockShapes build(PipeBlockData parts) {
-        var combined = Shapes.empty();
         var outlines = new EnumMap<PipeKind, VoxelShape>(PipeKind.class);
         var partShapes = new ArrayList<PartHit>();
 
@@ -56,16 +103,29 @@ final class PipeCoreShape {
 
                 var shape = buildPart(parts, kind, position, part);
                 partShapes.add(new PartHit(kind, position, shape));
-                outlines.merge(kind, shape, Shapes::or);
+                outlines.merge(kind, shape, PipeCoreShape::union);
             }
         }
 
         // keep empty cores targetable, including older pipes saved without part data
         if (outlines.isEmpty()) return EMPTY;
-        for (var shape : outlines.values()) {
-            combined = Shapes.or(combined, shape);
+        // Rendering and targeting only need the outlines and the individual parts.
+        var collisionParts = List.copyOf(outlines.values());
+        return new BlockShapes(Suppliers.memoize(() -> combine(collisionParts)), Map.copyOf(outlines), List.copyOf(partShapes));
+    }
+
+    private static VoxelShape combine(List<VoxelShape> shapes) {
+        var combined = Shapes.empty();
+        for (var shape : shapes) {
+            combined = union(combined, shape);
         }
-        return new BlockShapes(combined, Map.copyOf(outlines), List.copyOf(partShapes));
+        // Collision checks can see interior grid cuts when the moving box already overlaps the shape.
+        return combined.optimize();
+    }
+
+    private static VoxelShape union(VoxelShape first, VoxelShape second) {
+        // Keep the occupied volume without rebuilding its boxes after each union.
+        return Shapes.joinUnoptimized(first, second, BooleanOp.OR);
     }
 
     // give the model worker boxes it can reuse without reading a live block entity
@@ -126,7 +186,7 @@ final class PipeCoreShape {
     private static VoxelShape modelShape(PipeBlockData parts, BlockShapes shapes, PipeKind kind, boolean bakeModel) {
         var model = shapes.outlines().getOrDefault(kind, Shapes.empty());
         for (var hit : shapes.parts()) {
-            if (hit.kind() == kind) model = Shapes.or(model, modelExtensions(parts, hit, bakeModel));
+            if (hit.kind() == kind) model = union(model, modelExtensions(parts, hit, bakeModel));
         }
         return model;
     }
@@ -145,11 +205,11 @@ final class PipeCoreShape {
         for (var direction : Direction.values()) {
             var state = part.get(direction);
             if (state == DirectionState.CONNECTED_MACHINE) {
-                model = Shapes.or(model, machineExtension(parts, hit.kind(), hit.position(), surface, direction, part.isExtracting(direction), bakeModel));
+                model = union(model, machineExtension(parts, hit.kind(), hit.position(), surface, direction, part.isExtracting(direction), bakeModel));
             } else if (state == DirectionState.CONNECTED_EDGE && surface != null && ownsOutsideElbow(surface, direction)) {
                 // the two ribbons swap axes at the corner
                 // give the shared elbow to one of them
-                model = Shapes.or(model, Shapes.create(outsideElbow(hit.kind(), surface, direction)));
+                model = union(model, Shapes.create(outsideElbow(hit.kind(), surface, direction)));
             }
         }
 
@@ -196,7 +256,11 @@ final class PipeCoreShape {
         return box.inflate(offset.x, offset.y, offset.z);
     }
 
-    record BlockShapes(VoxelShape combined, Map<PipeKind, VoxelShape> outlines, List<PartHit> parts) {
+    record BlockShapes(Supplier<VoxelShape> collision, Map<PipeKind, VoxelShape> outlines, List<PartHit> parts) {
+
+        VoxelShape combined() {
+            return collision.get();
+        }
 
         // check the individual shapes so the nearest ribbon wins when several share a block
         @Nullable PartHit findHitPart(BlockPos pos, Vec3 start, Vec3 end) {
@@ -252,7 +316,7 @@ final class PipeCoreShape {
     private static VoxelShape buildPart(PipeBlockData parts, PipeKind kind, PartPosition position, PipePart part) {
         var result = partShape(kind, position);
         for (var direction : Direction.values()) {
-            result = Shapes.or(result, connectionShape(parts, kind, position, direction, part.get(direction)));
+            result = union(result, connectionShape(parts, kind, position, direction, part.get(direction)));
         }
         return result;
     }
@@ -278,10 +342,10 @@ final class PipeCoreShape {
             // only the short steps on a bridge are thinner
             var box = machineBend && i == path.size() - 2 ? machineRiser(kind, start, end, surface, direction)
                 : connectionBox(kind, start, end, surface, direction);
-            result = Shapes.or(result, Shapes.create(box));
+            result = union(result, Shapes.create(box));
         }
         if (state == DirectionState.CONNECTED_MACHINE && part.isExtracting(direction)) {
-            result = Shapes.or(result, extractionSleeve(kind, path, surface, direction, 0));
+            result = union(result, extractionSleeve(kind, path, surface, direction, 0));
         }
         return result;
     }
