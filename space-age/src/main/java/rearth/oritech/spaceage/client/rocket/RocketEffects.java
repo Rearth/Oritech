@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import rearth.oritech.client.init.OritechClientConfig;
+import rearth.oritech.spaceage.client.SpaceAgeClientConfig;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock.Type;
 import rearth.oritech.spaceage.client.rocket.RocketThrusters.Nozzle;
 import rearth.oritech.spaceage.client.rocket.ExhaustParticle.Kind;
@@ -196,7 +197,7 @@ public final class RocketEffects {
     public static void camera(ViewportEvent.ComputeCameraAngles event) {
 
         var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !OritechClientConfig.rocketCameraShake.get() || !OritechClientConfig.renderBeams()) return;
+        if (minecraft.level == null || !SpaceAgeClientConfig.ROCKET_CAMERA_SHAKE.get() || !OritechClientConfig.renderBeams()) return;
         var partial = event.getPartialTick();
         var time = minecraft.level.getGameTime() + partial;
         var amplitude = (previousShake + (shake - previousShake) * partial) * (OritechClientConfig.renderFullEffects() ? 1 : .4);

@@ -7,8 +7,12 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import rearth.oritech.spaceage.client.SpaceAgeClientConfig;
 import rearth.oritech.spaceage.client.mission_control.FleetViewPreferences;
 import rearth.oritech.spaceage.client.mission_control.MissionControlRenderer;
 import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
@@ -44,6 +48,8 @@ public final class OritechSpaceAgeClient {
 
     public OritechSpaceAgeClient(IEventBus modEventBus, ModContainer modContainer) {
 
+        modContainer.registerConfig(ModConfig.Type.CLIENT, SpaceAgeClientConfig.SPEC);
+        modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         OritechSpaceAge.LOGGER.info("Initializing Oritech: Space Age client");
 
         NeoForge.EVENT_BUS.addListener((ItemTooltipEvent event) -> {
