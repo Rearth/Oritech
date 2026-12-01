@@ -252,6 +252,11 @@
         11,
         12.5
       ],
+      "shade": false,
+      "light_emission": 15,
+      "neoforge_data": {
+        "ambient_occlusion": false
+      },
       "rotation": {
         "angle": 0,
         "axis": "y",

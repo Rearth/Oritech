@@ -51,7 +51,7 @@ public final class MissionJourney {
             var action = samples.get(start + 1).actionId();
             var end = start + 1;
             while (end + 1 < samples.size() && samples.get(end + 1).actionId().equals(action)) end++;
-            var points = sample(samples, samples.get(start).timeSeconds(), samples.get(end).timeSeconds(), 16);
+            var points = sample(samples, samples.get(start).timeSeconds(), samples.get(end).timeSeconds(), 18);
             if (!points.isEmpty()) result.add(new Leg(action, points));
             start = end;
         }
@@ -64,7 +64,7 @@ public final class MissionJourney {
         var root = state.transfer.path.paths().stream().filter(p -> p.branchId().equals(state.transfer.start.plan().root().id())).findFirst();
         if (root.isEmpty() || root.get().samples().isEmpty()) return;
         var samples = root.get().samples();
-        var points = sample(samples, samples.getFirst().timeSeconds(), Math.min(root.get().durationSeconds(), state.transfer.ticks / 20d), 8);
+        var points = sample(samples, samples.getFirst().timeSeconds(), Math.min(root.get().durationSeconds(), state.transfer.ticks / 20d), 10);
         if (points.isEmpty()) return;
         var action = state.transfer.start.plan().currentAction();
         if (action != null) state.journeyHistory.add(new Leg(action.id(), points));

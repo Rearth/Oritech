@@ -290,7 +290,7 @@ public final class HoloRenderer {
                     // The original model points along +Z. Lay the alternate model on the same plane first.
                     var yaw = Math.PI / 2 - craft.headingAngle() - Math.toRadians(s.rotation() + data.facing());
                     models.add(new Miniature(model(SpacecraftIcon.block(craft.model())), pos,
-                            (float) (modelRadius * 32 / (alternate ? 20 : 44)), selected ? 1f : .65f,
+                            (float) (modelRadius * 1.3 * 32 / (alternate ? 20 : 44)), selected ? 1f : .65f,
                             (float) yaw, alternate ? (float) (Math.PI / 2) : 0));
                 } else {
                     var direction = new Vec3(point.x() - surface.width() / 2d, 0, point.y() - surface.depth() / 2d).normalize();
