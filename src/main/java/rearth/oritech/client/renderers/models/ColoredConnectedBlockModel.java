@@ -51,6 +51,8 @@ public class ColoredConnectedBlockModel implements AthenaBlockModel {
 
     @Override
     public List<AthenaQuad> getQuads(AppearanceAndTintGetter level, BlockState state, BlockPos pos, Direction direction) {
+        // The breaking overlay asks for this model's geometry with an air state.
+        if (!state.hasProperty(PaintableBlock.COLOR)) return quads(CtmState.ALL_FALSE, ColorVariant.ORANGE);
         if (CtmUtils.checkRelative(level, state, pos, direction)) return List.of();
         var connections = CtmState.from(level, state, pos, direction,
                 CtmUtils.check(level, state, pos, direction, (self, other) ->
