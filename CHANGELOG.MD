@@ -1,1 +1,0 @@
-- Fix crash with addon extends caused by machine paints
