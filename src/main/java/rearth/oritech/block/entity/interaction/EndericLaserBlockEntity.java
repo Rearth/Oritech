@@ -335,6 +335,13 @@ public class EndericLaserBlockEntity extends NetworkedBlockEntity implements
             }
         }
 
+        // A laser can finish an existing target without a configured scan direction.
+        // Do not raycast toward the unset ZERO sentinel or dereference a missing direction.
+        if (targetDirection == null || targetDirection.equals(BlockPos.ZERO)) {
+            currentTarget = BlockPos.ZERO;
+            return;
+        }
+
         var direction = Vec3.atLowerCornerOf(targetDirection.subtract(getLaserHeadPosition())).normalize();
         var from = laserHead.add(direction.scale(1.5));
 
