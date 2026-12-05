@@ -59,7 +59,7 @@ public class NuclearReactorControllerBlockEntity extends NetworkedBlockEntity im
     public static final int MAX_UNSTABLE_TICKS = OritechConfig.maxUnstableTicks.get();
     public static final int DEFAULT_WARNING_HEAT_THRESHOLD = (int) (MAX_HEAT * 0.8f);
 
-    private final HashMap<Vector2i, ReactorComponent> activeComponents = new HashMap<>(); // 2d local positions on the first interior layer, used to build neighbor references
+    private HashMap<Vector2i, ReactorComponent> activeComponents = new HashMap<>(); // 2d local positions on the first interior layer, used to build neighbor references
     private ReactorComponent[] simulationComponents = new ReactorComponent[0]; // same components in tick order, avoids map lookups during simulation
     private final HashMap<Vector2i, ReactorFuelPortEntity> fuelPorts = new HashMap<>();     // same grid, but contains a reference to the port at the ceiling
     private final HashMap<Vector2i, ReactorCoolantAbsorberPortEntity> absorberPorts = new HashMap<>(); // same
@@ -464,6 +464,7 @@ public class NuclearReactorControllerBlockEntity extends NetworkedBlockEntity im
         fuelPorts.clear();
         absorberPorts.clear();
         reactorStackHeight = interiorHeight;
+        var scannedComponents = new HashMap<Vector2i, ReactorComponent>();
 
         var interiorStackedRight = BlockPos.betweenClosedStream(cornerAFlat, cornerBFlat).allMatch(pos -> {
 
@@ -497,7 +498,7 @@ public class NuclearReactorControllerBlockEntity extends NetworkedBlockEntity im
             var previousComponent = activeComponents.get(localPos);
             var component = new ReactorComponent(localPos, reactorBlock);
             if (previousComponent != null) component.heat = previousComponent.heat;
-            activeComponents.put(localPos, component);
+            scannedComponents.put(localPos, component);
 
             return true;
         });
@@ -508,6 +509,8 @@ public class NuclearReactorControllerBlockEntity extends NetworkedBlockEntity im
             return;
         }
 
+        activeComponents = scannedComponents;
+        componentStats.clear();
         rebuildSimulation();
         areaMin = finalCornerA;
         areaMax = finalCornerB;
