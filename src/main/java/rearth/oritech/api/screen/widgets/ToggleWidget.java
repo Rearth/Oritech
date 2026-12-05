@@ -30,6 +30,7 @@ public class ToggleWidget extends UIComponent {
 
     private final BiConsumer<ToggleWidget, Boolean> onToggle;
     private Component label;
+    private int labelGap = LABEL_GAP;
     private boolean value;
     private boolean active = true;
     private int textColor = DEFAULT_TEXT_COLOR;
@@ -55,6 +56,12 @@ public class ToggleWidget extends UIComponent {
 
     public ToggleWidget withTextShadow(boolean textShadow) {
         this.textShadow = textShadow;
+        return this;
+    }
+
+    public ToggleWidget withLabelGap(int labelGap) {
+        setWidth(getWidth() + labelGap - this.labelGap);
+        this.labelGap = labelGap;
         return this;
     }
 
@@ -93,7 +100,7 @@ public class ToggleWidget extends UIComponent {
         graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, TOGGLE_WIDTH, TOGGLE_HEIGHT, TOGGLE_WIDTH, TOGGLE_HEIGHT, TOGGLE_WIDTH, TOGGLE_HEIGHT);
 
         var font = Minecraft.getInstance().font;
-        int textX = x + TOGGLE_WIDTH + LABEL_GAP;
+        int textX = x + TOGGLE_WIDTH + labelGap;
         int textY = y + (height - 8) / 2;
         graphics.text(font, label, textX, textY, active ? textColor : DISABLED_TEXT_COLOR, textShadow);
     }

@@ -3,6 +3,7 @@ package rearth.oritech.block.entity.processing;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -13,10 +14,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.Oritech;
 import rearth.oritech.api.networking.SyncField;
 import rearth.oritech.api.networking.SyncType;
 import rearth.oritech.api.transfer.fluid.FluidProvider;
@@ -43,6 +46,9 @@ public class CentrifugeBlockEntity extends MultiblockMachineEntity implements Fl
     @SyncField({SyncType.GUI_OPEN, SyncType.INITIAL})
     public boolean hasFluidAddon = false;
 
+    @SyncField({SyncType.GUI_OPEN})
+    public boolean fluidRecipesOnly = false;
+
     public CentrifugeBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntitiesContent.CENTRIFUGE.get(), pos, state, OritechConfig.processingMachines.centrifugeData.energyPerTick.get());
     }
@@ -64,7 +70,7 @@ public class CentrifugeBlockEntity extends MultiblockMachineEntity implements Fl
         if (hasFluidAddon) {
             var fluidInput = getFluidRecipeInput();
             var candidate = super.loadRecipeFromInput(serverLevel, fluidInput, RecipeContent.CENTRIFUGE_FLUID.get());
-            if (!candidate.isEmpty()) return candidate;
+            if (fluidRecipesOnly || !candidate.isEmpty()) return candidate;
         }
 
         return super.loadRecipeFromInput(serverLevel, recipeInput, type);
@@ -161,6 +167,7 @@ public class CentrifugeBlockEntity extends MultiblockMachineEntity implements Fl
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.putBoolean("fluidAddon", hasFluidAddon);
+        output.putBoolean("fluidRecipesOnly", fluidRecipesOnly);
         fluidContainer.serialize(output);
     }
 
@@ -169,6 +176,7 @@ public class CentrifugeBlockEntity extends MultiblockMachineEntity implements Fl
         super.loadAdditional(input);
 
         hasFluidAddon = input.getBooleanOr("fluidAddon", false);
+        fluidRecipesOnly = input.getBooleanOr("fluidRecipesOnly", false);
         fluidContainer.deserialize(input);
     }
 
@@ -242,5 +250,28 @@ public class CentrifugeBlockEntity extends MultiblockMachineEntity implements Fl
     public List<ResourceHandler<FluidResource>> getInteractableFluidStorages() {
         if (!hasFluidAddon) return List.of();
         return List.of(fluidContainer.getInputContainer(), fluidContainer.getOutputContainer());
+    }
+
+    public static void receiveFluidRecipesOnlyPacket(FluidRecipesOnlyPacket packet, IPayloadContext context) {
+        var player = context.player();
+        if (!(player.containerMenu instanceof CentrifugeScreenHandler menu)
+                || !menu.blockPos.equals(packet.position()) || !menu.stillValid(player)
+                || !(menu.blockEntity instanceof CentrifugeBlockEntity centrifuge) || !centrifuge.hasFluidAddon) return;
+
+        if (centrifuge.fluidRecipesOnly == packet.enabled()) return;
+
+        centrifuge.fluidRecipesOnly = packet.enabled();
+        // Saved progress has no recipe identity until the first lookup after loading.
+        if (centrifuge.currentRecipe.isEmpty()) centrifuge.resetProgress();
+        centrifuge.setChanged();
+    }
+
+    public record FluidRecipesOnlyPacket(BlockPos position, boolean enabled) implements CustomPacketPayload {
+        public static final Type<FluidRecipesOnlyPacket> PACKET_ID = new Type<>(Oritech.id("centrifuge_fluid_recipes_only"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return PACKET_ID;
+        }
     }
 }

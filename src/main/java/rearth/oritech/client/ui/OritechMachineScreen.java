@@ -132,6 +132,10 @@ public class OritechMachineScreen<T extends OritechScreenHandler> extends Oritec
         return menu.screenData.showExpansionPanel();
     }
 
+    protected int getExtensionPanelWidth() {
+        return 85;
+    }
+
     private void buildExtensionPanel() {
         var content = new ArrayList<UIComponent>();
         addExtensionContent(content);
@@ -139,7 +143,7 @@ public class OritechMachineScreen<T extends OritechScreenHandler> extends Oritec
 
         int panelX = imageWidth - 10;
         int panelY = 8;
-        int panelW = 85;
+        int panelW = getExtensionPanelWidth();
         int outerPad = 7;
         int innerPad = 4;
         int spacing = 4;

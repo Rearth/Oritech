@@ -89,7 +89,7 @@ public class ModScreens {
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(PLACER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(FERTILIZER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(LASER_SCREEN.get(), UpgradableOritechScreen::new);
-        event.<CentrifugeScreenHandler, UpgradableOritechScreen<CentrifugeScreenHandler>>register(CENTRIFUGE_SCREEN.get(), UpgradableOritechScreen::new);
+        event.register(CENTRIFUGE_SCREEN.get(), CentrifugeScreen::new);
         event.register(ADDON_SPLICER_SCREEN.get(), AddonSplicerScreen::new);
 
         event.register(INVENTORY_PROXY_SCREEN.get(), InventoryProxyScreen::new);

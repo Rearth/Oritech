@@ -533,7 +533,7 @@ public class OritechConfig {
             energyCapacity = b.defineInRange("energyCapacity", 10_000L, 0L, Long.MAX_VALUE);
             maxEnergyInsertion = b.defineInRange("maxEnergyInsertion", 64L * 8, 0L, Long.MAX_VALUE);
             energyPerTick = b.defineInRange("energyPerTick", 64, 0, Integer.MAX_VALUE);
-            tankSizeInBuckets = b.comment("Fluid tank size in buckets").defineInRange("tankSizeInBuckets", 8L, 0L, Long.MAX_VALUE);
+            tankSizeInBuckets = b.comment("Fluid tank size in buckets").defineInRange("tankSizeInBuckets", 16L, 0L, Long.MAX_VALUE);
             b.pop();
         }
     }
