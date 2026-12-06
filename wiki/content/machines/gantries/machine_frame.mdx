@@ -14,7 +14,7 @@ It acts as a base chassis for several complex multiblocks.
 <ModAsset location="oritech:area/machine_frame" width={512} />
 </center>
 
-A machine frame is always built as a rectangle, with one or more gantry machines attached to it. The inner blocks of the frame should be empty.
+A machine frame is always built as a rectangle, with one or more gantry machines attached to it. Crops and partial blocks such as slabs can occupy the interior. When you interact with a gantry, it checks the frame interior for blocks with a full collision shape.
 
 ---
 

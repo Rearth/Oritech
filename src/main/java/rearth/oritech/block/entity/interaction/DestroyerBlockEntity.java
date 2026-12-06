@@ -22,6 +22,7 @@ import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -41,12 +42,13 @@ import rearth.oritech.client.init.ModScreens;
 import rearth.oritech.client.ui.OritechScreenHandler;
 import rearth.oritech.config.OritechConfig;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.datamap.DataMapContent;
 import rearth.oritech.util.PaintableBlock;
 import rearth.oritech.init.BlockEntitiesContent;
 import rearth.oritech.client.init.ParticleContent;
 
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
@@ -62,6 +64,8 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
 
     @SyncField(SyncType.GUI_OPEN)
     public boolean removeFluids = true;
+    @SyncField(SyncType.GUI_OPEN)
+    public boolean harvestWholeCrop = true;
 
     // non-persistent
     @SyncField
@@ -130,6 +134,7 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
         output.putInt("range", range);
         output.putInt("yield", yieldAddons);
         output.putBoolean("removeFluids", removeFluids);
+        output.putBoolean("harvestWholeCrop", harvestWholeCrop);
     }
 
     @Override
@@ -140,26 +145,31 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
         range = input.getIntOr("range", 1);
         yieldAddons = input.getIntOr("yield", 0);
         removeFluids = input.getBooleanOr("removeFluids", true);
+        harvestWholeCrop = input.getBooleanOr("harvestWholeCrop", true);
     }
 
     @Override
     protected boolean hasWorkAvailable(BlockPos toolPosition) {
+        return range > 1 ? hasQuarryTarget(toolPosition) : canDestroyTarget(toolPosition.below());
+    }
 
-        if (range > 1) {
-            return hasQuarryTarget(toolPosition);
-        }
-
-        var targetPosition = toolPosition.below();
-        var targetState = Objects.requireNonNull(level).getBlockState(targetPosition);
-
+    private boolean canDestroyTarget(BlockPos targetPosition) {
+        var targetState = level.getBlockState(targetPosition);
+        if (targetState.isAir()) return false;
         if (!removeFluids && targetState.getBlock() instanceof LiquidBlock) return false;
+        if (!hasCropFilterAddon) return true;
 
-        // skip not grown crops
-        if (hasCropFilterAddon && isImmatureCrop(targetState, level, targetPosition)) {
-            return false;
+        var targetBlock = targetState.getBlock();
+        var crop = targetBlock.builtInRegistryHolder().getData(DataMapContent.DESTROYER_CROP_HEIGHT);
+        if (crop == null) return !isImmatureCrop(targetState, level, targetPosition);
+
+        var requiredState = crop.state();
+        if (requiredState.isPresent() && !requiredState.get().matches(targetState)) return false;
+
+        for (var offset = 1; offset < crop.height(); offset++) {
+            if (!level.getBlockState(targetPosition.below(offset)).is(targetBlock)) return false;
         }
-
-        return !targetState.getBlock().equals(Blocks.AIR);
+        return true;
     }
 
     private Player getDestroyerPlayerEntity() {
@@ -209,20 +219,15 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
     @Override
     public void finishBlockWork(BlockPos processed) {
 
-        var targetPosition = processed.below();
-        var targetState = Objects.requireNonNull(level).getBlockState(targetPosition);
-
+        BlockPos targetPosition;
         if (range > 1) {
-            if (quarryTarget != BlockPos.ZERO) {
-                targetPosition = quarryTarget;
-                targetState = level.getBlockState(targetPosition);
-            } else {
-                var data = getQuarryDownwardState(processed);
-                if (data == null) return;
-                targetPosition = data.getA();
-                targetState = data.getB();
-            }
+            if (quarryTarget == BlockPos.ZERO && !hasQuarryTarget(processed)) return;
+            targetPosition = quarryTarget;
+        } else {
+            targetPosition = processed.below();
+            if (!canDestroyTarget(targetPosition)) return;
         }
+        var targetState = level.getBlockState(targetPosition);
 
         // remove fluids
         if (targetState.getBlock() instanceof LiquidBlock) {
@@ -233,59 +238,98 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
             return;
         }
 
-        var targetHardness = targetState.getBlock().defaultDestroyTime();
-        if (targetHardness < 0) return;    // skip undestroyable blocks, such as bedrock
+        var targetBlock = targetState.getBlock();
+        if (targetState.isAir() || targetBlock.defaultDestroyTime() < 0) return;
 
-        // skip not grown crops
-        if (range == 1 && hasCropFilterAddon && isImmatureCrop(targetState, level, targetPosition)) {
-            return;
+        var bottom = targetPosition;
+        if (harvestWholeCrop && range == 1 && hasCropFilterAddon
+                && targetBlock.builtInRegistryHolder().getData(DataMapContent.DESTROYER_CROP_HEIGHT) != null) {
+            while (level.getBlockState(bottom.below()).is(targetBlock)) {
+                bottom = bottom.below();
+            }
         }
 
-        if (!targetState.isAir()) {
-
-            var targetEntity = level.getBlockEntity(targetPosition);
-            List<ItemStack> dropped;
-            if (hasSilkTouchAddon) {
-                dropped = getSilkTouchDrops(targetState, (ServerLevel) level, targetPosition, targetEntity, getDestroyerPlayerEntity());
-            } else if (yieldAddons > 0) {
-                dropped = getLootDrops(targetState, (ServerLevel) level, targetPosition, targetEntity, yieldAddons, getDestroyerPlayerEntity());
-            } else {
-                dropped = Block.getDrops(targetState, (ServerLevel) level, targetPosition, targetEntity);
-            }
-
-            if (dropped.isEmpty()) {
-                // If the block doesn't drop any loot, try to break it again with shears
-                // Good for seagrass, cobwebs, vines, etc.
-                dropped = Block.getDrops(targetState, (ServerLevel) level, targetPosition, targetEntity, null, new ItemStack(Items.SHEARS));
-            }
-
-            try (var transaction = Transaction.openRoot()) {
-                for (var stack : dropped) {
+        try (var transaction = Transaction.openRoot()) {
+            for (var pos = bottom; pos.getY() <= targetPosition.getY(); pos = pos.above()) {
+                for (var stack : getDrops(pos, level.getBlockState(pos))) {
                     if (stack.isEmpty()) continue;
-                    if (this.inventory.insert(ItemResource.of(stack), stack.getCount(), transaction) != stack.getCount())
+                    if (inventory.insert(ItemResource.of(stack), stack.getCount(), transaction) != stack.getCount())
                         return;
                 }
-                transaction.commit();
             }
+            transaction.commit();
+        }
 
-            targetState.getBlock().playerWillDestroy(level, targetPosition, targetState, getDestroyerPlayerEntity());
+        if (bottom.equals(targetPosition)) {
+            targetBlock.playerWillDestroy(level, targetPosition, targetState, getDestroyerPlayerEntity());
             level.playSound(null, targetPosition, targetState.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1f, 1f);
             level.destroyBlock(targetPosition, false);
             if (removeFluids && !level.getFluidState(targetPosition).isEmpty()) {
                 level.setBlock(targetPosition, Blocks.AIR.defaultBlockState(),
                         Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
-            super.finishBlockWork(processed);
+        } else {
+            harvestCrop(bottom, targetPosition);
         }
+        super.finishBlockWork(processed);
+    }
+
+    private List<ItemStack> getDrops(BlockPos pos, BlockState state) {
+        var targetEntity = level.getBlockEntity(pos);
+        List<ItemStack> dropped;
+        if (hasSilkTouchAddon) {
+            dropped = getSilkTouchDrops(state, (ServerLevel) level, pos, targetEntity, getDestroyerPlayerEntity());
+        } else if (yieldAddons > 0) {
+            dropped = getLootDrops(state, (ServerLevel) level, pos, targetEntity, yieldAddons, getDestroyerPlayerEntity());
+        } else {
+            dropped = Block.getDrops(state, (ServerLevel) level, pos, targetEntity);
+        }
+
+        // Try shears for blocks such as seagrass, cobwebs and vines.
+        return dropped.isEmpty()
+                ? Block.getDrops(state, (ServerLevel) level, pos, targetEntity, null, new ItemStack(Items.SHEARS))
+                : dropped;
+    }
+
+    private void harvestCrop(BlockPos bottom, BlockPos top) {
+        // Remove the column before notifying neighbors so the upper blocks cannot break and drop their loot again.
+        var previousStates = new LinkedHashMap<BlockPos, BlockState>();
+        for (var pos = bottom; pos.getY() <= top.getY(); pos = pos.above()) {
+            var state = level.getBlockState(pos);
+            var replacement = removeFluids ? Blocks.AIR.defaultBlockState() : state.getFluidState().createLegacyBlock();
+            if (level.setBlock(pos, replacement, Block.UPDATE_KNOWN_SHAPE)) {
+                previousStates.put(pos, state);
+            }
+        }
+        previousStates.forEach((pos, state) -> {
+            level.markAndNotifyBlock(pos, level.getChunkAt(pos), state, level.getBlockState(pos), Block.UPDATE_ALL, Block.UPDATE_LIMIT);
+            level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+            level.playSound(null, pos, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1f, 1f);
+            level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(state));
+        });
+    }
+
+    private static @Nullable DestroyerBlockEntity getMenuDestroyer(BlockPos position, IPayloadContext context) {
+        var player = context.player();
+        if (player.containerMenu instanceof OritechScreenHandler menu && menu.blockPos.equals(position)
+                && menu.stillValid(player) && menu.blockEntity instanceof DestroyerBlockEntity destroyer) {
+            return destroyer;
+        }
+        return null;
     }
 
     public static void receiveFluidRemovalPacket(FluidRemovalPacket packet, IPayloadContext context) {
-        var player = context.player();
-        if (!(player.containerMenu instanceof OritechScreenHandler menu)
-                || !menu.blockPos.equals(packet.position()) || !menu.stillValid(player)
-                || !(menu.blockEntity instanceof DestroyerBlockEntity destroyer)) return;
-
+        var destroyer = getMenuDestroyer(packet.position(), context);
+        if (destroyer == null) return;
         destroyer.removeFluids = packet.removeFluids();
+        destroyer.setChanged();
+        destroyer.sendUpdate(SyncType.GUI_OPEN);
+    }
+
+    public static void receiveCropHarvestPacket(CropHarvestPacket packet, IPayloadContext context) {
+        var destroyer = getMenuDestroyer(packet.position(), context);
+        if (destroyer == null) return;
+        destroyer.harvestWholeCrop = packet.harvestWholeCrop();
         destroyer.setChanged();
         destroyer.sendUpdate(SyncType.GUI_OPEN);
     }
@@ -293,6 +337,16 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
     public record FluidRemovalPacket(BlockPos position, boolean removeFluids) implements CustomPacketPayload {
 
         public static final Type<FluidRemovalPacket> PACKET_ID = new Type<>(Oritech.id("destroyer_remove_fluids"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return PACKET_ID;
+        }
+    }
+
+    public record CropHarvestPacket(BlockPos position, boolean harvestWholeCrop) implements CustomPacketPayload {
+
+        public static final Type<CropHarvestPacket> PACKET_ID = new Type<>(Oritech.id("destroyer_crop_harvest"));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {
@@ -336,12 +390,13 @@ public class DestroyerBlockEntity extends MultiblockFrameInteractionEntity {
         if (moving)
             return;
 
-        if (range > 1 && quarryTarget != BlockPos.ZERO) {
+        if (range > 1) {
+            if (quarryTarget == BlockPos.ZERO && !hasQuarryTarget(getCurrentTarget())) return;
             if (level instanceof ServerLevel sl)
                 ParticleContent.sendParticles(sl, ParticleTypes.SOUL_FIRE_FLAME, quarryTarget.getX() + 0.5, quarryTarget.getY() + 1.0, quarryTarget.getZ() + 0.5, 3, 0.4, 0.4, 0.4, 0);
-        } else if (hasWorkAvailable(getCurrentTarget())) {
+        } else {
             var bp = getCurrentTarget().below();
-            if (level instanceof ServerLevel sl)
+            if (canDestroyTarget(bp) && level instanceof ServerLevel sl)
                 ParticleContent.sendParticles(sl, ParticleTypes.SOUL_FIRE_FLAME, bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5, 1, 0.2, 0.2, 0.2, 0);
         }
     }

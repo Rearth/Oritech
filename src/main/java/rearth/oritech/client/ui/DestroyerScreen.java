@@ -16,6 +16,7 @@ import java.util.Locale;
 public class DestroyerScreen extends UpgradableOritechScreen<UpgradableOritechScreenHandler> {
 
     private ToggleWidget removeFluidsToggle;
+    private ToggleWidget harvestWholeCropToggle;
 
     public DestroyerScreen(UpgradableOritechScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
@@ -35,6 +36,16 @@ public class DestroyerScreen extends UpgradableOritechScreen<UpgradableOritechSc
         removeFluidsToggle.withTooltip(Component.translatable("tooltip.oritech.destroyer.remove_fluids"));
         removeFluidsToggle.setVisible(destroyer.range > 1);
         addComponent(removeFluidsToggle);
+
+        harvestWholeCropToggle = ToggleWidget.of(30, 63,
+                Component.translatable("title.oritech.destroyer.harvest_whole_crop"), destroyer.harvestWholeCrop,
+                (button, value) -> {
+                    destroyer.harvestWholeCrop = value;
+                    ClientPacketDistributor.sendToServer(new DestroyerBlockEntity.CropHarvestPacket(menu.blockPos, value));
+                });
+        harvestWholeCropToggle.withTooltip(Component.translatable("tooltip.oritech.destroyer.harvest_whole_crop"));
+        harvestWholeCropToggle.setVisible(destroyer.range == 1 && destroyer.hasCropFilterAddon);
+        addComponent(harvestWholeCropToggle);
         updateEnergyTooltips();
     }
 
@@ -43,6 +54,7 @@ public class DestroyerScreen extends UpgradableOritechScreen<UpgradableOritechSc
         super.tickExtra();
         var destroyer = (DestroyerBlockEntity) menu.blockEntity;
         removeFluidsToggle.setValue(destroyer.removeFluids);
+        harvestWholeCropToggle.setValue(destroyer.harvestWholeCrop);
         updateEnergyTooltips();
     }
 

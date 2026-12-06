@@ -98,6 +98,7 @@ public class NetworkManager {
 
     public static void initServerBound(PayloadRegistrar registrar) {
         registrar.playToServer(DestroyerBlockEntity.FluidRemovalPacket.PACKET_ID, getAutoCodec(DestroyerBlockEntity.FluidRemovalPacket.class), DestroyerBlockEntity::receiveFluidRemovalPacket);
+        registrar.playToServer(DestroyerBlockEntity.CropHarvestPacket.PACKET_ID, getAutoCodec(DestroyerBlockEntity.CropHarvestPacket.class), DestroyerBlockEntity::receiveCropHarvestPacket);
         registrar.playToServer(CentrifugeBlockEntity.FluidRecipesOnlyPacket.PACKET_ID, getAutoCodec(CentrifugeBlockEntity.FluidRecipesOnlyPacket.class), CentrifugeBlockEntity::receiveFluidRecipesOnlyPacket);
         registrar.playToServer(ItemFilterBlockEntity.ItemFilterPayload.FILTER_PACKET_ID, ItemFilterBlockEntity.ItemFilterPayload.PACKET_CODEC, ItemFilterBlockEntity::handleClientUpdate);
         registrar.playToServer(StabilizedEnchanterBlockEntity.SelectEnchantingPacket.PACKET_ID, getAutoCodec(StabilizedEnchanterBlockEntity.SelectEnchantingPacket.class), StabilizedEnchanterBlockEntity::receiveEnchantmentSelection);

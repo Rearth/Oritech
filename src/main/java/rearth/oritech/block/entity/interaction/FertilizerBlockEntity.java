@@ -22,6 +22,7 @@ import net.neoforged.neoforge.transfer.ResourceHandler;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import net.neoforged.neoforge.transfer.transaction.TransactionContext;
+import org.jetbrains.annotations.Nullable;
 import rearth.oritech.api.networking.SyncField;
 import rearth.oritech.api.networking.SyncType;
 import rearth.oritech.api.transfer.fluid.FluidProvider;
@@ -37,11 +38,11 @@ import rearth.oritech.init.TagContent;
 import rearth.oritech.client.init.ParticleContent;
 
 import java.util.List;
-import java.util.Objects;
 
 public class FertilizerBlockEntity extends ItemEnergyFrameInteractionBlockEntity implements FluidProvider {
 
     public static final long FLUID_USAGE = (long) (OritechConfig.fertilizerConfig.liquidPerBlockUsage.get() * FluidType.BUCKET_VOLUME);   // per block, tick usage is this divided by work time
+    private static final int SCAN_DEPTH = 3;
 
     @SyncField(SyncType.GUI_TICK)
     private final SimpleFluidStorage fluidStorage = new SimpleFluidStorage(4 * FluidType.BUCKET_VOLUME, this::setChanged) {
@@ -92,29 +93,31 @@ public class FertilizerBlockEntity extends ItemEnergyFrameInteractionBlockEntity
 
     @Override
     protected boolean hasWorkAvailable(BlockPos toolPosition) {
-
-        var targetPosition = toolPosition.below();
-        var targetState = Objects.requireNonNull(level).getBlockState(targetPosition);
-
-        // skip not grown crops
-        if (canFertilizeFarmland(toolPosition)) return true;
-        return targetState.getBlock() instanceof BonemealableBlock fertilizable && fertilizable.isValidBonemealTarget(level, targetPosition, targetState);
+        return findTarget(toolPosition) != null;
     }
 
-    private boolean canFertilizeFarmland(BlockPos toolPosition) {
-        var targetPosition = toolPosition.below(2);
-        var targetState = Objects.requireNonNull(level).getBlockState(targetPosition);
-
-        if (targetState.is(Blocks.FARMLAND)) {
-            var moistureStatus = targetState.getValue(BlockStateProperties.MOISTURE);
-            return moistureStatus != 7;
+    private @Nullable BlockPos findTarget(BlockPos toolPosition) {
+        for (var depth = 1; depth <= SCAN_DEPTH; depth++) {
+            var targetPosition = toolPosition.below(depth);
+            var targetState = level.getBlockState(targetPosition);
+            if (isDryFarmland(targetState) || (targetState.getBlock() instanceof BonemealableBlock fertilizable
+                    && fertilizable.isValidBonemealTarget(level, targetPosition, targetState))) {
+                return targetPosition;
+            } else if (!targetState.isAir()) break; // dont scan through other blocks
         }
+        return null;
+    }
 
-        return false;
+    private static boolean isDryFarmland(BlockState state) {
+        return state.is(Blocks.FARMLAND) && state.getValue(BlockStateProperties.MOISTURE) != 7;
     }
 
     @Override
     public void finishBlockWork(BlockPos processed) {
+
+        var targetPosition = findTarget(processed);
+        if (targetPosition == null) return;
+        var targetState = level.getBlockState(targetPosition);
 
         var inventoryStack = inventory.getItem(0);
         var fertilizerInInventory = !inventoryStack.isEmpty() && inventoryStack.is(TagContent.CONVENTIONAL_FERTILIZER);
@@ -122,11 +125,6 @@ public class FertilizerBlockEntity extends ItemEnergyFrameInteractionBlockEntity
         var fertilizerStrength = fertilizerInInventory ? 2 : 1;
         fertilizerStrength *= mineralSlurried ? 2 : 1;
         var fertilized = false;
-
-        var targetPosition = processed.below();
-        var targetState = Objects.requireNonNull(level).getBlockState(targetPosition);
-
-        if (!hasWorkAvailable(processed)) return;
 
         if (targetState.getBlock() instanceof CropBlock cropBlock) {
             var newAge = cropBlock.getAge(targetState) + fertilizerStrength;
@@ -141,11 +139,13 @@ public class FertilizerBlockEntity extends ItemEnergyFrameInteractionBlockEntity
             }
         }
 
-        var farmlandPosition = processed.below(2);
-        var farmlandState = level.getBlockState(farmlandPosition);
-
-        if (farmlandState.is(Blocks.FARMLAND) && farmlandState.getValue(BlockStateProperties.MOISTURE) != 7) {
-            level.setBlockAndUpdate(farmlandPosition, farmlandState.setValue(BlockStateProperties.MOISTURE, 7));
+        for (var depth = processed.getY() - targetPosition.getY(); depth <= SCAN_DEPTH; depth++) {
+            var farmlandPosition = processed.below(depth);
+            var farmlandState = level.getBlockState(farmlandPosition);
+            if (isDryFarmland(farmlandState)) {
+                level.setBlockAndUpdate(farmlandPosition, farmlandState.setValue(BlockStateProperties.MOISTURE, 7));
+                break;
+            }
         }
 
         if (fertilized) {
@@ -174,15 +174,16 @@ public class FertilizerBlockEntity extends ItemEnergyFrameInteractionBlockEntity
     @Override
     protected void doProgress(boolean moving) {
         super.doProgress(moving);
-        if (!moving && hasWorkAvailable(getCurrentTarget())) {
-            try (var transaction = Transaction.openRoot()) {
-                fluidStorage.extract(FluidResource.of(fluidStorage.getContent()), (int) getWaterUsagePerTick(), transaction);
-                transaction.commit();
-            }
-            if (level instanceof ServerLevel sl) {
-                var bp = getCurrentTarget().below();
-                ParticleContent.sendParticles(sl, ParticleTypes.FALLING_WATER, bp.getX() + 0.5, bp.getY() + 0.5, bp.getZ() + 0.5, 2, 0.6, 0.6, 0.6, 0);
-            }
+        if (moving) return;
+        var targetPosition = findTarget(getCurrentTarget());
+        if (targetPosition == null) return;
+
+        try (var transaction = Transaction.openRoot()) {
+            fluidStorage.extract(FluidResource.of(fluidStorage.getContent()), (int) getWaterUsagePerTick(), transaction);
+            transaction.commit();
+        }
+        if (level instanceof ServerLevel sl) {
+            ParticleContent.sendParticles(sl, ParticleTypes.FALLING_WATER, targetPosition.getX() + 0.5, targetPosition.getY() + 0.5, targetPosition.getZ() + 0.5, 2, 0.6, 0.6, 0.6, 0);
         }
     }
 

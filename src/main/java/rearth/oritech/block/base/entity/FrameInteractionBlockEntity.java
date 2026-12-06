@@ -163,19 +163,12 @@ public abstract class FrameInteractionBlockEntity extends NetworkedBlockEntity {
             return null;
         }
 
-        // A valid frame is a solid rectangle border with a completely empty interior.
+        // The frame needs a complete rectangular border and room for the gantry inside.
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
                 var checkPos = new BlockPos(x, searchStart.getY(), z);
                 var isBoundary = x == minX || x == maxX || z == minZ || z == maxZ;
-                var isFrame = testForFrame(checkPos);
-
-                if (isBoundary && !isFrame) {
-                    highlightBlock(checkPos);
-                    return null;
-                }
-
-                if (!isBoundary && !level.getBlockState(checkPos).isAir()) {
+                if (isBoundary ? !testForFrame(checkPos) : level.getBlockState(checkPos).isCollisionShapeFullBlock(level, checkPos)) {
                     highlightBlock(checkPos);
                     return null;
                 }
