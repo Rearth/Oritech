@@ -25,6 +25,7 @@ import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeComponents;
 import rearth.oritech.spaceage.init.SpaceAgeCreativeTabs;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
+import rearth.oritech.spaceage.init.SpaceAgeEntityTypes;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
 import rearth.oritech.spaceage.init.SpaceAgeRecipes;
@@ -89,6 +90,7 @@ public final class OritechSpaceAge {
         SpaceAgeItems.addBlockItems();
         SpaceAgeBlocks.BLOCKS.register(modEventBus);
         SpaceAgeItems.ITEMS.register(modEventBus);
+        SpaceAgeEntityTypes.ENTITY_TYPES.register(modEventBus);
         SpaceAgeBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         SpaceAgeMenus.MENUS.register(modEventBus);
         SpaceAgeCreativeTabs.TABS.register(modEventBus);

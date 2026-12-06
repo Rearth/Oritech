@@ -46,6 +46,11 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         shaped(RecipeCategory.MISC, SpaceAgeItems.ACTION_CARD)
                 .pattern("pp").pattern("rc").define('p', Items.PAPER).define('r', Items.REDSTONE)
                 .define('c', ItemContent.PROCESSING_UNIT).unlockedBy("has_robot_arm", has(SpaceAgeBlocks.ROBOT_ARM)).save(output);
+        shaped(RecipeCategory.MISC, SpaceAgeItems.DRONE_VEHICLE)
+                .pattern("mpm").pattern("sfs")
+                .define('m', ItemContent.MOTOR).define('p', ItemContent.PROCESSING_UNIT)
+                .define('s', ItemContent.STEEL_INGOT).define('f', BlockContent.MACHINE_FRAME)
+                .unlockedBy("has_motor", has(ItemContent.MOTOR)).save(output);
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.VACUUM_CRAFTER)
                 .pattern("sps").pattern("aca").pattern("sbs")
                 .define('s', ItemContent.STEEL_INGOT).define('p', ItemContent.ADVANCED_COMPUTING_ENGINE)

@@ -12,6 +12,7 @@ import rearth.oritech.spaceage.block.mission_control.MissionControlItem;
 import rearth.oritech.spaceage.block.cubesat.CubeSatItem;
 import rearth.oritech.spaceage.block.robot_arm.ActionCardItem;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmItem;
+import rearth.oritech.spaceage.item.DroneVehicleItem;
 import rearth.oritech.spaceage.item.MissionCardItem;
 import rearth.oritech.spaceage.block.launch_ramp.ParticleLauncherItem;
 import rearth.oritech.util.RegistryReflectionUtil;
@@ -24,6 +25,9 @@ public final class SpaceAgeItems {
             ITEMS.registerItem("mission_card", MissionCardItem::new, () -> new Item.Properties().stacksTo(1));
 
     public static final DeferredItem<Item> ACTION_CARD = ITEMS.registerItem("action_card", ActionCardItem::new, () -> new Item.Properties().stacksTo(1));
+
+    public static final DeferredItem<DroneVehicleItem> DRONE_VEHICLE =
+            ITEMS.registerItem("drone_vehicle", DroneVehicleItem::new, () -> new Item.Properties().stacksTo(1));
 
     private SpaceAgeItems() {
     }

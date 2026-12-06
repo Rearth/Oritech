@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "f": "oritech:machine_frame",
+    "m": "oritech:motor",
+    "p": "oritech:processing_unit",
+    "s": "oritech:steel_ingot"
+  },
+  "pattern": [
+    "mpm",
+    "sfs"
+  ],
+  "result": {
+    "id": "oritech_space_age:drone_vehicle"
+  }
+}
