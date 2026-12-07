@@ -2,7 +2,7 @@
   "parent": "minecraft:block/block",
   "textures": {
     "rock": "oritech_space_age:block/asteroid_1",
-    "particle": "#rock"
+    "particle": "oritech:block/machine_particle_texture"
   },
   "elements": [
     {

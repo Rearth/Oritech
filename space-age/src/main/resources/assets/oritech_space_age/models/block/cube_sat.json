@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
+    "particle": "oritech:block/machine_particle_texture",
     "all": "minecraft:block/glass"
   }
 }

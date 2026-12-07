@@ -3,7 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "surface": "oritech_space_age:block/mars_surface",
-    "particle": "#surface"
+    "particle": "oritech:block/machine_particle_texture"
   },
   "elements": [
     {

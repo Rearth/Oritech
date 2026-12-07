@@ -6,6 +6,7 @@
   },
   "athena:loader": "athena:ctm",
   "ctm_textures": {
+    "particle": "oritech:block/machine_particle_texture",
     "up": {
       "center": "oritech_space_age:block/holo_screen/center",
       "empty": "oritech_space_age:block/holo_screen/empty",

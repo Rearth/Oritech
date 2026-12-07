@@ -2,7 +2,6 @@ package rearth.oritech.spaceage.simulation.rocket;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
@@ -10,7 +9,6 @@ import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.function.IntBinaryOperator;
 
 /**
@@ -104,12 +102,7 @@ public final class RocketRecovery {
         var blocks = new ArrayList<>(rocket.getStaticSegments().values().stream().flatMap(s -> s.blocks().stream()).filter(b -> !b.state().isAir()).toList());
         rocket.getDynamicSegments().values().forEach(resources -> resources.reserved.forEach((pos, state) ->
                 blocks.add(new StaticRocketSegment.BlockData(pos, state))));
-        var couplings = new HashMap<BlockPos, BlockState>();
-        rocket.getStaticSegments().forEach((id, segment) -> segment.originalCouplings().forEach((other, links) -> {
-            if (rocket.getDynamicSegments().get(id).getConnectedSegments().contains(other))
-                links.forEach(link -> couplings.put(link.relativePos(), link.state()));
-        }));
-        couplings.forEach((pos, state) -> blocks.add(new StaticRocketSegment.BlockData(pos, state)));
+        rocket.couplingStates().forEach((pos, state) -> blocks.add(new StaticRocketSegment.BlockData(pos, state)));
         return blocks;
     }
 }

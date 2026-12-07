@@ -1,6 +1,7 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "oritech_space_age:block/superdense_gold_ore"
+    "all": "oritech_space_age:block/superdense_gold_ore",
+    "particle": "oritech:block/machine_particle_texture"
   }
 }

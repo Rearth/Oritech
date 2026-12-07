@@ -4,7 +4,7 @@
 	"texture_size": [64, 64],
 	"textures": {
 		"1": "oritech_space_age:block/rocket_assembler",
-		"particle": "oritech_space_age:block/rocket_assembler_particle"
+		"particle": "oritech:block/machine_particle_texture"
 	},
 	"elements": [
 		{

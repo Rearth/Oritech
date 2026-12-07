@@ -147,23 +147,14 @@ public final class RocketRenderer {
         var renderedPositions = new HashSet<BlockPos>();
         var rocketBlockPosition = BlockPos.containing(rocketPosition);
 
-        for (var entry : rocket.getStaticSegments().entrySet()) {
-            var segment = entry.getValue();
+        for (var segment : rocket.getStaticSegments().values()) {
             for (var block : segment.blocks()) {
                 addBlock(blocks, renderedPositions, block.relativePos(), block.state(), rocketBlockPosition, partialTick, level, modelResolver, blockEntityDispatcher, modelCache, visualEntities);
             }
-
-            // couplings are separate from segment blocks and only exist while the segments are connected
-            var dynamicSegment = rocket.getDynamicSegments().get(entry.getKey());
-            for (var connectedSegment : dynamicSegment.getConnectedSegments()) {
-                var couplings = segment.getCouplingsToSegment(connectedSegment);
-                if (couplings == null) continue;
-                for (var coupling : couplings) {
-                    addBlock(blocks, renderedPositions, coupling.relativePos(), coupling.state(), rocketBlockPosition, partialTick, level, modelResolver,
-                            blockEntityDispatcher, modelCache, visualEntities);
-                }
-            }
         }
+        rocket.couplingStates().forEach((pos, state) ->
+                addBlock(blocks, renderedPositions, pos, state, rocketBlockPosition, partialTick, level, modelResolver,
+                        blockEntityDispatcher, modelCache, visualEntities));
 
         visualEntities.keySet().retainAll(renderedPositions);
         return blocks;

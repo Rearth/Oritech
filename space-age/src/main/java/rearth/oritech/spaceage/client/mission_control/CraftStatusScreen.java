@@ -53,9 +53,8 @@ public class CraftStatusScreen extends OritechWidgetScreen<MissionControlMenu> {
             var resources = rocket.getDynamicSegments().get(id);
             segment.blocks().forEach(block -> blocks.put(block.relativePos(),
                     resources.reserved.getOrDefault(block.relativePos(), block.state())));
-            segment.originalCouplings().values().forEach(couplings -> couplings.forEach(coupling ->
-                    blocks.putIfAbsent(coupling.relativePos(), coupling.state())));
         });
+        rocket.couplingStates().forEach(blocks::putIfAbsent);
         blocks.values().removeIf(BlockState::isAir);
         return blocks;
     }

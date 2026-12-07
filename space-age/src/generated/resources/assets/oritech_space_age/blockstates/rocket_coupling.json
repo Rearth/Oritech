@@ -1,7 +1,73 @@
 {
   "variants": {
-    "": {
+    "facing=down,part=full": {
+      "model": "oritech_space_age:block/rocket_coupling",
+      "x": 90
+    },
+    "facing=down,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north",
+      "x": 90
+    },
+    "facing=down,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south",
+      "x": 90
+    },
+    "facing=east,part=full": {
+      "model": "oritech_space_age:block/rocket_coupling",
+      "y": 90
+    },
+    "facing=east,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north",
+      "y": 90
+    },
+    "facing=east,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south",
+      "y": 90
+    },
+    "facing=north,part=full": {
       "model": "oritech_space_age:block/rocket_coupling"
+    },
+    "facing=north,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north"
+    },
+    "facing=north,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south"
+    },
+    "facing=south,part=full": {
+      "model": "oritech_space_age:block/rocket_coupling",
+      "y": 180
+    },
+    "facing=south,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north",
+      "y": 180
+    },
+    "facing=south,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south",
+      "y": 180
+    },
+    "facing=up,part=full": {
+      "model": "oritech_space_age:block/rocket_coupling",
+      "x": 270
+    },
+    "facing=up,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north",
+      "x": 270
+    },
+    "facing=up,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south",
+      "x": 270
+    },
+    "facing=west,part=full": {
+      "model": "oritech_space_age:block/rocket_coupling",
+      "y": 270
+    },
+    "facing=west,part=north": {
+      "model": "oritech_space_age:block/rocket_coupling_north",
+      "y": 270
+    },
+    "facing=west,part=south": {
+      "model": "oritech_space_age:block/rocket_coupling_south",
+      "y": 270
     }
   }
 }

@@ -3,7 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "surface": "oritech_space_age:block/luna_surface",
-    "particle": "#surface",
+    "particle": "oritech:block/machine_particle_texture",
     "haze": {
       "sprite": "oritech_space_age:block/luna_haze",
       "force_translucent": true

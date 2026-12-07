@@ -4,7 +4,7 @@
   "textures": {
     "surface": "oritech_space_age:block/earth_surface",
     "clouds": "oritech_space_age:block/earth_clouds",
-    "particle": "#surface"
+    "particle": "oritech:block/machine_particle_texture"
   },
   "elements": [
     {

@@ -3,8 +3,12 @@ package rearth.oritech.spaceage.simulation.rocket;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
+import rearth.oritech.spaceage.block.basic.RocketCouplingBlock.Part;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 
 import java.util.Comparator;
@@ -111,6 +115,18 @@ public record StaticRocketSegment(UUID segmentId, Set<BlockData> blocks, Map<UUI
         public CouplingData(BlockPos relativePos, BlockPos oppositeSide) {
 
             this(relativePos, oppositeSide, SpaceAgeBlocks.ROCKET_COUPLING.get().defaultBlockState());
+        }
+
+        public BlockState flightState(boolean connected) {
+
+            var facing = state.getValue(BlockStateProperties.FACING);
+            var otherSide = Direction.getNearest(oppositeSide.subtract(relativePos), facing.getOpposite());
+            // Older craft may have a coupling whose default facing differs from the scanned connection.
+            if (facing.getAxis() != otherSide.getAxis()) facing = otherSide.getAxis().getPositive();
+            // Facing points toward the north model plate. Keep the plate opposite the other segment.
+            var ownSide = otherSide.getOpposite();
+            var part = connected ? Part.FULL : (facing == ownSide ? Part.NORTH : Part.SOUTH);
+            return state.setValue(BlockStateProperties.FACING, facing).setValue(RocketCouplingBlock.PART, part);
         }
     }
 }

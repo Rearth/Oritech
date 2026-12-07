@@ -3,7 +3,7 @@
   "ambientocclusion": false,
   "textures": {
     "surface": "oritech_space_age:block/phobos_surface",
-    "particle": "#surface",
+    "particle": "oritech:block/machine_particle_texture",
     "haze": {
       "sprite": "oritech_space_age:block/phobos_haze",
       "force_translucent": true

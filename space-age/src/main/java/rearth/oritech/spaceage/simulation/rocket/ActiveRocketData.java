@@ -7,6 +7,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import rearth.oritech.spaceage.SpaceAgeConfig;
+import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.simulation.mission.RocketDocking;
 import rearth.oritech.spaceage.simulation.power.SpacePowerHardware;
@@ -118,6 +119,22 @@ public class ActiveRocketData {
 
         powerHardware();
         return couplingPorts;
+    }
+
+    public Map<BlockPos, BlockState> couplingStates() {
+
+        var states = new HashMap<BlockPos, BlockState>();
+        staticSegments.forEach((id, segment) -> {
+            var connected = dynamicSegments.get(id).getConnectedSegments();
+            segment.originalCouplings().forEach((other, links) -> {
+                for (var link : links) {
+                    // Two segments can still share this cell if another connection holds them together.
+                    states.merge(link.relativePos(), link.flightState(connected.contains(other)),
+                            (first, second) -> first == second ? first : first.setValue(RocketCouplingBlock.PART, RocketCouplingBlock.Part.FULL));
+                }
+            });
+        });
+        return states;
     }
 
     public BlockPos getLaunchPosition() {

@@ -10,6 +10,7 @@ import net.neoforged.neoforge.transfer.transaction.Transaction;
 import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
+import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
@@ -149,7 +150,7 @@ public final class RocketStructureScan {
                         segment.freight.add(cell);
                     }
                     // Internal couplings stay graph edges, even beside an unused crafter work face.
-                    if (owner == null && !isCoupling(state)) {
+                    if (owner == null && !isFullCoupling(state)) {
                         segment.blocks.add(new FoundBlock(cell, state));
                         owners.put(cell, segment.id);
                     }
@@ -195,7 +196,7 @@ public final class RocketStructureScan {
             var above = padBlock.above();
 
             var checkedState = level.getBlockState(above);
-            if (checkedState.isAir() || isCoupling(checkedState)) continue;
+            if (checkedState.isAir() || isFullCoupling(checkedState)) continue;
 
             OritechSpaceAge.LOGGER.debug("Found start: " + above);
             return above;
@@ -389,7 +390,7 @@ public final class RocketStructureScan {
 
             var checkedState = level.getBlockState(checkedPos);
 
-            if (isCoupling(checkedState)) {
+            if (isFullCoupling(checkedState)) {
 
                 var source = checkedElement.source();
                 var offset = checkedPos.subtract(source);
@@ -417,9 +418,10 @@ public final class RocketStructureScan {
 
     }
 
-    private boolean isCoupling(BlockState state) {
+    private boolean isFullCoupling(BlockState state) {
 
-        return state.is(SpaceAgeBlocks.ROCKET_COUPLING);
+        return state.is(SpaceAgeBlocks.ROCKET_COUPLING)
+                && state.getValue(RocketCouplingBlock.PART) == RocketCouplingBlock.Part.FULL;
     }
 
     private boolean isValidRocketBlock(BlockState state, BlockPos pos) {
