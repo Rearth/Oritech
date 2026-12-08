@@ -84,7 +84,7 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createCustomModelBlock(blocks, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get());
         createCouplingBlock(blocks);
-        createCustomModelBlock(blocks, SpaceAgeBlocks.NAVIGATION_COMPUTER.get());
+        createFaceAttachedModelBlock(blocks, SpaceAgeBlocks.NAVIGATION_COMPUTER.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.PARACHUTE.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.CUBE_SAT.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.ASTEROID_ANCHOR.get());
@@ -97,7 +97,7 @@ public class SpaceAgeModelProvider extends ModelProvider {
 
         createAnimatedItemBlock(blocks, items, SpaceAgeBlocks.MISSION_CONTROL.get());
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.ANTENNA.get(), ROTATIONS_COLUMN_WITH_FACING);
-        createScannerBlock(blocks);
+        createFaceAttachedModelBlock(blocks, SpaceAgeBlocks.SPACE_SCANNER.get());
 
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.BEAM_APERTURE.get(), ROTATIONS_COLUMN_WITH_FACING);
         createCustomModelBlock(blocks, SpaceAgeBlocks.CRYSTAL_GLASS.get());
@@ -149,10 +149,9 @@ public class SpaceAgeModelProvider extends ModelProvider {
         blocks.registerSimpleItemModel(block, model);
     }
 
-    private static void createScannerBlock(BlockModelGenerators blocks) {
+    private static void createFaceAttachedModelBlock(BlockModelGenerators blocks, Block block) {
 
-        var block = SpaceAgeBlocks.SPACE_SCANNER.get();
-        // The scanner model is upright by default, so tilt it before turning it toward the wall.
+        // The model starts on the floor, so tilt it before rotating it horizontally.
         var rotations = PropertyDispatch.modify(BlockStateProperties.ATTACH_FACE, BlockStateProperties.HORIZONTAL_FACING)
                 .generate((face, facing) -> {
                     var tilt = switch (face) {

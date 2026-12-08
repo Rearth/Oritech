@@ -15,6 +15,7 @@ import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.GlobeBlock;
+import rearth.oritech.spaceage.block.basic.NavigationComputerBlock;
 import rearth.oritech.spaceage.block.basic.PlanetBlock;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
@@ -172,8 +173,9 @@ public final class SpaceAgeBlocks {
     public static final DeferredBlock<Block> ASTEROID_ANCHOR = BLOCKS.registerSimpleBlock("asteroid_anchor",
             () -> machineProperties().noOcclusion());
 
-    public static final DeferredBlock<Block> NAVIGATION_COMPUTER = BLOCKS.registerSimpleBlock("navigation_computer", SpaceAgeBlocks::machineProperties);
-    public static final DeferredBlock<Block> PARACHUTE = BLOCKS.registerSimpleBlock("parachute", SpaceAgeBlocks::machineProperties);
+    public static final DeferredBlock<NavigationComputerBlock> NAVIGATION_COMPUTER = BLOCKS.registerBlock(
+            "navigation_computer", NavigationComputerBlock::new, () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<Block> PARACHUTE = BLOCKS.registerSimpleBlock("parachute", () -> machineProperties().noOcclusion());
 
     public static final DeferredBlock<RocketEngineBlock> BASIC_BOOSTER_ROCKET = registerRocketEngine("basic_booster_rocket", RocketEngineBlock.Type.BASIC);
     public static final DeferredBlock<RocketEngineBlock> ION_BOOSTER_ROCKET = registerRocketEngine("ion_booster_rocket", RocketEngineBlock.Type.ION);
@@ -186,7 +188,7 @@ public final class SpaceAgeBlocks {
             BLOCKS.registerBlock("antenna", AntennaBlock::new, () -> machineProperties().noOcclusion());
 
     public static final DeferredBlock<VacuumCrafterBlock> VACUUM_CRAFTER = BLOCKS.registerBlock(
-            "vacuum_crafter", VacuumCrafterBlock::new, SpaceAgeBlocks::machineProperties);
+            "vacuum_crafter", VacuumCrafterBlock::new, () -> machineProperties().noOcclusion());
 
     public static final DeferredBlock<TransparentBlock> CRYSTAL_GLASS = BLOCKS.registerBlock(
             "crystal_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(1.5F, 6.0F).noOcclusion());
