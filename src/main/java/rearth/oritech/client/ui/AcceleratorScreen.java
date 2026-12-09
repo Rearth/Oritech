@@ -92,11 +92,11 @@ public class AcceleratorScreen extends OritechMachineScreen<AcceleratorScreenHan
             case ACCELERATING -> {
                 var speed = event.lastEventSpeed();
                 var gateDist = format(AcceleratorParticleLogic.getMaxGateDist(speed), 1);
-                var curveDist = format(AcceleratorParticleLogic.getRequiredBendDist(speed), 1);
+                var requiredBendScore = format(AcceleratorParticleLogic.getRequiredBendDist(speed), 1);
                 titleLabel.withAlignment(LabelWidget.Alignment.CENTER);
                 titleLabel.setText(Component.translatable("text.oritech.accelerator.ui.accelerating").withStyle(ChatFormatting.BLACK, ChatFormatting.BOLD));
                 speedValueLabel.setText(Component.translatable("text.oritech.accelerator.ui.accelerating.speed", format(event.lastEventSpeed(), 0)).withStyle(ChatFormatting.BLACK));
-                statusLabel.setText(Component.translatable("text.oritech.accelerator.ui.accelerating.stats", gateDist, curveDist).withStyle(ChatFormatting.DARK_GRAY));
+                statusLabel.setText(Component.translatable("text.oritech.accelerator.ui.accelerating.bend_score", gateDist, requiredBendScore).withStyle(ChatFormatting.DARK_GRAY));
             }
             case COLLIDED -> {
                 titleLabel.withAlignment(LabelWidget.Alignment.CENTER);
@@ -106,11 +106,12 @@ public class AcceleratorScreen extends OritechMachineScreen<AcceleratorScreenHan
             }
             case EXITED_FAST -> {
                 var speed = event.lastEventSpeed();
-                var curveDist = format(AcceleratorParticleLogic.getRequiredBendDist(speed), 1);
+                var requiredBendScore = format(AcceleratorParticleLogic.getRequiredBendDist(speed), 1);
+                var bendScore = format(event.minBendDist(), 1);
                 titleLabel.withAlignment(LabelWidget.Alignment.CENTER);
                 titleLabel.setText(Component.translatable("text.oritech.accelerator.ui.exited").withStyle(ChatFormatting.BLACK, ChatFormatting.BOLD));
                 speedValueLabel.setText(Component.translatable("text.oritech.accelerator.ui.accelerating.speed", format(event.lastEventSpeed(), 0)).withStyle(ChatFormatting.BLACK));
-                statusLabel.setText(Component.translatable("text.oritech.accelerator.ui.exited.stats", event.lastEventPosition().toShortString(), curveDist, format(event.minBendDist(), 1)).withStyle(ChatFormatting.DARK_GRAY));
+                statusLabel.setText(Component.translatable("text.oritech.accelerator.ui.exited.bend_score", event.lastEventPosition().toShortString(), bendScore, requiredBendScore).withStyle(ChatFormatting.DARK_GRAY));
             }
             case EXITED_NO_GATE -> {
                 var speed = event.lastEventSpeed();

@@ -10,7 +10,7 @@ A straight guide ring needs to be placed right behind the controller, facing to 
 <Callout variant="info">
     TL;DR: Build a ring from guide rings and motors. Once an inserted particle is up to speed, measured via a particle speed sensor,
     insert a second particle into the same ring to create a collision, with one very fast particle and one basically still.
-    If you need higher speeds, make the ring bigger on all sides.
+    For higher speeds, build a bigger ring or round its corners while leaving enough straight track.
 </Callout>
 
 <center>
@@ -54,16 +54,17 @@ A particle can also enter from the other direction, visualized by the smaller re
 <ModAsset location="oritech:area/accelerator_switch_area" width={500} />
 </center>
 
-At higher speeds, the particle cannot take tight turns. If the last full 90-degree turn is too close, it exits the guided path and shoots out into the world.
-If the distance between guide blocks is too big, or no next guide is found, it will also shoot out. The minimum distance between turns is calculated as follows:
+## Bend Speed Limit
 
-> sqrt(speed) / 2.5
+At each direction change, the accelerator looks at the two most recent spans between bends. It triples the shorter span and adds the longer one to get the bend score.
+A 4-block span paired with a 10-block span gives a score of `3 × 4 + 10 = 22`.
+To stay on the track, the score must exceed `sqrt(speed) / bendFactor`. The default bend factor is 2.5.
 
-The following picture shows how the curve distance is being calculated in game. To allow higher speeds, either increase the distance between the corners, or make the corners themselves longer:
+On a rectangular loop, a corner made from two 45-degree bends has a diagonal span between them. At the same outer dimensions, lengthening a short diagonal can raise the speed limit.
+If you clip the corners far enough that the straight spans become shorter than the diagonals, the straight spans get the triple weighting and further clipping lowers the speed limit.
 
-<center>
-<ModAsset location="oritech:area/particle_dist_calc" width={800} />
-</center>
+The controller shows the required bend score while accelerating. If a particle exits because it took a bend too fast, the controller shows the score at that bend alongside the required score.
+A particle can also exit if the next guide is missing or out of range.
 
 ---
 

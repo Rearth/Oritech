@@ -319,8 +319,12 @@ public class AcceleratorParticleLogic {
         return (float) (Math.sqrt(speed) / OritechConfig.bendFactor.get());
     }
 
+    // The shorter span between bends counts three times toward the bend score.
     public static float getParticleBendDist(float distA, float distB) {
-        return distA + distB;
+        var smaller = Math.min(distA, distB);
+        var larger = Math.max(distA, distB);
+
+        return smaller * 3 + larger;
     }
 
     @Nullable
