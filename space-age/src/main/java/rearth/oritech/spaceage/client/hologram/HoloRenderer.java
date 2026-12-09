@@ -37,15 +37,18 @@ import org.joml.Vector3f;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.hologram.HoloSettings;
 import rearth.oritech.spaceage.block.hologram.HoloSnapshot;
+import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Craft;
 import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Point;
 import rearth.oritech.spaceage.block.hologram.HoloView;
 import rearth.oritech.spaceage.block.hologram.HoloView.Frame;
+import rearth.oritech.spaceage.client.hologram.HoloObjectGroups.Contact;
 import rearth.oritech.spaceage.client.starmap.RocketStarMapWidget;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.network.HoloNetworking.Projection;
 import rearth.oritech.spaceage.simulation.ResourceBodies;
 import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
+import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.rocket.SpacecraftModel;
@@ -121,7 +124,7 @@ public final class HoloRenderer {
         event.setSwingHand(false);
     }
 
-    private static Point craftPosition(HoloSnapshot.Craft craft, Cached cached, double time) {
+    private static Point craftPosition(Craft craft, Cached cached, double time) {
 
         var data = cached.snapshot;
         var route = new HoloPath(craft, data, cached.frame);
@@ -212,25 +215,53 @@ public final class HoloRenderer {
             var s = data.settings();
             if (data.status().equals("empty")) labels.add(new Label(new Vec3(surface.width() / 2d, HoloView.PLANE_HEIGHT + .15, .2),
                     Component.translatable("screen.oritech_space_age.holo.empty", surface.width(), surface.depth())));
-            var hidden = cached.asteroids.hidden(data, cached.frame, cached.selected);
+            var contacts = new ArrayList<Contact>();
+            var craftPositions = new HashMap<UUID, Point>();
+            var bodies = new ArrayList<BodyMarker>();
+            var craftMarkers = new ArrayList<CraftMarker>();
             for (var object : data.objects()) {
-                if (hidden.contains(object.id())) continue;
-                if (object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT) continue;
-                var tug = data.craft().stream().filter(c -> c.id().equals(object.tugId())).findFirst().orElse(null);
-                var mapped = tug == null ? new Point(object.x(), object.y()) : craftPosition(tug, cached, time);
-                var point = HoloView.project(mapped.x(), mapped.y(), cached.frame, data);
-                if (s.shows(HoloSettings.ORBITS) && object.type() != ObjectType.SURVEY_REGION && object.type() != ObjectType.ASTEROID)
+                if (object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT || object.type() == ObjectType.SURVEY_REGION) continue;
+                if (s.shows(HoloSettings.ORBITS) && object.type() != ObjectType.ASTEROID)
                     for (var orbit : RocketFlightPlanRules.availableOrbits(object.type())) {
                         if (orbit.altitude() > 0) circle(lines, cached, object.x(), object.y(), SurveyRules.orbitRadius(object, orbit), 0x665889A1);
                     }
-                if (object.type() == ObjectType.SURVEY_REGION) continue;
-                if (!s.shows(HoloSettings.BODIES) || !HoloView.inside(point, surface)) continue;
+                if (!s.shows(HoloSettings.BODIES)) continue;
+                var tug = object.tugId().equals(FlightPlanAction.NO_TARGET) ? null
+                        : data.craft().stream().filter(c -> c.id().equals(object.tugId())).findFirst().orElse(null);
+                var mapped = tug == null ? new Point(object.x(), object.y())
+                        : craftPositions.computeIfAbsent(tug.id(), ignored -> craftPosition(tug, cached, time));
+                var point = HoloView.project(mapped.x(), mapped.y(), cached.frame, data);
+                if (!HoloView.inside(point, surface)) continue;
                 var size = HoloView.modelDiameter(object, cached.frame, data);
+                var marker = new Point(point.x() - (tug == null ? 0 : size / 2 + .10 * s.markerSize()), point.y());
+                var contact = new Contact(object.id(), object.type(), block(object), marker, object.id().equals(cached.selected) ? 2 : 0);
+                contacts.add(contact);
+                bodies.add(new BodyMarker(object, tug, size, point, contact));
+            }
+            for (var craft : data.craft()) {
+                var selected = HoloView.selected(s, craft);
+                if (!selected && !s.shows(HoloSettings.OTHER_CRAFT)) continue;
+                var mapped = craftPositions.computeIfAbsent(craft.id(), ignored -> craftPosition(craft, cached, time));
+                var point = HoloView.project(mapped.x(), mapped.y(), cached.frame, data);
+                var inside = HoloView.inside(point, surface);
+                var contact = new Contact(craft.id(), ObjectType.CRAFT, craft.destroyed() ? null : SpacecraftIcon.block(craft.model()), point,
+                        craft.id().equals(cached.selected) ? 2 : selected && s.mode().equals("craft") ? 1 : 0);
+                if (inside) contacts.add(contact);
+                craftMarkers.add(new CraftMarker(craft, selected, inside, contact));
+            }
+            var hidden = cached.groups.hidden(contacts, HoloObjectGroups.RADIUS * s.markerSize());
+            for (var body : bodies) {
+                var object = body.object();
+                if (hidden.contains(object.id())) continue;
+                var tug = body.tug();
+                var point = body.projected();
+                var size = body.size();
                 var edge = Math.min(Math.min(point.x(), surface.width() - point.x()), Math.min(point.y(), surface.depth() - point.y()));
                 var alpha = Math.clamp(edge / Math.max(.01, size * .6), 0, 1);
                 var planet = object.type() != ObjectType.ASTEROID;
-                var position = new Vec3(point.x() - (tug == null ? 0 : size / 2 + .10 * s.markerSize()), HoloView.PLANE_HEIGHT, point.y());
-                models.add(new Miniature(model(block(object)), position, (float) (planet ? size / 2 : size), (float) alpha, 0, 0));
+                var marker = body.contact().point();
+                var position = new Vec3(marker.x(), HoloView.PLANE_HEIGHT, marker.y());
+                models.add(new Miniature(model(body.contact().appearance()), position, (float) (planet ? size / 2 : size), (float) alpha, 0, 0));
                 emitters.add(new HoloEmitters.Beam(position, size / 2, alpha, object.id().hashCode()));
                 var name = RocketStarMapWidget.objectName(object);
                 var target = new Target(object.id(), position, size / 2 + .025, name,
@@ -244,9 +275,9 @@ public final class HoloRenderer {
                     hovered = target;
                 }
             }
-            for (var craft : data.craft()) {
-                var selected = HoloView.selected(s, craft);
-                if (!selected && !s.shows(HoloSettings.OTHER_CRAFT)) continue;
+            for (var marker : craftMarkers) {
+                var craft = marker.craft();
+                var selected = marker.selected();
                 var color = craft.destroyed() ? (selected ? 0xDDDF7973 : 0x887F5656) : selected ? 0xEE6DE9FF : 0x66698895;
                 if (HoloView.showsTrajectory(s, craft)) {
                     var route = new HoloPath(craft, data, cached.frame);
@@ -267,9 +298,9 @@ public final class HoloRenderer {
                         }
                     } else activePath(lines, cached, route.active(), time / 20);
                 }
-                var mapped = craftPosition(craft, cached, time);
-                var point = HoloView.project(mapped.x(), mapped.y(), cached.frame, data);
-                var inside = HoloView.inside(point, surface);
+                if (hidden.contains(craft.id())) continue;
+                var point = marker.contact().point();
+                var inside = marker.inside();
                 var px = Math.clamp(point.x(), .10, surface.width() - .10);
                 var pz = Math.clamp(point.y(), .10, surface.depth() - .10);
                 if (!inside && !selected) continue;
@@ -289,7 +320,7 @@ public final class HoloRenderer {
                     emitters.add(new HoloEmitters.Beam(pos, modelRadius, selected ? 1 : .45, craft.id().hashCode()));
                     // The original model points along +Z. Lay the alternate model on the same plane first.
                     var yaw = Math.PI / 2 - craft.headingAngle() - Math.toRadians(s.rotation() + data.facing());
-                    models.add(new Miniature(model(SpacecraftIcon.block(craft.model())), pos,
+                    models.add(new Miniature(model(marker.contact().appearance()), pos,
                             (float) (modelRadius * 1.3 * 32 / (alternate ? 20 : 44)), selected ? 1f : .65f,
                             (float) yaw, alternate ? (float) (Math.PI / 2) : 0));
                 } else {
@@ -318,7 +349,7 @@ public final class HoloRenderer {
                     hovered = target;
                 }
             }
-            scenes.add(new Scene(cached, origin, lines, models, labels, targets, HoloClouds.build(data, cached.frame), emitters));
+            scenes.add(new Scene(cached, origin, lines, models, labels, targets, cached.clouds.puffs(data, cached.frame), emitters));
         }
         Scene pinnedScene = null;
         Target pinnedTarget = null;
@@ -574,13 +605,20 @@ public final class HoloRenderer {
         private HoloSnapshot snapshot = HoloSnapshot.EMPTY;
         private HoloSnapshot previous = HoloSnapshot.EMPTY;
         private Frame frame;
-        private final HoloAsteroidGroups asteroids = new HoloAsteroidGroups();
+        private final HoloObjectGroups groups = new HoloObjectGroups();
+        private final HoloClouds clouds = new HoloClouds();
         private UUID selected;
         private long received;
         private double lastTime;
     }
 
     private record Target(UUID id, Vec3 pos, double radius, Component name, Supplier<List<Component>> details) {
+    }
+
+    private record BodyMarker(SpaceObjectData object, Craft tug, double size, Point projected, Contact contact) {
+    }
+
+    private record CraftMarker(Craft craft, boolean selected, boolean inside, Contact contact) {
     }
 
     private record Scene(Cached cached, Vec3 origin, List<Line> lines, List<Miniature> models, List<Label> labels, List<Target> targets, List<HoloClouds.Puff> clouds, List<HoloEmitters.Beam> emitters) {
