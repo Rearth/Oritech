@@ -1,0 +1,4 @@
+- Add fluid only recipe locking option for centrifuge
+- Allow destroyer blocks and fertilizers to work with taller crops, add data map for taller blocks
+- Change particle accelerator calculations to make rounded corners more effective (this just buffs corners, existing accelerators will not be slower in any case)
+- Fix nuclear reactor not rebuilding cached components correctly
