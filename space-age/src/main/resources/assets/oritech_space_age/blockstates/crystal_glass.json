@@ -1,0 +1,15 @@
+{
+  "variants": {
+    "": {
+      "model": "oritech_space_age:block/crystal_glass"
+    }
+  },
+  "athena:loader": "athena:ctm",
+  "ctm_textures": {
+    "particle": "oritech_space_age:block/crystal_glass/particle",
+    "center": "oritech_space_age:block/crystal_glass/center",
+    "vertical": "oritech_space_age:block/crystal_glass/vertical",
+    "horizontal": "oritech_space_age:block/crystal_glass/horizontal",
+    "empty": "oritech_space_age:block/crystal_glass/empty"
+  }
+}
