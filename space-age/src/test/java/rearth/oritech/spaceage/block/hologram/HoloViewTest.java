@@ -103,7 +103,7 @@ class HoloViewTest {
         var chosen = new Craft(s.craft(), "Tug", "uncategorized", 0, 0, 0, 0, UUID.randomUUID(), true, "ready", List.of());
         var other = new Craft(UUID.randomUUID(), "Relay", "other", 0, 0, 0, 0, UUID.randomUUID(), true, "ready", List.of());
         var json = HoloSettings.CODEC.encodeStart(JsonOps.INSTANCE, s).getOrThrow().getAsJsonObject();
-        assertEquals(List.of(Trajectories.ON, Trajectories.OFF, Trajectories.SELECTED_CRAFT), s.trajectoryOptions());
+        assertEquals(List.of(Trajectories.ON, Trajectories.OFF, Trajectories.SELECTED_CRAFT, Trajectories.HIDE_INACTIVE), s.trajectoryOptions());
         assertTrue(HoloView.showsTrajectory(s, chosen));
         assertTrue(HoloView.showsTrajectory(s, other));
 
@@ -124,10 +124,36 @@ class HoloViewTest {
 
         json.addProperty("mode", "category");
         var category = HoloSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().normalized();
-        assertEquals(List.of(Trajectories.ON, Trajectories.OFF), category.trajectoryOptions());
+        assertEquals(List.of(Trajectories.ON, Trajectories.OFF, Trajectories.HIDE_INACTIVE), category.trajectoryOptions());
         assertEquals(s.layers(), category.layers());
         assertTrue(HoloView.showsTrajectory(category, chosen));
         assertFalse(HoloView.showsTrajectory(category, other));
+
+        var movingChosen = new Craft(chosen.id(), chosen.name(), chosen.category(), 0, 0, 0, -10, chosen.target(), true, "ready", List.of());
+        var movingOther = new Craft(other.id(), other.name(), other.category(), 0, 0, 10, 0, other.target(), true, "ready", List.of());
+        json.addProperty("layers", s.layersWithTrajectories(Trajectories.HIDE_INACTIVE));
+        category = HoloSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().normalized();
+        assertEquals(Trajectories.HIDE_INACTIVE, category.trajectories());
+        assertFalse(HoloView.showsTrajectory(category, chosen));
+        assertTrue(HoloView.showsTrajectory(category, movingChosen));
+        assertFalse(HoloView.showsTrajectory(category, movingOther));
+
+        json.addProperty("mode", "area");
+        var area = HoloSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().normalized();
+        assertTrue(area.trajectoryOptions().contains(Trajectories.HIDE_INACTIVE));
+        assertFalse(HoloView.showsTrajectory(area, other));
+        assertTrue(HoloView.showsTrajectory(area, movingOther));
+
+        json.addProperty("mode", "craft");
+        var focused = HoloSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().normalized();
+        assertFalse(HoloView.showsTrajectory(focused, chosen));
+        assertTrue(HoloView.showsTrajectory(focused, movingChosen));
+        assertTrue(HoloView.showsTrajectory(focused, movingOther));
+
+        json.addProperty("layers", focused.layers() & ~HoloSettings.OTHER_CRAFT);
+        var focusedOnly = HoloSettings.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow().normalized();
+        assertTrue(HoloView.showsTrajectory(focusedOnly, movingChosen));
+        assertFalse(HoloView.showsTrajectory(focusedOnly, movingOther));
     }
 
     @Test

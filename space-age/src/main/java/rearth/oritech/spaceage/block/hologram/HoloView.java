@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.block.hologram;
 
+import rearth.oritech.spaceage.block.hologram.HoloSettings.Trajectories;
 import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Craft;
 import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Point;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
@@ -37,11 +38,11 @@ public final class HoloView {
 
     public static boolean showsTrajectory(HoloSettings settings, Craft craft) {
 
-        return switch (settings.trajectories()) {
-            case OFF -> false;
-            case SELECTED_CRAFT -> selected(settings, craft);
-            case ON -> selected(settings, craft) || settings.mode().equals("craft") && settings.shows(HoloSettings.OTHER_CRAFT);
-        };
+        var trajectories = settings.trajectories();
+        if (trajectories == Trajectories.OFF) return false;
+        if (trajectories == Trajectories.HIDE_INACTIVE && (craft.destroyed() || Math.hypot(craft.vx(), craft.vy()) <= .001)) return false;
+        return selected(settings, craft) || trajectories != Trajectories.SELECTED_CRAFT
+                && settings.mode().equals("craft") && settings.shows(HoloSettings.OTHER_CRAFT);
     }
 
     public static Frame frame(HoloSnapshot snapshot, Frame previous) {

@@ -18,7 +18,9 @@ public record HoloSettings(String mode, String framing, String category, UUID cr
     public static final int LABELS = 16;
     public static final int OTHER_CRAFT = 32;
     private static final int SELECTED_PATHS = 64;
-    private static final int LAYER_MASK = BODIES | ORBITS | PATHS | SURVEYS | LABELS | OTHER_CRAFT | SELECTED_PATHS;
+    private static final int ACTIVE_PATHS = 128;
+    private static final int TRAJECTORY_MASK = PATHS | SELECTED_PATHS | ACTIVE_PATHS;
+    private static final int LAYER_MASK = BODIES | ORBITS | SURVEYS | LABELS | OTHER_CRAFT | TRAJECTORY_MASK;
     public static final HoloSettings DEFAULT = new HoloSettings("area", "fixed", "uncategorized", new UUID(0, 0), SpaceObjects.EARTH_X, 0, 1_000_000, 20_000, 20_000_000, 1.25, .7, 0, 1, 63, false, 1.2);
     public static final Codec<HoloSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("mode").forGetter(HoloSettings::mode),
@@ -55,19 +57,20 @@ public record HoloSettings(String mode, String framing, String category, UUID cr
 
     public List<Trajectories> trajectoryOptions() {
 
-        return mode.equals("craft") ? List.of(Trajectories.ON, Trajectories.OFF, Trajectories.SELECTED_CRAFT)
-                : List.of(Trajectories.ON, Trajectories.OFF);
+        return mode.equals("craft") ? List.of(Trajectories.ON, Trajectories.OFF, Trajectories.SELECTED_CRAFT, Trajectories.HIDE_INACTIVE)
+                : List.of(Trajectories.ON, Trajectories.OFF, Trajectories.HIDE_INACTIVE);
     }
 
     public Trajectories trajectories() {
 
         if (!shows(PATHS)) return Trajectories.OFF;
+        if (shows(ACTIVE_PATHS)) return Trajectories.HIDE_INACTIVE;
         return shows(SELECTED_PATHS) && mode.equals("craft") ? Trajectories.SELECTED_CRAFT : Trajectories.ON;
     }
 
     public int layersWithTrajectories(Trajectories option) {
 
-        return (layers & ~(PATHS | SELECTED_PATHS)) | option.layers;
+        return (layers & ~TRAJECTORY_MASK) | option.layers;
     }
 
     public HoloSettings normalized() {
@@ -96,7 +99,8 @@ public record HoloSettings(String mode, String framing, String category, UUID cr
     public enum Trajectories {
         ON(PATHS),
         OFF(0),
-        SELECTED_CRAFT(PATHS | SELECTED_PATHS);
+        SELECTED_CRAFT(PATHS | SELECTED_PATHS),
+        HIDE_INACTIVE(PATHS | ACTIVE_PATHS);
 
         private final int layers;
 

@@ -248,8 +248,8 @@ public final class HoloRenderer {
                 var selected = HoloView.selected(s, craft);
                 if (!selected && !s.shows(HoloSettings.OTHER_CRAFT)) continue;
                 var color = craft.destroyed() ? (selected ? 0xDDDF7973 : 0x887F5656) : selected ? 0xEE6DE9FF : 0x66698895;
-                var route = new HoloPath(craft, data, cached.frame);
                 if (HoloView.showsTrajectory(s, craft)) {
+                    var route = new HoloPath(craft, data, cached.frame);
                     for (var leg : craft.journey()) {
                         var points = route.journey(leg);
                         for (int i = 1; i < points.size(); i++) {
