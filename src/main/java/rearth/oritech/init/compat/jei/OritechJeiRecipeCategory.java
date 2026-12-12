@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import rearth.oritech.block.base.entity.MachineBlockEntity;
 import rearth.oritech.client.ui.OritechMachineScreen;
+import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.recipes.OritechRecipe;
 import rearth.oritech.util.ContainerSlotAssignment;
 import rearth.oritech.util.ScreenProvider;
@@ -102,7 +103,12 @@ final class OritechJeiRecipeCategory extends AbstractRecipeCategory<RecipeHolder
                 .setPosition(indicator.x() - GUI_SLOT_OFFSET_X, indicator.y() - GUI_SLOT_OFFSET_Y);
 
         var seconds = String.format("%.0f", recipe.time() / 20f);
-        var textX = (int) (WIDTH * 0.35);
+        var textX = (int) (WIDTH * 0.32);
+
+        // move slightly to right to prevent overlaps
+        if (machine.equals(BlockContent.REFINERY.get()) || machine.equals(BlockContent.TAINTED_REFINERY.get()))
+            textX = (int) (WIDTH * 0.5);
+
         builder.addText(
                         Component.translatable("emi.title.oritech.cookingtime", seconds, recipe.time()),
                         WIDTH - textX, 10
