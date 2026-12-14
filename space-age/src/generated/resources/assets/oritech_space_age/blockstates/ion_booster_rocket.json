@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "part=0": {
       "model": "oritech_space_age:block/ion_booster_rocket"
+    },
+    "part=1": {
+      "model": "oritech_space_age:block/assembly_part"
     }
   }
 }

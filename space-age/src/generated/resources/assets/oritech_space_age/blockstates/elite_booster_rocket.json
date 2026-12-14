@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "part=0": {
+      "model": "oritech_space_age:block/elite_booster_rocket"
+    },
+    "part=1": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=2": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=3": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=4": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=5": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=6": {
+      "model": "oritech_space_age:block/assembly_part"
+    },
+    "part=7": {
+      "model": "oritech_space_age:block/assembly_part"
+    }
+  }
+}

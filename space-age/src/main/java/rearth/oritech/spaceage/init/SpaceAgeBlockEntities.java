@@ -4,14 +4,16 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.spaceage.OritechSpaceAge;
-import rearth.oritech.spaceage.block.trophy.SpaceTrophyBlockEntity;
-import rearth.oritech.spaceage.block.hologram.HoloControllerBlockEntity;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
+import rearth.oritech.spaceage.block.basic.ThrusterBlockEntity;
 import rearth.oritech.spaceage.block.beam_aperture.BeamApertureBlockEntity;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
+import rearth.oritech.spaceage.block.hologram.HoloControllerBlockEntity;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampBlockEntity;
 import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity;
+import rearth.oritech.spaceage.block.trophy.SpaceTrophyBlockEntity;
+import rearth.oritech.spaceage.block.vacuum_crafter.IndustrialProcessorBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
 
 import java.util.function.Supplier;
@@ -26,6 +28,14 @@ public final class SpaceAgeBlockEntities {
 
     public static final Supplier<BlockEntityType<SpaceTrophyBlockEntity>> SPACE_TROPHY = BLOCK_ENTITY_TYPES.register("space_trophy",
             () -> new BlockEntityType<>(SpaceTrophyBlockEntity::new, SpaceAgeBlocks.SPACE_TROPHY.get()));
+
+    public static final Supplier<BlockEntityType<IndustrialProcessorBlockEntity>> INDUSTRIAL_VACUUM_PROCESSOR =
+            BLOCK_ENTITY_TYPES.register("industrial_vacuum_processor", () -> new BlockEntityType<>(
+                    IndustrialProcessorBlockEntity::new, SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get()));
+
+    public static final Supplier<BlockEntityType<ThrusterBlockEntity>> THRUSTER =
+            BLOCK_ENTITY_TYPES.register("thruster", () -> new BlockEntityType<>(ThrusterBlockEntity::new,
+                    SpaceAgeBlocks.ION_BOOSTER_ROCKET.get(), SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get(), SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get()));
 
     private SpaceAgeBlockEntities() {
     }

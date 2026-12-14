@@ -9,6 +9,7 @@ import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.function.IntBinaryOperator;
 
 /**
@@ -23,8 +24,9 @@ public final class RocketRecovery {
 
         // An unfinished local recipe lands with its original inputs; spent RF is not refunded.
         rocket.getDynamicSegments().values().forEach(resources -> resources.crafters.values().forEach(machine -> {
-            if (machine.job != null && machine.job.source().rocket().equals(rocket.getRocketId()))
-                PhysicalCrafting.finish(machine, rocket, true);
+            for (var job : List.copyOf(machine.jobs))
+                if (job.source().rocket().equals(rocket.getRocketId()))
+                    PhysicalCrafting.finish(machine, job, rocket, true);
         }));
         var blocks = restorationBlocks(rocket);
         // Check the whole footprint before placing anything, including reserved recipe inputs.

@@ -21,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Runs service cards on copied rocket state, including physical recipe cells and resource pools.
@@ -42,10 +43,14 @@ public final class RocketServiceForecast {
         var machines = target == craft ? visitor : snapshot(target);
         var pass = RocketProcessingService.passStorage(visitor).pass;
         var partner = context.stationCraft.get(craft.dockedHost);
+        var freight = target == craft && partner != null ? snapshot(partner) : null;
+        Function<UUID, ActiveRocketData> sources = id -> id.equals(visitor.getRocketId()) ? visitor
+                : id.equals(machines.getRocketId()) ? machines
+                : freight != null && id.equals(freight.getRocketId()) ? freight : null;
         var pending = pass != null && pass.action().equals(action.id()) ? new ArrayList<>(pass.pending())
-                : new ArrayList<>(PhysicalCrafting.candidates(visitor, machines, partner == null ? null : snapshot(partner), settings, context.recipes));
+                : new ArrayList<>(PhysicalCrafting.candidates(visitor, machines, freight, settings, context.recipes));
         var existing = machines.getDynamicSegments().values().stream().flatMap(r -> r.crafters.values().stream())
-                .anyMatch(m -> m.job != null && m.job.operator().equals(craft.craftId));
+                .anyMatch(m -> m.nextJob() != null && m.nextJob().operator().equals(craft.craftId));
         if (pending.isEmpty() && !existing) return processIssue(action, context, "no_valid_input_pair");
         var assignments = new ArrayList<RocketFlightPathCalculator.WorkAssignment>();
         var skipped = new ArrayList<String>();
@@ -57,35 +62,31 @@ public final class RocketServiceForecast {
         // Jump to the next machine completion instead of simulating every recipe tick.
         while (!pending.isEmpty() || settings.modules().stream().anyMatch(ref -> {
             var m = RocketProcessingService.controller(machines, ref);
-            return m != null && m.job != null && m.job.operator().equals(craft.craftId);
+            return m != null && m.nextJob() != null && m.nextJob().operator().equals(craft.craftId);
         })) {
             var startIssue = "";
             for (var ref : settings.modules()) {
                 var machine = RocketProcessingService.controller(machines, ref);
                 if (machine == null) return processIssue(action, context, "module_missing");
-                if (machine.job != null) continue;
-                var local = RocketLayout.pair(machines, ref);
-                var pair = pending.stream().filter(p -> PhysicalCrafting.overlap(p, local)).findFirst().orElseGet(() ->
-                        pending.stream().filter(p -> PhysicalCrafting.canUse(machines, ref, p)).findFirst().orElse(null));
-                if (pair == null) continue;
-                var source = pair.rocket().equals(visitor.getRocketId()) ? visitor : machines;
-                if (target == craft && partner != null && pair.rocket().equals(partner.craftId))
-                    source = snapshot(partner);
-                var issue = PhysicalCrafting.start(machines, ref, source, pair, context.recipes, craft.craftId);
-                if (source != visitor && source != machines) apply(partner, source);
-                if (issue.isEmpty()) assignments.add(new RocketFlightPathCalculator.WorkAssignment(ref, pair));
-                else {
-                    startIssue = issue;
-                    skipped.add(issue + " (" + pair.controller().position().toShortString() + ")");
+                if (machine.nextJob() != null) continue;
+                for (var pair : PhysicalCrafting.assignments(machines, ref, pending)) {
+                    var source = sources.apply(pair.rocket());
+                    if (source == null) return processIssue(action, context, "module_missing");
+                    var issue = PhysicalCrafting.start(machines, ref, source, pair, context.recipes, craft.craftId);
+                    if (issue.isEmpty()) assignments.add(new RocketFlightPathCalculator.WorkAssignment(ref, pair));
+                    else {
+                        startIssue = issue;
+                        skipped.add(issue + " (" + pair.controller().position().toShortString() + ")");
+                    }
+                    if (!issue.equals("module_busy")) pending.remove(pair);
                 }
-                if (!issue.equals("module_busy")) pending.remove(pair);
             }
             var jobs = settings.modules().stream().map(ref -> RocketProcessingService.controller(machines, ref))
-                    .filter(m -> m.job != null && m.job.operator().equals(craft.craftId)).toList();
+                    .filter(m -> m.nextJob() != null && m.nextJob().operator().equals(craft.craftId)).toList();
             if (jobs.isEmpty()) return processIssue(action, context, startIssue.isEmpty() ? "module_busy" : startIssue);
-            var ticks = jobs.stream().mapToInt(m -> m.job.duration() - m.job.elapsed()).min().orElse(0);
+            var ticks = jobs.stream().mapToInt(m -> m.nextJob().remaining()).min().orElse(0);
             if (action.service().timeoutTicks() > 0) ticks = Math.min(ticks, action.service().timeoutTicks() - elapsed);
-            var rate = jobs.stream().mapToLong(m -> m.job.rfPerTick()).sum();
+            var rate = jobs.stream().mapToLong(m -> m.nextJob().rfPerTick()).sum();
             var available = machines.getDynamicSegments().values().stream().mapToLong(r -> r.availableRF).sum();
             var solar = Math.hypot(target.velocityX, target.velocityY) <= .001 ? SolarPower.output(target) : 0;
             if (rate > solar) ticks = (int) Math.min(ticks, Math.max(1, available / (rate - solar)));
@@ -97,6 +98,7 @@ public final class RocketServiceForecast {
                 }
                 apply(craft, visitor);
                 if (target != craft) apply(target, machines);
+                if (freight != null) apply(partner, freight);
                 craft.blockedState = RocketFlightPathCalculator.TerminalState.NOT_ENOUGH_SERVICE_RF;
                 return processIssue(action, context, "processing_no_power");
             }
@@ -108,17 +110,15 @@ public final class RocketServiceForecast {
             var progressed = false;
             for (var ref : settings.modules()) {
                 var machine = RocketProcessingService.controller(machines, ref);
-                var job = machine.job;
+                var job = machine.nextJob();
                 if (job == null || !job.operator().equals(craft.craftId)) continue;
-                var source = job.source().rocket().equals(visitor.getRocketId()) ? visitor : machines;
-                if (target == craft && partner != null && job.source().rocket().equals(partner.craftId))
-                    source = snapshot(partner);
-                var worked = PhysicalCrafting.work(machines, ref, source, ticks);
+                var batch = List.copyOf(machine.jobs);
+                var worked = PhysicalCrafting.work(machines, ref, sources, ticks);
                 totalRF += (long) worked * job.rfPerTick();
                 progressed |= worked > 0;
-                if (machine.job == null)
-                    products.add(BuiltInRegistries.ITEM.getKey(job.result().getBlock().asItem()));
-                if (source != visitor && source != machines) apply(partner, source);
+                for (var work : batch)
+                    if (work.elapsed() + worked >= work.duration())
+                        products.add(BuiltInRegistries.ITEM.getKey(work.result().getBlock().asItem()));
             }
             if (!progressed) {
                 if (action.service().timeoutTicks() > 0) {
@@ -128,6 +128,7 @@ public final class RocketServiceForecast {
                 }
                 apply(craft, visitor);
                 if (target != craft) apply(target, machines);
+                if (freight != null) apply(partner, freight);
                 craft.blockedState = RocketFlightPathCalculator.TerminalState.NOT_ENOUGH_SERVICE_RF;
                 return processIssue(action, context, "processing_no_power");
             }
@@ -141,6 +142,7 @@ public final class RocketServiceForecast {
         }
         apply(craft, visitor);
         if (target != craft) apply(target, machines);
+        if (freight != null) apply(partner, freight);
         if (!VacuumProcessing.zeroGForDuration(craft.x, craft.y, craft.velocityX, craft.velocityY, elapsed, context.objects.values()))
             return processIssue(action, context, "requires_zero_g");
         if (!upkeep(craft, context, elapsed)) return processIssue(action, context, "station_keeping_exhausted");
@@ -215,7 +217,7 @@ public final class RocketServiceForecast {
         if (craft.dockedHost.equals(FlightPlanAction.NO_TARGET)) return false;
         var host = context.stationCraft.get(craft.dockedHost);
         if (host == null) return false;
-        if (host.segments.values().stream().flatMap(seg -> seg.physical.crafters.values().stream()).anyMatch(m -> m.job != null && m.job.source().rocket().equals(craft.craftId)))
+        if (host.segments.values().stream().flatMap(seg -> seg.physical.crafters.values().stream()).flatMap(m -> m.jobs.stream()).anyMatch(job -> job.source().rocket().equals(craft.craftId)))
             return false;
         exchange(action, craft, host);
         var claimed = context.claimedPorts.get(craft.dockedHost);

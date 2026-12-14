@@ -217,7 +217,7 @@ public final class MissionController {
             return;
         }
         if ((action.type() == ActionType.DECOUPLE || action.type() == ActionType.NAVIGATE_TO) && state.rocket.getDynamicSegments().values().stream()
-                .anyMatch(r -> !r.reserved.isEmpty() || r.crafters.values().stream().anyMatch(c -> c.job != null))) {
+                .anyMatch(r -> !r.reserved.isEmpty() || r.crafters.values().stream().anyMatch(c -> c.nextJob() != null))) {
             state.status = MissionState.STATUS_CARGO_WORKING;
             return;
         }

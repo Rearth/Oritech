@@ -10,6 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -22,6 +23,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.client.event.ExtractBlockOutlineRenderStateEvent;
 import org.joml.Quaternionf;
 import rearth.oritech.block.base.block.MultiblockMachine;
+import rearth.oritech.block.base.block.PlacementPreview;
 import rearth.oritech.block.blocks.augmenter.AugmentResearchStationBlock;
 import rearth.oritech.block.blocks.storage.LargeStorageBlock;
 import rearth.oritech.client.init.OritechClientConfig;
@@ -104,6 +106,15 @@ public class BlockOutlineRenderer {
         if (!hasBlockItem) return;
 
         var block = itemStack.getItem() instanceof BlockItem ? ((BlockItem) itemStack.getItem()).getBlock() : BlockContent.SCHRODINGERS_SAFE.get();
+
+        if (block instanceof PlacementPreview preview) {
+            var shape = preview.placementPreview();
+            if (shape.isEmpty()) return;
+            var context = new BlockPlaceContext(player, InteractionHand.MAIN_HAND, itemStack, hitResult);
+            if (block.getStateForPlacement(context) != null)
+                targetOutlines.add(new OutlineData(context.getClickedPos(), shape));
+            return;
+        }
 
         if (!(block instanceof EntityBlock entityProvider) || !block.defaultBlockState().hasProperty(MultiblockMachine.ASSEMBLED))
             return;

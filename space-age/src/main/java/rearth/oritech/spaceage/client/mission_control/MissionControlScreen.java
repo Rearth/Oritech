@@ -251,9 +251,9 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                 details.add(Component.translatable("screen.oritech_space_age.service.exchange_report", r.lastExchange.moved(), r.lastExchange.remaining(),
                         r.lastExchange.fuel(), r.lastExchange.rf()));
             r.crafters.forEach((pos, m) -> {
-                if (m.job != null)
+                for (var job : m.jobs)
                     details.add(Component.translatable("screen.oritech_space_age.pair.job_details", m.name.isBlank() ? pos.toShortString() : m.name,
-                            m.job.source().controller().position().toShortString(), m.job.elapsed() * 100 / m.job.duration()));
+                            job.source().controller().position().toShortString(), job.elapsed() * 100 / job.duration()));
             });
         });
         return details;
@@ -805,7 +805,7 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         var telemetry = entry.telemetry();
         var collapsed = FleetViewPreferences.collapsed(entry.id());
         var working = telemetry.rocket().getDynamicSegments().values().stream().anyMatch(r -> !r.reserved.isEmpty()
-                || r.crafters.values().stream().anyMatch(c -> c.job != null));
+                || r.crafters.values().stream().anyMatch(c -> c.nextJob() != null));
         list.addChild(FleetListWidgets.row(14, y, listWidth - 24, collapsed ? 24 : working ? 120 : 100, () -> {
             FleetViewPreferences.toggle(entry.id());
             rebuildComponents();

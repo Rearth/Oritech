@@ -9,13 +9,13 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -102,9 +102,9 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
             structures.put(id, new StaticRocketSegment(id, structure.blocks(), couplings, structure.staticWeight(), structure.engineCount(),
                     structure.initialRF(), structure.initialFuel(), structure.payloadEnergyJoules(), anchor));
             var crafters = new HashMap<BlockPos, RocketControllerState>();
-            structure.blocks().stream().filter(cell -> cell.state().is(SpaceAgeBlocks.VACUUM_CRAFTER) || cell.state().is(SpaceAgeBlocks.CARGO))
-                    .forEach(cell -> crafters.put(cell.relativePos(), new RocketControllerState("", Optional.empty())));
-            part.names().forEach(named -> crafters.put(named.pos(), new RocketControllerState(named.name(), Optional.empty())));
+            structure.blocks().stream().filter(cell -> VacuumCrafterBlock.isCrafter(cell.state()) || cell.state().is(SpaceAgeBlocks.CARGO))
+                    .forEach(cell -> crafters.put(cell.relativePos(), new RocketControllerState()));
+            part.names().forEach(named -> crafters.put(named.pos(), new RocketControllerState(named.name())));
             resources.put(id, new DynamicRocketSegment(part.fuel(), part.rf(), part.fuelWeight(), couplings.keySet(), crafters,
                     part.fuelCapacity(), part.rfCapacity()));
         }

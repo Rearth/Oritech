@@ -19,19 +19,20 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import rearth.oritech.Oritech;
 import rearth.oritech.spaceage.OritechSpaceAge;
-import rearth.oritech.spaceage.block.basic.AsteroidBlock;
+import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock.Ore;
-import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
+import rearth.oritech.spaceage.block.basic.AsteroidBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
-import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
+import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock.Part;
+import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.simulation.DenseOres.Family;
 
+import static net.minecraft.client.data.models.BlockModelGenerators.ROTATIONS_COLUMN_WITH_FACING;
 import static net.minecraft.client.data.models.BlockModelGenerators.ROTATION_FACING;
 import static net.minecraft.client.data.models.BlockModelGenerators.ROTATION_HORIZONTAL_FACING;
-import static net.minecraft.client.data.models.BlockModelGenerators.ROTATIONS_COLUMN_WITH_FACING;
 import static net.minecraft.client.data.models.BlockModelGenerators.plainVariant;
 
 public class SpaceAgeModelProvider extends ModelProvider {
@@ -82,7 +83,13 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createAnimatedItemBlock(blocks, items, SpaceAgeBlocks.LAUNCH_RAMP.get());
 
         createCustomModelBlock(blocks, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get());
-        createCustomModelBlock(blocks, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get());
+        createEngine(blocks, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get(), AssemblyBlock.ION);
+        createEngine(blocks, SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get(), AssemblyBlock.LARGE_ENGINE);
+        createEngine(blocks, SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get(), AssemblyBlock.LARGE_ENGINE);
+        var processor = SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get();
+        blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(processor, plainVariant(ModelLocationUtils.getModelLocation(processor))));
+        items.itemModelOutput.accept(processor.asItem(),
+                ItemModelUtils.specialModel(ModelLocationUtils.getModelLocation(processor.asItem()), new GeckolibItemSpecialRenderer.Unbaked()));
         createCouplingBlock(blocks);
         createFaceAttachedModelBlock(blocks, SpaceAgeBlocks.NAVIGATION_COMPUTER.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.PARACHUTE.get());
@@ -137,6 +144,15 @@ public class SpaceAgeModelProvider extends ModelProvider {
                 .generate(ore -> plainVariant(model.withSuffix("_" + ore.getSerializedName())));
         blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
         blocks.registerSimpleItemModel(block, model.withSuffix("_" + Ore.IRON.getSerializedName()));
+    }
+
+    private static void createEngine(BlockModelGenerators blocks, Block block, AssemblyBlock.Footprint shape) {
+
+        var model = ModelLocationUtils.getModelLocation(block);
+        var variants = PropertyDispatch.initial(shape.part()).generate(part ->
+                plainVariant(part == 0 ? model : OritechSpaceAge.id("block/assembly_part")));
+        blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
+        blocks.registerSimpleItemModel(block, model);
     }
 
     private static void createCouplingBlock(BlockModelGenerators blocks) {

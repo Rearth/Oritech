@@ -56,6 +56,16 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .define('s', ItemContent.STEEL_INGOT).define('p', ItemContent.ADVANCED_COMPUTING_ENGINE)
                 .define('a', ItemContent.ENERGITE_INGOT).define('c', BlockContent.ASSEMBLER).define('b', ItemContent.ADVANCED_BATTERY)
                 .unlockedBy("has_energite", has(ItemContent.ENERGITE_INGOT)).save(output);
+        shaped(RecipeCategory.MISC, SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR)
+                .pattern("dcd").pattern("bvb").pattern("dcd")
+                .define('d', BlockContent.DURATIUM).define('c', SpaceAgeBlocks.CARGO)
+                .define('b', ItemContent.ADVANCED_BATTERY).define('v', SpaceAgeBlocks.VACUUM_CRAFTER)
+                .unlockedBy("has_vacuum_crafter", has(SpaceAgeBlocks.VACUUM_CRAFTER)).save(output);
+        shaped(RecipeCategory.MISC, SpaceAgeBlocks.ELITE_BOOSTER_ROCKET)
+                .pattern("sms").pattern("ptp").pattern("sts")
+                .define('s', ItemContent.STEEL_INGOT).define('m', ItemContent.MOTOR)
+                .define('p', BlockContent.ENERGY_PIPE).define('t', SpaceAgeBlocks.BASIC_BOOSTER_ROCKET)
+                .unlockedBy("has_basic_booster_rocket", has(SpaceAgeBlocks.BASIC_BOOSTER_ROCKET)).save(output);
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.BEAM_APERTURE)
                 .pattern("IGI").pattern("GCG").pattern("IGI")
                 .define('I', Items.IRON_INGOT)
@@ -71,8 +81,8 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.CARGO)
                 .pattern("sis").pattern("s s").pattern("sis").define('s', ItemContent.STEEL_INGOT).define('i', Items.IRON_INGOT)
                 .unlockedBy("has_steel", has(ItemContent.STEEL_INGOT)).save(output);
-        blockRecipe("duratium", BlockContent.STEEL.get(), Blocks.DIAMOND_BLOCK, BlockContent.DURATIUM.get(), 1200);
-        blockRecipe("energite", Blocks.REDSTONE_BLOCK, Blocks.END_STONE, BlockContent.ENERGITE.get(), 2400);
+        blockRecipe("duratium", BlockContent.STEEL.get(), Blocks.DIAMOND_BLOCK, BlockContent.DURATIUM.get(), 1500);
+        blockRecipe("energite", Blocks.REDSTONE_BLOCK, Blocks.END_STONE, BlockContent.ENERGITE.get(), 3000);
         payloadRecipe("rain", Effect.RAIN, Blocks.PACKED_ICE, Blocks.CALCITE, 0);
         payloadRecipe("thunder", Effect.THUNDER, Blocks.PACKED_ICE, Blocks.COPPER_BLOCK, 10);
         payloadRecipe("clear", Effect.CLEAR, Blocks.SPONGE, Blocks.MAGMA_BLOCK, 0);

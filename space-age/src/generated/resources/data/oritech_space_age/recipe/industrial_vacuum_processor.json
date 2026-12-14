@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "oritech:advanced_battery",
+    "c": "oritech_space_age:cargo",
+    "d": "oritech:duratium",
+    "v": "oritech_space_age:vacuum_crafter"
+  },
+  "pattern": [
+    "dcd",
+    "bvb",
+    "dcd"
+  ],
+  "result": {
+    "id": "oritech_space_age:industrial_vacuum_processor"
+  }
+}

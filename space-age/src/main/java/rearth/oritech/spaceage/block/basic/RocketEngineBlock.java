@@ -1,19 +1,75 @@
 package rearth.oritech.spaceage.block.basic;
 
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-public class RocketEngineBlock extends Block {
+public class RocketEngineBlock extends AssemblyBlock {
 
     private final Type type;
 
     public RocketEngineBlock(Type type, Properties properties) {
+
         super(properties);
         this.type = type;
     }
 
+    public static final class Ion extends RocketEngineBlock implements ThrusterBlockEntity.Provider {
+
+        public Ion(Properties properties) {
+
+            super(Type.ION, properties);
+        }
+
+        @Override
+        protected Footprint footprint() {
+
+            return ION;
+        }
+    }
+
+    public static final class Elite extends RocketEngineBlock implements ThrusterBlockEntity.Provider {
+
+        public Elite(Properties properties) {
+
+            super(Type.BASIC, properties);
+        }
+
+        @Override
+        protected Footprint footprint() {
+
+            return LARGE_ENGINE;
+        }
+
+        @Override
+        public Vec3 exhaustOffset(BlockState state) {
+
+            return new Vec3(.5, -.5, .5);
+        }
+
+        @Override
+        public float exhaustScale(BlockState state) {
+
+            return 2;
+        }
+    }
+
+    // The prototype has the same exterior as an elite engine but no propulsion hardware yet.
+    public static final class Exotic extends AssemblyBlock implements ThrusterBlockEntity.Provider {
+
+        public Exotic(Properties properties) {
+
+            super(properties);
+        }
+
+        @Override
+        protected Footprint footprint() {
+
+            return LARGE_ENGINE;
+        }
+    }
+
     public Type getType() {
+
         return type;
     }
 

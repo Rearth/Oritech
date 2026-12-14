@@ -14,7 +14,10 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.gametest.framework.TestData;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
@@ -75,6 +78,7 @@ import rearth.oritech.spaceage.simulation.rocket.RocketPayloadGameTests;
 import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
 import rearth.oritech.spaceage.simulation.rocket.RocketRecovery;
 import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
+import rearth.oritech.spaceage.simulation.rocket.RocketStructureScan;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.VacuumProcessing;
 import rearth.oritech.spaceage.simulation.survey.EarthScan;
@@ -132,6 +136,7 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("robot_bonemeal", () -> RobotGameTests::bonemeal);
         FUNCTIONS.register("holo_projector", () -> HoloGameTests::projector);
         FUNCTIONS.register("gallery_light", () -> SpaceAgeGameTests::galleryLight);
+        FUNCTIONS.register("automatic_assemblies", () -> SpaceAgeGameTests::automaticAssemblies);
         FUNCTIONS.register("space_trophy", () -> SpaceTrophyGameTests::trophy);
         FUNCTIONS.register("full_orbit", () -> SpaceTrophyGameTests::advancement);
     }
@@ -178,6 +183,48 @@ public final class SpaceAgeGameTests {
     }
 
     // Rocket assembly, recovery and saved visuals
+
+    private static void automaticAssemblies(GameTestHelper test) {
+
+        var level = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(2, 2, 2));
+        level.setBlockAndUpdate(pos.below(), SpaceAgeBlocks.ROCKET_PAD.get().defaultBlockState());
+        for (var block : List.of(SpaceAgeBlocks.ION_BOOSTER_ROCKET.get(), SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get(),
+                SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get(), SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get())) {
+            var processor = block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get();
+            var corner = block == SpaceAgeBlocks.ION_BOOSTER_ROCKET.get() ? pos.above() : pos.offset(1, processor ? 3 : 1, 1);
+            var cells = BlockPos.betweenClosedStream(processor ? pos.north().west() : pos, corner).map(BlockPos::immutable).toList();
+            var stack = new ItemStack(block);
+            var context = new DirectionalPlaceContext(level, pos, Direction.NORTH, stack, Direction.UP);
+            var item = (BlockItem) block.asItem();
+            level.setBlockAndUpdate(corner, Blocks.STONE.defaultBlockState());
+            item.place(context);
+            test.assertTrue(level.isEmptyBlock(pos) && stack.getCount() == 1, "Blocked footprint rejects the entire placement");
+            level.removeBlock(corner, false);
+            item.place(context);
+            test.assertTrue(stack.isEmpty(), "A single item builds the entire machine");
+            var scan = RocketStructureScan.scan(level, pos.below(), false);
+            var rocket = scan.rocket();
+            test.assertTrue(rocket != null && rocket.processingModules().size() == (processor ? 1 : 0), "One controller per machine");
+            var segment = rocket.getStaticSegments().values().iterator().next();
+            var engine = block == SpaceAgeBlocks.ION_BOOSTER_ROCKET.get() || block == SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get();
+            test.assertTrue(segment.engineCount() == (engine ? 1 : 0), "Only functional engine origins produce thrust");
+            test.assertTrue(segment.staticWeight() == cells.size() * 4L, "Every occupied cell contributes mass");
+            RocketStructureScan.removeBlocks(level, scan);
+            test.assertTrue(cells.stream().allMatch(level::isEmptyBlock), "Launch clears the footprint");
+            test.assertTrue(RocketRecovery.restore(level, rocket, pos), "Recovery restores the assembly");
+            for (var cell : cells) {
+                var part = level.getBlockState(cell);
+                test.assertTrue(part.is(block) && block.origin(cell, part).equals(pos), "Each part resolves its own origin");
+                test.assertTrue((level.getBlockEntity(cell) != null) == cell.equals(pos), "Only the origin has a block entity");
+            }
+            level.destroyBlock(corner, true);
+            test.assertTrue(cells.stream().allMatch(level::isEmptyBlock), "Breaking a corner clears the entire assembly");
+            var drops = level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(5), drop -> drop.getItem().is(item));
+            test.assertTrue(drops.size() == 1 && drops.getFirst().getItem().getCount() == 1, "Exactly one drop including launch and recovery");
+        }
+        test.succeed();
+    }
 
     private static void assembly(GameTestHelper test) {
 
@@ -330,7 +377,7 @@ public final class SpaceAgeGameTests {
                 new StaticRocketSegment.BlockData(new BlockPos(3, 0, 0), BlockContent.PORTABLE_TANK.get().defaultBlockState()));
         var segment = new StaticRocketSegment(id, blocks, Map.of(), 10, 0, 1_000_000, 10_000);
         var resources = new DynamicRocketSegment(8_000, 500_000, 5, Set.of());
-        resources.crafters.put(new BlockPos(1, 0, 0), new RocketControllerState("Factory", Optional.empty()));
+        resources.crafters.put(new BlockPos(1, 0, 0), new RocketControllerState("Factory"));
         resources.layout.put(new BlockPos(4, 0, 0), Blocks.GOLD_BLOCK.defaultBlockState());
         blocks.forEach(b -> level.setBlock(origin.offset(b.relativePos()), Blocks.AIR.defaultBlockState(), 3));
         test.assertTrue(RocketRecovery.restore(level, new ActiveRocketData(Map.of(id, segment), Map.of(id, resources)), origin), "Recovery succeeds");

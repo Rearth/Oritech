@@ -2,13 +2,14 @@ package rearth.oritech.spaceage.simulation.rocket;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
-import rearth.oritech.spaceage.simulation.DenseOres;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import rearth.oritech.spaceage.SpaceAgeConfig;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
+import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
+import rearth.oritech.spaceage.simulation.DenseOres;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
 
@@ -62,7 +63,7 @@ public final class RocketLayout {
 
         var result = new ArrayList<HardwareRef>();
         rocket.getStaticSegments().values().forEach(s -> s.blocks().stream()
-                .filter(b -> b.state().is(crafters ? SpaceAgeBlocks.VACUUM_CRAFTER.get() : SpaceAgeBlocks.CARGO.get()))
+                .filter(b -> crafters ? VacuumCrafterBlock.isCrafter(b.state()) : b.state().is(SpaceAgeBlocks.CARGO))
                 .forEach(b -> result.add(new HardwareRef(SpaceSimulation.SegmentRef.of(s), b.relativePos()))));
         result.sort(Comparator.comparingLong((HardwareRef r) -> r.segment().anchor().asLong()).thenComparingLong(r -> r.position().asLong()));
         return List.copyOf(result);

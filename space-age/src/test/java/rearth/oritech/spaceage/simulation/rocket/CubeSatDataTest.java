@@ -10,7 +10,6 @@ import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -38,7 +37,7 @@ class CubeSatDataTest {
         var upper = new StaticRocketSegment(top, Set.of(new StaticRocketSegment.BlockData(new BlockPos(0, 2, 0),
                 (scanner ? SpaceAgeBlocks.SPACE_SCANNER : SpaceAgeBlocks.ANTENNA).get().defaultBlockState())), Map.of(engine, Set.of(coupling)), 4, 0);
         var upperResources = new DynamicRocketSegment(0, 5_000, 0, Set.of(engine));
-        upperResources.crafters.put(new BlockPos(0, 2, 0), new RocketControllerState(controllerName, Optional.empty()));
+        upperResources.crafters.put(new BlockPos(0, 2, 0), new RocketControllerState(controllerName));
         return new ActiveRocketData(Map.of(engine, lower, top, upper), Map.of(
                 engine, new DynamicRocketSegment(fuel, 0, 1, Set.of(top)), top, upperResources));
     }

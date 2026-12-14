@@ -178,8 +178,8 @@ final class CraftStatusWidget extends UIComponent {
         var rightX = x + width - nodeWidth - 8;
         var rates = Map.of("solar", power.solar(), "incoming", power.incoming(),
                 "radio", rocket.hardware().values().stream().mapToDouble(h -> h.antennas() * SpaceBalance.ANTENNA_RF).sum() * menu.debugSpeed,
-                "processing", resources.stream().flatMap(r -> r.crafters.values().stream()).filter(c -> c.job != null)
-                        .mapToDouble(c -> c.job.rfPerTick()).sum() * menu.debugSpeed,
+                "processing", resources.stream().flatMap(r -> r.crafters.values().stream()).filter(c -> c.nextJob() != null)
+                        .mapToDouble(c -> c.nextJob().rfPerTick()).sum() * menu.debugSpeed,
                 "propulsion", propulsion, "outgoing", power.sent());
         var lines = new ArrayList<StarMapLineRenderer.Line>();
         var pulse = ((System.nanoTime() - animationStart) / 2_800_000_000d) % 1;
@@ -284,10 +284,10 @@ final class CraftStatusWidget extends UIComponent {
             details.add(Component.translatable("screen.oritech_space_age.craft.service_used", TooltipHelper.getEnergyText((long) used)));
             if (name.equals("processing"))
                 telemetry.rocket().getDynamicSegments().values().forEach(r -> r.crafters.forEach((pos, machine) -> {
-                    if (machine.job != null)
+                    for (var job : machine.jobs)
                         details.add(Component.translatable("screen.oritech_space_age.pair.job_details",
                                 machine.name.isBlank() ? pos.toShortString() : machine.name,
-                                machine.job.source().controller().position().toShortString(), machine.job.elapsed() * 100 / machine.job.duration()));
+                                job.source().controller().position().toShortString(), job.elapsed() * 100 / job.duration()));
                 }));
         }
         if (menu.debugSpeed > 1)

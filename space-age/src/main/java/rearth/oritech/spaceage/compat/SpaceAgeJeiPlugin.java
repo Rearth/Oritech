@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.compat;
 
+import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
@@ -78,6 +79,7 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
 
         registration.addCraftingStation(TYPE, SpaceAgeBlocks.VACUUM_CRAFTER.get());
+        registration.addCraftingStation(TYPE, SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get());
         registration.addCraftingStation(PAYLOAD_TYPE, SpaceAgeBlocks.ROCKET_ASSEMBLER.get());
         registration.addCraftingStation(PAYLOAD_TYPE, SpaceAgeBlocks.LAUNCH_RAMP.get());
     }
@@ -132,7 +134,7 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
 
         Category(IGuiHelper gui) {
 
-            super(TYPE, Component.translatable("block.oritech_space_age.vacuum_crafter"), gui.createDrawableItemLike(SpaceAgeBlocks.VACUUM_CRAFTER), 170, 82);
+            super(TYPE, Component.translatable("screen.oritech_space_age.vacuum.category"), gui.createDrawableItemLike(SpaceAgeBlocks.VACUUM_CRAFTER), 170, 82);
         }
 
         @Override
@@ -150,8 +152,10 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
             var recipe = holder.value();
             builder.addAnimatedRecipeArrow(recipe.ticks()).setPosition(83, 20);
             builder.addText(Component.translatable("screen.oritech_space_age.vacuum.zero_g"), 170, 12).setPosition(0, 0);
-            builder.addText(Component.literal(recipe.ticks() / 20 + " s · " + recipe.rfPerTick() + " RF/t"), 170, 12).setPosition(0, 49);
-            builder.addText(Component.literal((long) recipe.ticks() * recipe.rfPerTick() + " RF total"), 170, 12).setPosition(0, 65);
+            builder.addText(Component.translatable("screen.oritech_space_age.vacuum.basic_time",
+                    recipe.ticks() / 20f, recipe.rfPerTick()), 170, 12).setPosition(0, 49);
+            builder.addText(Component.translatable("screen.oritech_space_age.vacuum.industrial_time",
+                    PhysicalCrafting.industrialTicks(recipe.ticks()) / 20f, PhysicalCrafting.INDUSTRIAL_RF), 170, 12).setPosition(0, 65);
         }
     }
 }

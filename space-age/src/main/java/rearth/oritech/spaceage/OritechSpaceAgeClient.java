@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage;
 
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -8,44 +9,45 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import rearth.oritech.spaceage.client.SpaceAgeClientConfig;
+import rearth.oritech.spaceage.client.beam_aperture.GroundBeamRenderer;
+import rearth.oritech.spaceage.client.cubesat.CubeSatRenderer;
 import rearth.oritech.spaceage.client.drone.DroneControls;
 import rearth.oritech.spaceage.client.drone.DroneVehicleRenderer;
+import rearth.oritech.spaceage.client.hologram.HoloRenderer;
+import rearth.oritech.spaceage.client.launch_ramp.ParticleLauncherRenderer;
 import rearth.oritech.spaceage.client.mission_control.FleetViewPreferences;
 import rearth.oritech.spaceage.client.mission_control.MissionControlRenderer;
 import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
-import rearth.oritech.spaceage.client.beam_aperture.GroundBeamRenderer;
-import rearth.oritech.spaceage.client.cubesat.CubeSatRenderer;
-import rearth.oritech.spaceage.client.hologram.HoloRenderer;
 import rearth.oritech.spaceage.client.robot_arm.RobotArmRenderer;
-import rearth.oritech.spaceage.client.launch_ramp.ParticleLauncherRenderer;
-import rearth.oritech.spaceage.client.trophy.SpaceTrophyRenderer;
 import rearth.oritech.spaceage.client.robot_arm.RobotWorkArea;
-import rearth.oritech.spaceage.client.rocket.RocketRenderer;
-import rearth.oritech.spaceage.client.rocket.RocketEffects;
 import rearth.oritech.spaceage.client.rocket.ExhaustParticle;
 import rearth.oritech.spaceage.client.rocket.RocketClientController;
+import rearth.oritech.spaceage.client.rocket.RocketEffects;
+import rearth.oritech.spaceage.client.rocket.RocketRenderer;
+import rearth.oritech.spaceage.client.rocket.ThrusterRenderer;
 import rearth.oritech.spaceage.client.starmap.StarMapObjectRenderer;
+import rearth.oritech.spaceage.client.trophy.SpaceTrophyRenderer;
+import rearth.oritech.spaceage.client.vacuum_crafter.IndustrialProcessorRenderer;
 import rearth.oritech.spaceage.datagen.SpaceAgeDataGenerators;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.init.SpaceAgeEntityTypes;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
-import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.DenseOres;
-import net.minecraft.core.registries.BuiltInRegistries;
+import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.util.TooltipHelper;
 
-import java.util.Locale;
 import java.util.List;
+import java.util.Locale;
 
 @Mod(value = OritechSpaceAge.MOD_ID, dist = Dist.CLIENT)
 public final class OritechSpaceAgeClient {
@@ -58,6 +60,21 @@ public final class OritechSpaceAgeClient {
 
         NeoForge.EVENT_BUS.addListener((ItemTooltipEvent event) -> {
             if (event.getItemStack().getItem() instanceof BlockItem item) {
+                var block = item.getBlock();
+                if (block == SpaceAgeBlocks.VACUUM_CRAFTER.get() || block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get()) {
+                    var industrial = block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get();
+                    event.getToolTip().add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial" : "tooltip.oritech_space_age.basic"));
+                    event.getToolTip().add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial_cells" : "screen.oritech_space_age.pair.faces"));
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.zero_g"));
+                } else if (block == SpaceAgeBlocks.CARGO.get()) {
+                    event.getToolTip().add(Component.translatable("screen.oritech_space_age.pair.faces"));
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.cargo"));
+                } else if (block == SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.exotic"));
+                else if (block == SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.elite"));
+                else if (block == SpaceAgeBlocks.ION_BOOSTER_ROCKET.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.ion"));
                 var dense = DenseOres.family(BuiltInRegistries.BLOCK.getKey(item.getBlock()));
                 if (dense != null) {
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.superdense_yield", new ItemStack(dense.output()).getHoverName()));
@@ -98,8 +115,11 @@ public final class OritechSpaceAgeClient {
         NeoForge.EVENT_BUS.addListener(RenderPlayerEvent.Pre.class, DroneVehicleRenderer::tiltPilot);
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerEntityRenderer(SpaceAgeEntityTypes.DRONE_VEHICLE.get(), DroneVehicleRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.ROBOT_ARM.get(), RobotArmRenderer::new));
+        modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.THRUSTER.get(), ThrusterRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.CUBE_SAT.get(), CubeSatRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.LAUNCH_RAMP.get(), ParticleLauncherRenderer::new));
+        modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(
+                SpaceAgeBlockEntities.INDUSTRIAL_VACUUM_PROCESSOR.get(), IndustrialProcessorRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.SPACE_TROPHY.get(), SpaceTrophyRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.GROUND_STATION.get(), MissionControlRenderer::new));
         NeoForge.EVENT_BUS.addListener(RobotWorkArea::extract);

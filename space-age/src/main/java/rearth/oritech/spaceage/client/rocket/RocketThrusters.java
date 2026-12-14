@@ -38,7 +38,7 @@ public final class RocketThrusters {
             var resources = rocket.getDynamicSegments().get(segment.segmentId());
             var engines = hardware.get(segment.segmentId());
             for (var block : segment.blocks()) {
-                if (!(block.state().getBlock() instanceof RocketEngineBlock engine)) continue;
+                if (!(block.state().getBlock() instanceof RocketEngineBlock engine) || !RocketEngineBlock.isOrigin(block.state())) continue;
                 var seconds = engine.getType() == Type.ION ? engines.ionSeconds(resources) : engines.chemicalSeconds(resources);
                 var origin = Vec3.atLowerCornerOf(block.relativePos()).add(engine.exhaustOffset(block.state()));
                 result.add(new Nozzle(SegmentRef.of(segment), block.relativePos(), origin,

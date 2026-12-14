@@ -311,10 +311,10 @@ class SpacePowerTest {
         var saved = MissionSavedData.CODEC.encodeStart(JsonOps.INSTANCE, data).getOrThrow();
         var restored = MissionSavedData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
         var craft = restored.craft.values().iterator().next();
-        assertEquals(5, RocketProcessingService.controller(craft.rocket, module).job.elapsed());
+        assertEquals(5, RocketProcessingService.controller(craft.rocket, module).nextJob().elapsed());
         restored.power.update(null, restored, 50.5);
         restored.power.advance(100);
-        assertNull(RocketProcessingService.controller(craft.rocket, module).job);
+        assertNull(RocketProcessingService.controller(craft.rocket, module).nextJob());
         assertTrue(RocketLayout.state(craft.rocket, pair.controller().segment(), pair.left()).is(Blocks.GOLD_BLOCK));
         assertEquals(0, craft.rocket.getDynamicSegments().values().iterator().next().rf(), 1e-5);
         restored.power.advance(110);

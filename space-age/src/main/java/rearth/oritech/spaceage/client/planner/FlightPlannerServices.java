@@ -6,6 +6,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import rearth.oritech.api.screen.widgets.ButtonWidget;
 import rearth.oritech.api.screen.widgets.LabelWidget;
+import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.client.SpaceAgeButtons;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
@@ -16,13 +17,13 @@ import rearth.oritech.spaceage.simulation.mission.RocketDocking;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.RocketLayout;
 import rearth.oritech.spaceage.simulation.service.RocketProcessingService;
-import rearth.oritech.spaceage.simulation.service.RocketServiceSettings;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.Direction;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.Exchange;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.Processing;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.ResourceExchange;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.SourceScope;
+import rearth.oritech.spaceage.simulation.service.RocketServiceSettings;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -137,6 +138,9 @@ final class FlightPlannerServices {
         var controller = resources == null ? null : resources.crafters.get(ref.position());
         if (controller != null && !controller.name.isBlank())
             return Component.literal(controller.name + " (" + ref.position().toShortString() + ")");
+        var block = RocketLayout.state(rocket, ref.segment(), ref.position()).getBlock();
+        if (block instanceof VacuumCrafterBlock)
+            return text(block instanceof VacuumCrafterBlock.Industrial ? "industrial_module" : "basic_module", ref.position().toShortString());
         return text("module", ref.position().toShortString());
     }
 
@@ -173,7 +177,7 @@ final class FlightPlannerServices {
             var modules = RocketProcessingService.modules(rocket(processing.host(), action));
             var selected = processing.modules().isEmpty() ? null : processing.modules().getFirst();
             button(x, y, width, module(selected, rocket(processing.host(), action)), !modules.isEmpty(), () ->
-                    set(action, action.settings().withProcessing(new Processing(List.of(next(modules, selected)), processing.scope(), processing.host()))));
+                    set(action, action.settings().withProcessing(new Processing(List.of(next(modules, selected)), processing.scope(), processing.host())))).withTooltip(text("finite_pass"));
             y += rowSpacing;
             button(x, y, width, text("parallel", processing.modules().size()), modules.size() > 1, () -> {
                 var selection = processing.modules().size() == modules.size() ? List.of(modules.getFirst()) : modules;

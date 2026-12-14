@@ -16,13 +16,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
+import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 
 import java.util.List;
 
 /**
  * The marked work faces define both cargo and machine-local recipe cells.
  */
-public class BlockPairController extends Block implements EntityBlock {
+public class BlockPairController extends AssemblyBlock implements EntityBlock {
 
     public BlockPairController(Properties properties) {
 
@@ -40,19 +41,25 @@ public class BlockPairController extends Block implements EntityBlock {
     public static List<BlockPos> cells(BlockPos pos, BlockState state) {
 
         var left = left(state);
-        return List.of(pos.relative(left), pos.relative(left.getOpposite()));
+        var controller = (BlockPairController) state.getBlock();
+        var base = controller.origin(pos, state);
+        var distance = controller.footprint() == PROCESSOR ? 2 : 1;
+        return List.of(base.relative(left, distance), base.relative(left.getOpposite(), distance));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 
+        super.createBlockStateDefinition(builder);
         builder.add(BlockStateProperties.FACING);
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
 
-        return defaultBlockState().setValue(BlockStateProperties.FACING, context.getNearestLookingDirection().getOpposite());
+        var state = super.getStateForPlacement(context);
+        var facing = footprint() == PROCESSOR ? context.getHorizontalDirection() : context.getNearestLookingDirection();
+        return state == null ? null : state.setValue(BlockStateProperties.FACING, facing.getOpposite());
     }
 
     @Override
@@ -76,9 +83,10 @@ public class BlockPairController extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof VacuumCrafterBlockEntity controller)
+        var base = origin(pos, state);
+        if (player instanceof ServerPlayer server && level.getBlockEntity(base) instanceof VacuumCrafterBlockEntity controller)
             server.openMenu(controller, buffer -> {
-                buffer.writeBlockPos(pos);
+                buffer.writeBlockPos(base);
                 buffer.writeUtf(controller.name());
             });
         return InteractionResult.SUCCESS;

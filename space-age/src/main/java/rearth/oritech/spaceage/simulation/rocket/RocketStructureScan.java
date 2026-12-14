@@ -25,7 +25,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -138,7 +137,7 @@ public final class RocketStructureScan {
         var cargoCells = new HashSet<BlockPos>();
         for (var segment : segments.values()) {
             for (var controller : List.copyOf(segment.blocks)) {
-                if (!(controller.state.getBlock() instanceof BlockPairController))
+                if (!(controller.state.getBlock() instanceof BlockPairController) || !BlockPairController.isOrigin(controller.state))
                     continue;
                 for (var cell : BlockPairController.cells(controller.pos, controller.state)) {
                     var owner = owners.get(cell);
@@ -250,7 +249,7 @@ public final class RocketStructureScan {
             fuelWeight += budget.fuelWeight();
             rfCapacity += budget.rfCapacity();
 
-            if (worldState.getBlock() instanceof RocketEngineBlock) {
+            if (worldState.getBlock() instanceof RocketEngineBlock && RocketEngineBlock.isOrigin(worldState)) {
                 detectedEngines++;
             }
 
@@ -307,7 +306,7 @@ public final class RocketStructureScan {
             for (var block : segment.blocks) {
                 var entity = level.getBlockEntity(block.pos);
                 if (entity instanceof VacuumCrafterBlockEntity crafter)
-                    resources.crafters.put(block.pos.subtract(origin), new RocketControllerState(crafter.name(), Optional.empty()));
+                    resources.crafters.put(block.pos.subtract(origin), new RocketControllerState(crafter.name()));
                 // Carried cube-sats keep their contents, unlike other block entities.
                 if (entity instanceof CubeSatBlockEntity cube && cube.data() != null)
                     resources.payloads.put(block.pos.subtract(origin), cube.data());

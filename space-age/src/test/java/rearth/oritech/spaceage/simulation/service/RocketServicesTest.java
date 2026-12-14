@@ -84,6 +84,11 @@ class RocketServicesTest {
 
     private static MissionState mission(int machines, int cargoCount) {
 
+        return mission(machines, cargoCount, false);
+    }
+
+    private static MissionState mission(int machines, int cargoCount, boolean industrial) {
+
         var id = UUID.randomUUID();
         var blocks = new HashSet<StaticRocketSegment.BlockData>();
         blocks.add(new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()));
@@ -93,7 +98,8 @@ class RocketServicesTest {
         r.rfCapacity = 2000000;
         for (int n = 0; n < machines; n++) {
             var pos = MACHINE.offset(0, n * 3, 0);
-            blocks.add(new StaticRocketSegment.BlockData(pos, SpaceAgeBlocks.VACUUM_CRAFTER.get().defaultBlockState()));
+            blocks.add(new StaticRocketSegment.BlockData(pos, industrial ? SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get().defaultBlockState()
+                    : SpaceAgeBlocks.VACUUM_CRAFTER.get().defaultBlockState()));
             r.crafters.put(pos, new RocketControllerState());
         }
         for (int n = 0; n < cargoCount; n++) {
@@ -273,9 +279,74 @@ class RocketServicesTest {
             if (state.action() != null) RocketProcessingService.process(data, state, system, action, List.of(free));
         }
         assertNull(state.action());
-        assertNull(RocketProcessingService.controller(state.rocket, module).job);
+        assertNull(RocketProcessingService.controller(state.rocket, module).nextJob());
         assertTrue(RocketLayout.state(state.rocket, pair.controller().segment(), pair.left()).is(Blocks.GOLD_BLOCK));
         assertEquals(0, state.rocket.getDynamicSegments().values().iterator().next().availableRF);
+    }
+
+    @Test
+    void industrialBatchUsesOnePowerClockAcrossDifferentDurations() {
+
+        var state = mission(1, 3, true);
+        var rocket = state.rocket;
+        var ref = RocketProcessingService.modules(rocket).getFirst();
+        var local = RocketLayout.pair(rocket, ref);
+        assertEquals(4, local.left().distManhattan(local.right()));
+        RocketLayout.setPair(rocket, local, Blocks.STONE.defaultBlockState(), Blocks.STONE.defaultBlockState());
+        for (var cargo : RocketLayout.controllers(rocket, false)) load(rocket, RocketLayout.pair(rocket, cargo));
+        var slow = new RecipeHolder<>(recipe("slow").id(), new VacuumRecipe(BlockIngredient.of(Blocks.STONE),
+                BlockIngredient.of(Blocks.STONE), Blocks.EMERALD_BLOCK.defaultBlockState(), 20, 200));
+        var recipes = List.of(recipe("fast"), slow);
+        var action = craft(state, state);
+        var system = new SpaceSimulation();
+        var forecast = RocketFlightPathCalculator.calculateFrom(rocket, system.createObjectData(), state.plan, state.position, recipes);
+        var estimate = forecast.processingEstimates().getFirst();
+        assertEquals(4, estimate.assignments().size());
+        assertEquals(8, estimate.ticks());
+        assertEquals(96_000, estimate.rf());
+        var data = fleet(state);
+        RocketProcessingService.process(data, state, system, action, recipes);
+        var machine = RocketProcessingService.controller(rocket, ref);
+        assertEquals(4, machine.jobs.size());
+        data.power.update(null, data, 0);
+        data.power.advance(2.5);
+        var saved = ActiveRocketData.CODEC.encodeStart(JsonOps.INSTANCE, rocket).getOrThrow();
+        var restored = ActiveRocketData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        var jobs = RocketProcessingService.controller(restored, ref).jobs;
+        assertEquals(4, jobs.size());
+        assertTrue(jobs.stream().allMatch(job -> job.elapsed() == 2));
+        data.power.advance(4);
+        assertEquals(1, machine.jobs.size());
+        assertTrue(RocketLayout.busy(rocket, local));
+        data.power.advance(10);
+        assertTrue(machine.jobs.isEmpty());
+        assertTrue(RocketLayout.state(rocket, ref.segment(), local.left()).is(Blocks.EMERALD_BLOCK));
+        assertEquals(904_000, RocketProcessingService.resources(rocket, ref).rf(), 1e-6);
+    }
+
+    @Test
+    void industrialCancellationRestoresLocalAndVisitorCargo() {
+
+        var host = mission(1, 1, true);
+        var visitor = mission(0, 3);
+        var data = fleet(host, visitor);
+        link(data, visitor, host);
+        for (var state : List.of(host, visitor))
+            for (var cargo : RocketLayout.controllers(state.rocket, false))
+                load(state.rocket, RocketLayout.pair(state.rocket, cargo));
+        var action = craft(visitor, host);
+        RocketProcessingService.process(data, visitor, new SpaceSimulation(), action, List.of(recipe("remote")));
+        var ref = RocketProcessingService.modules(host.rocket).getFirst();
+        assertEquals(4, RocketProcessingService.controller(host.rocket, ref).jobs.size());
+        assertTrue(RocketProcessingService.remoteBusy(data, visitor.rocket.getRocketId()));
+        RocketProcessingService.cancel(data, visitor.rocket.getRocketId());
+        for (var state : List.of(host, visitor)) {
+            for (var cargo : RocketLayout.controllers(state.rocket, false)) {
+                var pair = RocketLayout.pair(state.rocket, cargo);
+                assertFalse(RocketLayout.busy(state.rocket, pair));
+                assertTrue(RocketLayout.state(state.rocket, cargo.segment(), pair.left()).is(Blocks.IRON_BLOCK));
+            }
+        }
     }
 
     @Test
@@ -291,9 +362,9 @@ class RocketServicesTest {
         data.power.advance(4.5);
         var saved = ActiveRocketData.CODEC.encodeStart(JsonOps.INSTANCE, state.rocket).getOrThrow();
         var restored = ActiveRocketData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
-        assertEquals(4, RocketProcessingService.controller(restored, machine).job.elapsed());
+        assertEquals(4, RocketProcessingService.controller(restored, machine).nextJob().elapsed());
         data.power.advance(1_000_000);
-        assertNull(RocketProcessingService.controller(state.rocket, machine).job);
+        assertNull(RocketProcessingService.controller(state.rocket, machine).nextJob());
         assertTrue(RocketLayout.state(state.rocket, pair.controller().segment(), pair.left()).is(Blocks.GOLD_BLOCK));
         assertEquals(999_000, state.rocket.getDynamicSegments().values().iterator().next().rf(), 1e-6);
         assertTrue(data.power.revisions() <= 3);
@@ -375,7 +446,7 @@ class RocketServicesTest {
         tick(loaded, resumed, action, 7);
         assertNull(resumed.action());
         assertTrue(RocketLayout.state(resumed.rocket, refs.getLast().segment(), RocketLayout.pair(resumed.rocket, refs.getLast()).left()).is(Blocks.IRON_BLOCK));
-        assertTrue(RocketProcessingService.controller(state.rocket, RocketProcessingService.modules(state.rocket).getFirst()).job.elapsed() < 10);
+        assertTrue(RocketProcessingService.controller(state.rocket, RocketProcessingService.modules(state.rocket).getFirst()).nextJob().elapsed() < 10);
     }
 
     @Test
@@ -390,10 +461,10 @@ class RocketServicesTest {
         var action = craft(state, state);
         tick(data, state, action, 8);
         var machine = RocketProcessingService.controller(state.rocket, RocketProcessingService.modules(state.rocket).getFirst());
-        assertEquals(3, machine.job.elapsed());
+        assertEquals(3, machine.nextJob().elapsed());
         assertEquals(0, r.availableRF);
         RocketProcessingService.cancel(data, state.rocket.getRocketId());
-        assertNull(machine.job);
+        assertNull(machine.nextJob());
         assertTrue(r.reserved.isEmpty());
         assertTrue(RocketLayout.state(state.rocket, pair.controller().segment(), pair.left()).is(Blocks.IRON_BLOCK));
         assertEquals(0, r.availableRF);
@@ -692,8 +763,8 @@ class RocketServicesTest {
         load(state.rocket, pair);
         var action = craft(state, state);
         tick(data, state, action, 1);
-        assertNull(RocketProcessingService.controller(state.rocket, modules.getFirst()).job);
-        assertNotNull(RocketProcessingService.controller(state.rocket, modules.getLast()).job);
+        assertNull(RocketProcessingService.controller(state.rocket, modules.getFirst()).nextJob());
+        assertNotNull(RocketProcessingService.controller(state.rocket, modules.getLast()).nextJob());
     }
 
     @Test
@@ -787,7 +858,7 @@ class RocketServicesTest {
             var r = decoded.rocket().getDynamicSegments().values().iterator().next();
             assertEquals(2, r.reserved.size());
             assertEquals(action.id(), r.pass.action());
-            assertEquals(2, RocketProcessingService.controller(decoded.rocket(), RocketProcessingService.modules(decoded.rocket()).getFirst()).job.elapsed());
+            assertEquals(2, RocketProcessingService.controller(decoded.rocket(), RocketProcessingService.modules(decoded.rocket()).getFirst()).nextJob().elapsed());
         } finally {
             buffer.release();
         }

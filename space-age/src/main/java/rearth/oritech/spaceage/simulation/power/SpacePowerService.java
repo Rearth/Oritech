@@ -118,9 +118,9 @@ public final class SpacePowerService {
             var jobs = new LinkedHashMap<HardwareRef, Job>();
             for (var ref : state.rocket.processingModules()) {
                 var machine = RocketProcessingService.controller(state.rocket, ref);
-                if (machine.job != null && (server == null || VacuumProcessing.zeroG(state.position.x(), state.position.y(),
+                if (machine.nextJob() != null && (server == null || VacuumProcessing.zeroG(state.position.x(), state.position.y(),
                         SpaceSimulationSavedData.get(server).getOrCreate(state.owner).truth())))
-                    jobs.put(ref, machine.job);
+                    jobs.put(ref, machine.nextJob());
             }
             next.put(state.rocket.getRocketId(), new Input(state, state.rocket, state.position, state.action(), state.rocket.powerHardware(),
                     state.rocket.hardware().values().stream().mapToInt(RocketHardware::antennas).sum(), Map.copyOf(jobs),
@@ -239,7 +239,7 @@ public final class SpacePowerService {
                 nextEvent = Math.min(nextEvent, now + Math.max(EPSILON, (boundary - account.stored) / account.net));
             for (var ref : account.jobSpeeds.keySet()) {
                 var start = account.jobStarts.get(ref);
-                nextEvent = Math.min(nextEvent, now + Math.max(EPSILON, (start.job.duration() - start.job.elapsed() - start.fraction) / account.jobSpeeds.get(ref)));
+                nextEvent = Math.min(nextEvent, now + Math.max(EPSILON, (start.job.remaining() - start.fraction) / account.jobSpeeds.get(ref)));
             }
             if (account.readyAt > now) nextEvent = Math.min(nextEvent, account.readyAt);
             account.publish();
@@ -391,8 +391,8 @@ public final class SpacePowerService {
             jobStarts.clear();
             for (var ref : jobs.keySet()) {
                 var machine = RocketProcessingService.controller(state.rocket, ref);
-                if (machine == null || machine.job == null) continue;
-                jobStarts.put(ref, new JobStart(machine.job, machine.workFraction));
+                if (machine == null || machine.nextJob() == null) continue;
+                jobStarts.put(ref, new JobStart(machine.nextJob(), machine.workFraction));
                 machine.powerClock = this;
                 machine.powerRef = ref;
             }
@@ -439,19 +439,16 @@ public final class SpacePowerService {
             for (var entry : jobStarts.entrySet()) {
                 var machine = RocketProcessingService.controller(state.rocket, entry.getKey());
                 if (machine == null) continue;
-                var projected = jobSnapshot(entry.getKey(), machine.job);
-                var fraction = jobFraction(entry.getKey(), machine.job);
+                var projected = jobSnapshot(entry.getKey(), machine.nextJob());
+                var fraction = jobFraction(entry.getKey(), machine.nextJob());
                 machine.powerClock = null;
                 if (projected == null) continue;
-                machine.job = projected;
                 machine.workFraction = Math.max(0, fraction);
-                if (projected.elapsed() >= projected.duration()) {
-                    var source = context.craft.get(projected.source().rocket());
-                    if (source != null) PhysicalCrafting.finish(machine, source.rocket, false);
-                    else machine.job = null;
-                    machine.workFraction = 0;
-                    completed = true;
-                }
+                PhysicalCrafting.advance(machine, projected.elapsed() - machine.nextJob().elapsed(), id -> {
+                    var source = context.craft.get(id);
+                    return source == null ? null : source.rocket;
+                });
+                completed |= projected.elapsed() >= projected.duration();
             }
             return completed;
         }

@@ -15,7 +15,7 @@ public record RocketHardware(int chemical, int ion, int scanners, int antennas) 
         var chemical = 0;
         var ion = 0;
         for (var block : segment.blocks()) {
-            if (block.state().getBlock() instanceof RocketEngineBlock engine) {
+            if (block.state().getBlock() instanceof RocketEngineBlock engine && RocketEngineBlock.isOrigin(block.state())) {
                 if (engine.getType() == RocketEngineBlock.Type.ION) ion++;
                 else chemical++;
             }

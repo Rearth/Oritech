@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "oritech_space_age:item/industrial_vacuum_processor",
+    "model": {
+      "type": "geckolib:geckolib"
+    }
+  }
+}

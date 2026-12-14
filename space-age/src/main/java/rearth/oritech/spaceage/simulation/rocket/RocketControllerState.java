@@ -9,7 +9,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import rearth.oritech.spaceage.simulation.power.SpacePowerService;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
 
-import java.util.Optional;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -18,51 +19,70 @@ import java.util.UUID;
 public final class RocketControllerState {
 
     public static final Codec<RocketControllerState> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.STRING.fieldOf("name").forGetter(c -> c.name), Job.CODEC.optionalFieldOf("job").forGetter(c -> Optional.ofNullable(c.currentJob())),
+            Codec.STRING.fieldOf("name").forGetter(c -> c.name),
+            Job.CODEC.listOf().optionalFieldOf("jobs", List.of()).forGetter(RocketControllerState::currentJobs),
             Codec.DOUBLE.optionalFieldOf("work_fraction", 0d).forGetter(RocketControllerState::currentWorkFraction)
-    ).apply(i, (name, job, fraction) -> {
-        var state = new RocketControllerState(name, job);
+    ).apply(i, (name, jobs, fraction) -> {
+        var state = new RocketControllerState(name);
+        state.jobs.addAll(jobs);
         state.workFraction = fraction;
         return state;
     }));
     public String name;
-    public Job job;
+    public final List<Job> jobs = new ArrayList<>();
     public double workFraction;
     public SpacePowerService.Account powerClock;
     public HardwareRef powerRef;
 
     public RocketControllerState() {
 
-        this("", Optional.empty());
+        this("");
     }
 
-    public RocketControllerState(String name, Optional<Job> job) {
+    public RocketControllerState(String name) {
 
         this.name = name;
-        this.job = job.orElse(null);
     }
 
     public void reassignOperator(UUID previous, UUID next) {
 
-        if (job != null && job.operator().equals(previous))
-            job = new Job(job.recipe(), job.source(), job.first(), job.second(), job.result(), job.duration(), job.rfPerTick(), job.elapsed(), next);
+        jobs.replaceAll(job -> job.operator().equals(previous)
+                ? new Job(job.recipe(), job.source(), job.first(), job.second(), job.result(), job.duration(), job.rfPerTick(), job.elapsed(), next)
+                : job);
+    }
+
+    // One power account per machine. Its next event is the earliest completion in the batch.
+    public Job nextJob() {
+
+        return jobs.isEmpty() ? null : jobs.getFirst();
+    }
+
+    public void addJob(Job job) {
+
+        var index = 0;
+        while (index < jobs.size() && jobs.get(index).remaining() <= job.remaining()) index++;
+        jobs.add(index, job);
     }
 
     public RocketControllerState copy() {
 
-        var copy = new RocketControllerState(name, Optional.ofNullable(currentJob()));
+        var copy = new RocketControllerState(name);
+        copy.jobs.addAll(currentJobs());
         copy.workFraction = currentWorkFraction();
         return copy;
     }
 
-    private Job currentJob() {
+    private List<Job> currentJobs() {
 
-        return powerClock == null ? job : powerClock.jobSnapshot(powerRef, job);
+        var first = nextJob();
+        if (powerClock == null || first == null) return jobs;
+        var ticks = powerClock.jobSnapshot(powerRef, first).elapsed() - first.elapsed();
+        return jobs.stream().map(job -> job.progressed(ticks)).toList();
     }
 
     private double currentWorkFraction() {
 
-        return powerClock == null ? workFraction : powerClock.jobFraction(powerRef, job);
+        return powerClock == null ? workFraction : powerClock.jobFraction(powerRef, nextJob());
     }
 
     public record Pair(UUID rocket, HardwareRef controller, BlockPos left,
@@ -84,6 +104,11 @@ public final class RocketControllerState {
                 Codec.INT.fieldOf("rf_per_tick").forGetter(Job::rfPerTick), Codec.INT.fieldOf("elapsed").forGetter(Job::elapsed),
                 UUIDUtil.STRING_CODEC.fieldOf("operator").forGetter(Job::operator)
         ).apply(i, Job::new));
+
+        public int remaining() {
+
+            return duration - elapsed;
+        }
 
         public Job progressed(int ticks) {
 

@@ -24,10 +24,11 @@ import rearth.oritech.client.ui.OritechWidgetScreen;
 import rearth.oritech.client.ui.render.BlockPreviewEntities;
 import rearth.oritech.client.ui.render.BlockPreviewRenderState;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerMenu;
+import rearth.oritech.spaceage.block.launch_ramp.LaunchRampMenu;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
+import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.client.SpaceAgeButtons;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
-import rearth.oritech.spaceage.block.launch_ramp.LaunchRampMenu;
 import rearth.oritech.spaceage.client.launch_ramp.LaunchRampScreen;
 import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
@@ -40,8 +41,8 @@ import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.RocketLayout;
 import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
-import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.SpacecraftModel;
+import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings;
 
@@ -660,23 +661,27 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             var hoveredSegment = hovered == null ? null : segmentsByPosition.get(asBlockPos(hovered.offset()));
             if (hoveredSegment != null) {
                 var tooltip = new ArrayList<>(getSegmentStats(hoveredSegment, rocket));
-                var position = asBlockPos(hovered.offset());
+                var position = hovered.state().getBlock() instanceof BlockPairController block
+                        ? block.origin(asBlockPos(hovered.offset()), hovered.state()) : asBlockPos(hovered.offset());
                 var ref = new RocketServiceSettings.HardwareRef(SpaceSimulation.SegmentRef.of(rocket.getOriginalSegments().get(hoveredSegment)), position);
                 var resources = rocket.getDynamicSegments().get(hoveredSegment);
                 var controller = resources.crafters.get(position);
                 if (controller != null) {
                     if (!controller.name.isBlank())
                         tooltip.add(Component.literal(controller.name + " (" + position.toShortString() + ")"));
-                    tooltip.add(Component.translatable("screen.oritech_space_age.pair.faces"));
+                    var industrial = hovered.state().getBlock() instanceof VacuumCrafterBlock.Industrial;
+                    if (hovered.state().getBlock() instanceof VacuumCrafterBlock)
+                        tooltip.add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial" : "tooltip.oritech_space_age.basic"));
+                    tooltip.add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial_cells" : "screen.oritech_space_age.pair.faces"));
                     var pair = RocketLayout.pair(rocket, ref);
                     var match = PhysicalCrafting.match(rocket, pair, SpaceAgeClientRecipes.vacuum());
                     tooltip.add(match.valid()
                             ? Component.translatable("screen.oritech_space_age.pair.result", match.recipe().resultState().getBlock().getName())
                             : Component.translatable("status.oritech_space_age." + match.issue()));
-                    if (controller.job != null)
+                    for (var job : controller.jobs)
                         tooltip.add(Component.translatable("screen.oritech_space_age.pair.job",
-                                controller.job.elapsed() * 100 / controller.job.duration(),
-                                controller.job.source().controller().position().toShortString()));
+                                job.elapsed() * 100 / job.duration(),
+                                job.source().controller().position().toShortString()));
                 }
                 if (resources.reserved.containsKey(position))
                     tooltip.add(Component.translatable(MissionState.STATUS_CARGO_WORKING));
