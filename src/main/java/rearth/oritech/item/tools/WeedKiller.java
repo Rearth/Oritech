@@ -26,7 +26,7 @@ public class WeedKiller extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getLevel().isClientSide())
-            return super.useOn(context);
+            return InteractionResult.SUCCESS;
 
         var startPos = context.getClickedPos();
 

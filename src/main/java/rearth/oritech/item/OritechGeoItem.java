@@ -4,6 +4,8 @@ import com.geckolib.animatable.GeoItem;
 import com.geckolib.animatable.client.GeoRenderProvider;
 import com.geckolib.animatable.instance.AnimatableInstanceCache;
 import com.geckolib.animatable.manager.AnimatableManager;
+import com.geckolib.animation.AnimationController;
+import com.geckolib.cache.GeckoLibResources;
 import com.geckolib.renderer.GeoItemRenderer;
 import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.util.GeckoLibUtil;
@@ -17,6 +19,7 @@ import net.minecraft.world.item.component.TooltipProvider;
 import net.minecraft.world.level.block.Block;
 import org.jspecify.annotations.Nullable;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.base.entity.MachineBlockEntity;
 import rearth.oritech.client.renderers.models.OritechBlockGeoModel;
 import rearth.oritech.util.ColorableMachine;
 
@@ -65,6 +68,14 @@ public class OritechGeoItem extends BlockItem implements GeoItem {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 
+        var animations = GeckoLibResources.getBakedAnimations().cache().get(Oritech.id("block/models/" + name));
+        if (animations == null || animations.getAnimation("deploy") == null) return;
+
+        // Machines with an empty idle animation are already deployed in their rest pose.
+        var idle = animations.getAnimation("idle");
+        if (idle != null && idle.boneAnimations().length > 0) {
+            controllers.add(new AnimationController<>("machine", 0, state -> state.setAndContinue(MachineBlockEntity.IDLE)));
+        }
     }
 
     @Override

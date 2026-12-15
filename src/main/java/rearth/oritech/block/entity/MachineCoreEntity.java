@@ -43,6 +43,16 @@ public class MachineCoreEntity extends BlockEntity implements ItemProvider, Flui
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        if (level == null || level.isClientSide() || !state.getValue(MachineCoreBlock.USED)) return;
+        // A player break may already have disconnected this core.
+        if (level.getBlockEntity(getControllerPos()) instanceof MultiblockMachineController controller
+                && controller.getConnectedCores().contains(pos))
+            controller.onCoreBroken(pos);
+    }
+
+    @Override
     protected void saveAdditional(ValueOutput output) {
         super.saveAdditional(output);
         output.store("controller", BlockPos.CODEC, controllerOffset);

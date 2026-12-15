@@ -31,6 +31,14 @@ public abstract class MultiblockMachineEntity extends UpgradableMachineBlockEnti
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos pos, BlockState state) {
+        super.preRemoveSideEffects(pos, state);
+        // Level.destroyBlock can bypass both the player and explosion callbacks.
+        if (level != null && !level.isClientSide() && !getConnectedCores().isEmpty())
+            onControllerBroken();
+    }
+
+    @Override
     public ArrayList<BlockPos> getConnectedCores() {
         return coreBlocksConnected;
     }

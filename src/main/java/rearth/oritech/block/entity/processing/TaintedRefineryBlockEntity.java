@@ -518,7 +518,10 @@ public class TaintedRefineryBlockEntity extends MultiblockMachineEntity implemen
 
     private void onBroken(BlockPos eventSource) {
 
-        for (var corePos : getConnectedCores()) {
+        // Detach first so removing a core cannot trigger this teardown again.
+        var cores = List.copyOf(getConnectedCores());
+        getConnectedCores().clear();
+        for (var corePos : cores) {
             if (corePos.equals(eventSource)) continue;
             level.removeBlock(corePos, false);
         }
