@@ -23,6 +23,25 @@ class RobotArmIkTest {
     }
 
     @Test
+    void pullingCombinesPistonAndHingeMotion() {
+
+        var ik = new RobotArmIk();
+        var tucked = ik.solve(RobotArmIk.brace(new Vector3f(28, 8, 0), -1, 0), null, RobotArmIk.braceExtension(-1));
+        var extended = ik.solve(RobotArmIk.brace(new Vector3f(28, 8, 0), 1, 0), null, RobotArmIk.braceExtension(1));
+        assertTrue(extended.extension() > tucked.extension());
+        for (int i = 0; i < 32; i++) {
+            double phase = i * Math.PI / 16;
+            var target = RobotArmIk.brace(new Vector3f(-3, 30, -3), Math.sin(phase), Math.cos(phase));
+            assertTrue(ik.solve(target, null, RobotArmIk.braceExtension(Math.sin(phase))).extension() <= 4);
+        }
+        int rotating = 0;
+        for (int i = 0; i < tucked.angles().length; i++) {
+            if (Math.abs(tucked.angles()[i] - extended.angles()[i]) > .01) rotating++;
+        }
+        assertTrue(rotating >= 2);
+    }
+
+    @Test
     void handHeadingWindingCannotChangeThePoseForTheSameWorkTarget() {
 
         var solver = new RobotArmIk();
@@ -77,6 +96,9 @@ class RobotArmIkTest {
                         }
                     }
                 }
+                var grip = modelPivot(bones.get("left")).lerp(modelPivot(bones.get("right")), .5f);
+                var fingers = new Vector3f(position).add(orientation.transform(grip.sub(previous)));
+                assertTrue(fingers.distance(new RobotArmIk().gripPosition(pose)) < .01f, "Chain starts between fingers");
                 position.add(orientation.transform(modelPivot(bones.get("heldBlockPivot")).sub(previous)));
                 assertTrue(position.distance(target) < .1f, "Rendered model misses target: " + position + " wanted " + target);
                 assertTrue(position.distance(pose.tip()) < .01f, "Solver and model disagree");

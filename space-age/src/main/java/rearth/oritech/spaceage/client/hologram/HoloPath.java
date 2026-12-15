@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** The star map's curve/marker geometry, with surface endpoints fitted to the hologram cubes. */
+/**
+ * The star map's curve/marker geometry, with surface endpoints fitted to the hologram cubes.
+ */
 final class HoloPath {
 
     private final HoloSnapshot snapshot;

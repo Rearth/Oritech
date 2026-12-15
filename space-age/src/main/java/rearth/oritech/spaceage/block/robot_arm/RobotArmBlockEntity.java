@@ -4,6 +4,7 @@ import com.geckolib.animation.object.PlayState;
 import com.geckolib.animation.state.AnimationTest;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -34,16 +35,18 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import org.jetbrains.annotations.Nullable;
 import rearth.oritech.api.networking.NetworkedBlockEntity;
 import rearth.oritech.api.networking.SyncField;
 import rearth.oritech.api.networking.SyncType;
-import rearth.oritech.block.base.entity.MultiblockMachineEntity;
 import rearth.oritech.block.base.entity.MachineBlockEntity;
+import rearth.oritech.block.base.entity.MultiblockMachineEntity;
 import rearth.oritech.block.entity.addons.HeartOfTheMachineAddonEntity;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.recipes.OritechRecipe;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Action;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Kind;
+import rearth.oritech.spaceage.entity.AlienDeityEntity;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.spaceage.init.SpaceAgeComponents;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
@@ -81,7 +84,9 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public boolean silkTouch;
 
     @SyncField({SyncType.INITIAL, SyncType.TICK})
-    public Visual visual = new Visual(BlockPos.ZERO, Kind.PLACE, Phase.PREPARE, 0, DEFAULT_PHASE_TICKS, false, ItemStack.EMPTY, 0, BlockPos.ZERO, true);
+    public Visual visual = new Visual(BlockPos.ZERO, Kind.PLACE, Phase.PREPARE, 0, DEFAULT_PHASE_TICKS, false, ItemStack.EMPTY, 0, BlockPos.ZERO, true, -1, -1);
+    private AlienDeityEntity captive;
+    private int slot = -1;
     private Phase phase = Phase.PREPARE;
     private int elapsed;
     private int duration = DEFAULT_PHASE_TICKS;
@@ -132,11 +137,16 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         }
         var active = running && isAssembled(state) && !disabledViaRedstone && (redstoneMode != REDSTONE_POWERED || signal);
         if (!active || program.actions().isEmpty()) {
+            releaseGrip();
             updateVisual(false);
             return;
         }
         if (cursor >= program.actions().size()) cursor = 0;
         var action = program.actions().get(cursor);
+        if (action.kind() == Kind.RESTRAIN) {
+            restrain(world, action);
+            return;
+        }
         if (phase == Phase.PREPARE && !prepare(world, action)) {
             updateVisual(false);
             return;
@@ -150,6 +160,56 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         status = "working";
         if (++elapsed >= duration) finishPhase(world, action);
         updateVisual(running);
+        setChanged();
+    }
+
+    private void releaseGrip() {
+
+        if (captive == null) return;
+        captive.restraint.release(worldPosition);
+        captive = null;
+        slot = -1;
+        phase = Phase.PREPARE;
+        elapsed = 0;
+    }
+
+    private void restrain(ServerLevel world, Action action) {
+
+        // Reserve during approach. Only powered arms in WORK count toward containment.
+        var target = action.deity().map(world::getEntity).orElse(null);
+        var holding = phase == Phase.WORK;
+        var deity = target instanceof AlienDeityEntity alien && alien.isAlive() ? alien : null;
+        slot = deity == null ? -1 : deity.restraint.claim(worldPosition, holding);
+        if (slot < 0) {
+            releaseGrip();
+            status = "seeking";
+            if (holding || skipBlocked) advance();
+            updateVisual(false);
+            return;
+        }
+
+        captive = deity;
+        if (!consumeEnergy()) {
+            releaseGrip();
+            status = "no_energy";
+            if (holding) advance();
+            updateVisual(false);
+            return;
+        }
+        consumeBurstTicks();
+
+        if (phase == Phase.PREPARE) {
+            phase = Phase.APPROACH;
+            duration = actionDuration(action, phase, true);
+            elapsed = 0;
+        }
+        if (phase == Phase.APPROACH && ++elapsed >= duration) {
+            phase = Phase.WORK;
+            deity.restraint.claim(worldPosition, true);
+        }
+
+        status = phase == Phase.WORK ? "holding" : "working";
+        updateVisual(true);
         setChanged();
     }
 
@@ -278,6 +338,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     }
 
     private void resetPlayback() {
+        releaseGrip();
 
         clearBreakingProgress();
         phase = Phase.PREPARE;
@@ -303,8 +364,21 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public boolean loadCard() {
 
         var card = inventory.getItem(0).get(SpaceAgeComponents.ROBOT_PROGRAM.get());
-        if (card == null || card.binding().isEmpty() || !card.binding().get().pos().equals(worldPosition)
-                || card.binding().get().dimension() != level.dimension()) {
+        return install(card, false);
+    }
+
+    boolean assignRestraint(RobotProgram card) {
+
+        if (!card.isRestraint()) return false;
+        if (running && program.equals(card)) return true;
+        return install(card, true);
+    }
+
+    private boolean install(@Nullable RobotProgram card, boolean start) {
+
+        // Ordinary programs are bound to one controller. A restraint binds to the deity.
+        var here = GlobalPos.of(level.dimension(), worldPosition);
+        if (card == null || !card.isRestraint() && !here.equals(card.binding().orElse(null))) {
             status = "wrong_binding";
             return false;
         }
@@ -314,7 +388,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         }
         program = card;
         resetPlayback();
-        running = false;
+        running = start;
         status = "ready";
         setChanged();
         return true;
@@ -406,6 +480,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var pos = action.pos();
         if (!world.mayInteract(player, pos)) return "protected";
         return switch (action.kind()) {
+            case RESTRAIN -> "seeking";
             case DESTROY -> destroy(world, player, pos);
             case PLACE -> place(world, player, action);
             case INTERACT -> interact(world, player, action);
@@ -491,7 +566,8 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         updateBreakingProgress(action, active);
         var held = cargo.isEmpty() ? ItemStack.EMPTY : cargo.getFirst();
         var next = new Visual(action == null ? worldPosition : action.pos(), action == null ? Kind.PLACE : action.kind(),
-                phase, elapsed, duration, active, held.copy(), level.getGameTime(), motionStart, returnToWarp);
+                phase, elapsed, duration, active, held.copy(), level.getGameTime(), motionStart, returnToWarp,
+                captive == null ? -1 : captive.getId(), slot);
         if (next.sameMotion(visual)) return;
         visual = next;
         setChanged();
@@ -566,6 +642,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     @Override
     public void setRemoved() {
+        releaseGrip();
 
         clearBreakingProgress();
         super.setRemoved();
@@ -573,6 +650,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     @Override
     public void onChunkUnloaded() {
+        releaseGrip();
 
         clearBreakingProgress();
         super.onChunkUnloaded();
@@ -754,14 +832,15 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public enum Phase {PREPARE, APPROACH, WORK, RETRACT}
 
     public record Visual(BlockPos target, Kind kind, Phase phase, int elapsed, int duration, boolean active,
-                         ItemStack held, long tick, BlockPos start, boolean returnToWarp) {
+                         ItemStack held, long tick, BlockPos start, boolean returnToWarp, int deityId, int slot) {
 
         /**
          * Ignores the timestamp, so an unchanged arm is not resent every tick.
          */
         boolean sameMotion(Visual other) {
 
-            return target.equals(other.target) && kind == other.kind && phase == other.phase && elapsed == other.elapsed
+            return deityId == other.deityId && slot == other.slot && target.equals(other.target)
+                    && kind == other.kind && phase == other.phase && elapsed == other.elapsed
                     && duration == other.duration && active == other.active && start.equals(other.start)
                     && returnToWarp == other.returnToWarp && ItemStack.matches(held, other.held);
         }

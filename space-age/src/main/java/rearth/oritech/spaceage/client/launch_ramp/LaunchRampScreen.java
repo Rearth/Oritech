@@ -44,10 +44,10 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
     private static final int PLAN_TOP = -20;
     private static final int PLAN_BOTTOM = 106;
     private static final int PANEL_CENTER = (PLAN_TOP + PLAN_BOTTOM) / 2;
-    private static final int DESIGN_TOP = LaunchRampMenu.DESIGN_PANEL_TOP;
     private static final int DESIGN_BOTTOM = 2 * PANEL_CENTER - DESIGN_TOP;
     private static final int LAUNCH_TOP = PANEL_CENTER - 42;
     private static final int LAUNCH_BOTTOM = PANEL_CENTER + 42;
+    private static final int DESIGN_TOP = LaunchRampMenu.DESIGN_PANEL_TOP;
     private static final int DESIGN_X = 0;
     private static final int PLAN_X = 104;
     private static final int LAUNCH_X = 224;
@@ -71,6 +71,16 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
 
         super(menu, inventory, title, WIDTH, HEIGHT);
         screenInventory = inventory;
+    }
+
+    private static Component designName(String name) {
+
+        return name.isBlank() ? SpaceAgeBlocks.CUBE_SAT.get().getName() : Component.literal(name);
+    }
+
+    private static MutableComponent text(String key, Object... args) {
+
+        return Component.translatable("screen.oritech_space_age.launch_ramp." + key, args);
     }
 
     @Override
@@ -186,7 +196,8 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
                 var actions = snapshot.plan().root().actions().stream().filter(action -> !action.isGenerated()).toList();
                 var destinations = actions.stream().filter(action -> action.type() == ActionType.NAVIGATE_TO).toList();
                 if (!destinations.isEmpty()) buildRoute(x, 47 + offset, contentWidth, snapshot, destinations);
-                else if (!actions.isEmpty()) addLine(x, 51 + offset, contentWidth, firstStep(snapshot, actions.getFirst()), DETAIL_TEXT);
+                else if (!actions.isEmpty())
+                    addLine(x, 51 + offset, contentWidth, firstStep(snapshot, actions.getFirst()), DETAIL_TEXT);
                 else addLine(x, 51 + offset, contentWidth, text("no_route"), DETAIL_TEXT);
             }
         } else {
@@ -318,16 +329,6 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
 
         if (font.width(value) <= width) return value;
         return Component.literal(font.plainSubstrByWidth(value.getString(), width - font.width("…")) + "…");
-    }
-
-    private static Component designName(String name) {
-
-        return name.isBlank() ? SpaceAgeBlocks.CUBE_SAT.get().getName() : Component.literal(name);
-    }
-
-    private static MutableComponent text(String key, Object... args) {
-
-        return Component.translatable("screen.oritech_space_age.launch_ramp." + key, args);
     }
 
     private void openPlanner() {

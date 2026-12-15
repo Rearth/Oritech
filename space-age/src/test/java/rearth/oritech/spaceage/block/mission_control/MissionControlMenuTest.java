@@ -5,7 +5,9 @@ import rearth.oritech.spaceage.network.MissionNetworking;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.survey.SpaceCommunications.NetworkStatus;
+
 import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;

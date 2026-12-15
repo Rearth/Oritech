@@ -21,7 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/** Shared nozzle placement and full-power/coast decisions for world and mission-control effects. */
+/**
+ * Shared nozzle placement and full-power/coast decisions for world and mission-control effects.
+ */
 public final class RocketThrusters {
 
     private static final Identifier CHEMICAL = OritechSpaceAge.id("textures/effect/thruster_chemical_strip.png");
@@ -38,7 +40,8 @@ public final class RocketThrusters {
             var resources = rocket.getDynamicSegments().get(segment.segmentId());
             var engines = hardware.get(segment.segmentId());
             for (var block : segment.blocks()) {
-                if (!(block.state().getBlock() instanceof RocketEngineBlock engine) || !RocketEngineBlock.isOrigin(block.state())) continue;
+                if (!(block.state().getBlock() instanceof RocketEngineBlock engine) || !RocketEngineBlock.isOrigin(block.state()))
+                    continue;
                 var seconds = engine.getType() == Type.ION ? engines.ionSeconds(resources) : engines.chemicalSeconds(resources);
                 var origin = Vec3.atLowerCornerOf(block.relativePos()).add(engine.exhaustOffset(block.state()));
                 result.add(new Nozzle(SegmentRef.of(segment), block.relativePos(), origin,
@@ -82,7 +85,8 @@ public final class RocketThrusters {
 
     public static boolean correctionBurn(MissionState.Telemetry telemetry, double elapsedTicks) {
 
-        if (!telemetry.status().equals(MissionState.STATUS_MAINTAINING_POSITION) || telemetry.power().solar() > 0) return false;
+        if (!telemetry.status().equals(MissionState.STATUS_MAINTAINING_POSITION) || telemetry.power().solar() > 0)
+            return false;
         var performance = RocketPerformanceCalculator.calculate(telemetry.rocket());
         var duty = SpaceBalance.stationKeepingBurnSecondsPerSecond(performance.thrustNewtons(), performance.wetMassKilograms());
         // The simulation accounts for sparse full-power corrections as an average rate.
@@ -99,6 +103,7 @@ public final class RocketThrusters {
                 nozzle.scale() * (ion ? 2.8f : 3.6f) * flicker, Math.floorMod((int) phase, 4), 4);
     }
 
-    public record Nozzle(SegmentRef segment, BlockPos block, Vec3 origin, Vec3 direction, float scale, Type type, double burnSeconds) {
+    public record Nozzle(SegmentRef segment, BlockPos block, Vec3 origin, Vec3 direction, float scale, Type type,
+                         double burnSeconds) {
     }
 }

@@ -73,7 +73,8 @@ public final class LaunchRampPreviewSpeed {
     public static MutableComponent windowSummary(LaunchRampMenu menu) {
 
         var window = menu.speedWindow;
-        if (menu.getRocket() == null) return Component.translatable("screen.oritech_space_age.launch_ramp.speed_no_design");
+        if (menu.getRocket() == null)
+            return Component.translatable("screen.oritech_space_age.launch_ramp.speed_no_design");
         var snapshot = menu.getFlightPlannerSnapshot();
         var plan = menu.getDraftFlightPlan();
         if (plan == null && snapshot != null) plan = snapshot.plan();

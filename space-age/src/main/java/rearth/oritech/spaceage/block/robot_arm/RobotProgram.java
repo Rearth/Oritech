@@ -5,13 +5,16 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public record RobotProgram(Optional<GlobalPos> binding, List<Action> actions) {
 
@@ -25,6 +28,19 @@ public record RobotProgram(Optional<GlobalPos> binding, List<Action> actions) {
     public RobotProgram {
 
         actions = List.copyOf(actions);
+    }
+
+    // Only the UUID matters for containment. Keep block action defaults out of the card UI.
+    public RobotProgram restrain(UUID deity) {
+
+        var action = new Action(Kind.RESTRAIN, BlockPos.ZERO, Blocks.AIR.defaultBlockState(), Direction.UP,
+                Vec3.ZERO, ItemStack.EMPTY, 0, 0, false, Match.IGNORE, Optional.of(deity));
+        return withActions(List.of(action));
+    }
+
+    public boolean isRestraint() {
+
+        return actions.size() == 1 && actions.getFirst().kind() == Kind.RESTRAIN && actions.getFirst().deity().isPresent();
     }
 
     public RobotProgram withActions(List<Action> updated) {
@@ -46,7 +62,7 @@ public record RobotProgram(Optional<GlobalPos> binding, List<Action> actions) {
         return withActions(updated);
     }
 
-    public enum Kind {PLACE, DESTROY, INTERACT}
+    public enum Kind {PLACE, DESTROY, INTERACT, RESTRAIN}
 
     /**
      * How strictly the block at the target has to match the recorded one before a destroy or use action.
@@ -66,7 +82,7 @@ public record RobotProgram(Optional<GlobalPos> binding, List<Action> actions) {
     }
 
     public record Action(Kind kind, BlockPos pos, BlockState state, Direction face, Vec3 hit,
-                         ItemStack item, float yaw, float pitch, boolean sneaking, Match match) {
+                         ItemStack item, float yaw, float pitch, boolean sneaking, Match match, Optional<UUID> deity) {
 
         public static final Codec<Action> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.xmap(Kind::valueOf, Kind::name).fieldOf("kind").forGetter(Action::kind),
@@ -78,12 +94,19 @@ public record RobotProgram(Optional<GlobalPos> binding, List<Action> actions) {
                 Codec.FLOAT.fieldOf("yaw").forGetter(Action::yaw),
                 Codec.FLOAT.fieldOf("pitch").forGetter(Action::pitch),
                 Codec.BOOL.fieldOf("sneaking").forGetter(Action::sneaking),
-                Codec.STRING.xmap(Match::valueOf, Match::name).optionalFieldOf("match", Match.IGNORE).forGetter(Action::match)
+                Codec.STRING.xmap(Match::valueOf, Match::name).optionalFieldOf("match", Match.IGNORE).forGetter(Action::match),
+                UUIDUtil.CODEC.optionalFieldOf("deity").forGetter(Action::deity)
         ).apply(i, Action::new));
+
+        public Action(Kind kind, BlockPos pos, BlockState state, Direction face, Vec3 hit,
+                      ItemStack item, float yaw, float pitch, boolean sneaking, Match match) {
+
+            this(kind, pos, state, face, hit, item, yaw, pitch, sneaking, match, Optional.empty());
+        }
 
         public Action withMatch(Match updated) {
 
-            return new Action(kind, pos, state, face, hit, item, yaw, pitch, sneaking, updated);
+            return new Action(kind, pos, state, face, hit, item, yaw, pitch, sneaking, updated, deity);
         }
     }
 }

@@ -31,7 +31,7 @@ public final class RobotScreen extends UpgradableOritechScreen<RobotMenu> {
     private static final int CONTROLS_WIDTH = 108;
     private static final int GROUP_SEPARATOR = ColorHelper.argb(0.6f, 0.6f, 0.62f);
     private static final int ISSUE_COLOR = ColorHelper.argb(0.7f, 0.18f, 0.15f);
-    private static final Set<String> NORMAL_STATUS = Set.of("idle", "ready", "working", "finished");
+    private static final Set<String> NORMAL_STATUS = Set.of("idle", "ready", "working", "holding", "finished");
 
     private RobotActionList list;
     private RobotProgram listedProgram;

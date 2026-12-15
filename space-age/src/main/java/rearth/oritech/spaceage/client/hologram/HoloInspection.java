@@ -16,7 +16,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 
-/** Concise content for the single world-space inspection callout. */
+/**
+ * Concise content for the single world-space inspection callout.
+ */
 final class HoloInspection {
 
     private HoloInspection() {
@@ -35,18 +37,21 @@ final class HoloInspection {
             var speed = Math.hypot(object.velocityX(), object.velocityY());
             if (!object.tugId().equals(FlightPlanAction.NO_TARGET))
                 lines.add(Component.translatable("screen.oritech_space_age.object.tugged", tug == null ? Component.translatable("screen.oritech_space_age.object.craft") : tug));
-            else lines.add(Component.translatable(speed > 0 ? "screen.oritech_space_age.object.drifting" : "screen.oritech_space_age.object.stationary"));
-            if (speed > 0) lines.add(Component.translatable("screen.oritech_space_age.object.velocity", String.format(Locale.ROOT, "%.1f", speed)));
+            else
+                lines.add(Component.translatable(speed > 0 ? "screen.oritech_space_age.object.drifting" : "screen.oritech_space_age.object.stationary"));
+            if (speed > 0)
+                lines.add(Component.translatable("screen.oritech_space_age.object.velocity", String.format(Locale.ROOT, "%.1f", speed)));
         } else if (object.type() == ObjectType.RESOURCE_BODY)
             lines.add(Component.translatable("screen.oritech_space_age.object.infinite_deposit"));
-        else lines.add(Component.translatable("screen.oritech_space_age.holo.surface_gravity", number(object.surfaceGravity())));
+        else
+            lines.add(Component.translatable("screen.oritech_space_age.holo.surface_gravity", number(object.surfaceGravity())));
         var total = object.materials().stream().mapToDouble(m -> Math.max(0, m.amount())).sum();
         object.materials().stream().sorted(Comparator.comparingInt(m -> -m.amount())).limit(6).forEach(material -> {
             var blockName = BuiltInRegistries.BLOCK.getValue(material.block()).getName();
             lines.add(object.type() == ObjectType.RESOURCE_BODY
                     ? Component.translatable("screen.oritech_space_age.object.resource_weight", blockName, number(total > 0 ? material.amount() * 100 / total : 0))
                     : material.amount() > 0 ? Component.translatable("screen.oritech_space_age.object.material_known", blockName, number(material.amount()))
-                    : Component.translatable("screen.oritech_space_age.object.material_unknown", blockName));
+                      : Component.translatable("screen.oritech_space_age.object.material_unknown", blockName));
         });
         return List.copyOf(lines);
     }

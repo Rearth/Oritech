@@ -9,31 +9,38 @@ import com.geckolib.renderer.base.GeoRenderState;
 import com.geckolib.renderer.base.PerBoneRender;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockModelRenderState;
 import net.minecraft.client.renderer.block.model.BlockDisplayContext;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
-import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.client.renderers.blocks.MachineRenderer;
-import rearth.oritech.util.ColorableMachine;
-import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity;
+import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity.Phase;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity.Visual;
+import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmReach;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Kind;
+import rearth.oritech.spaceage.entity.AlienDeityEntity;
+import rearth.oritech.spaceage.entity.AlienDeityRestraint;
+import rearth.oritech.util.ColorableMachine;
 
 import java.util.Map;
 import java.util.WeakHashMap;
@@ -116,6 +123,17 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         return new Vector3f((float) delta.x * 16, (float) delta.y * 16, (float) delta.z * 16).rotateY(-yaw);
     }
 
+    private static Chain chain(Motion motion, Vec3 hook, float yaw, Visual visual, float progress) {
+
+        // Follow the rendered fingers, including hinge lag during deployment.
+        var grip = motion.ik.gripPosition(motion.pose).rotateY(yaw).div(16);
+        var start = new Vec3(grip).add(.5, 0, .5);
+        var extension = visual.phase() == Phase.APPROACH ? RobotArmIk.ease((progress - .35f) / .65f) : 1;
+        var model = new BlockModelRenderState();
+        Minecraft.getInstance().getBlockModelResolver().update(model, Blocks.IRON_CHAIN.defaultBlockState(), BLOCK_CONTEXT);
+        return new Chain(start, start.lerp(hook, extension), model);
+    }
+
     @Override
     public void addRenderData(RobotArmBlockEntity arm, Void related, R state, float partialTick) {
 
@@ -142,14 +160,33 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
 
         var rotation = graspRotation(visual, motion, yaw, progress);
         // The wrist, not the cargo pivot, supplies the required endpoint orientation.
-        motion.target.lerp(destination(arm, visual, yaw, progress), 1 - (float) Math.exp(-seconds * 24));
-        var pose = RobotArmIk.interpolate(motion.pose, motion.ik.solve(motion.target, rotation), seconds);
+        var destination = destination(arm, visual, yaw, progress);
+        Vec3 hook = null;
+        float pistonTravel = 0;
+        if (visual.slot() >= 0 && arm.getLevel().getEntity(visual.deityId()) instanceof AlienDeityEntity deity) {
+            var origin = arm.getBlockPos();
+            var point = deity.restraint.point(visual.slot(), partialTick).subtract(origin.getX() + .5, origin.getY(), origin.getZ() + .5);
+            hook = point.add(.5, 0, .5);
+
+            // Brace above the controller. Give way under tension, then draw back.
+            var phase = (deity.tickCount + partialTick) * .075 + visual.slot() * 1.7;
+            var strength = .22 + .78 * deity.strain();
+            var pull = Math.sin(phase) * strength;
+            var swing = Math.cos(phase) * strength;
+            var deployed = visual.phase() == Phase.APPROACH ? RobotArmIk.ease(progress) : 1;
+            pistonTravel = deployed * RobotArmIk.braceExtension(pull);
+            destination = RobotArmIk.brace(point.toVector3f(), pull, swing).rotateY(-yaw);
+            if (visual.phase() == Phase.APPROACH) destination = RobotArmIk.travel(REST, destination, progress);
+        }
+
+        motion.target.lerp(destination, 1 - (float) Math.exp(-seconds * 24));
+        var pose = RobotArmIk.interpolate(motion.pose, motion.ik.solve(motion.target, rotation, pistonTravel), seconds);
         motion.pose = pose;
         motion.phase = visual.phase();
 
         var closure = visual.phase() == Phase.PREPARE ? 0 : switch (visual.kind()) {
             case DESTROY -> 7;
-            case INTERACT -> 8;
+            case INTERACT, RESTRAIN -> 8;
             case PLACE -> 0;
         };
         motion.closure += (closure - motion.closure) * (1 - (float) Math.exp(-seconds * 12));
@@ -164,7 +201,35 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
             var offset = sink == 0 ? new Vector3f() : RobotArmIk.orientation(pose).rotateY(spin).invert().transform(new Vector3f(0, sink / 16, 0));
             held = Held.of(arm, visual, offset);
         }
-        state.addGeckolibData(FRAME, new Frame(pose, motion.closure, spin, held));
+
+        var chain = hook == null ? null : chain(motion, hook, yaw, visual, progress);
+        state.addGeckolibData(FRAME, new Frame(pose, motion.closure, spin, held, chain));
+    }
+
+    @Override
+    public void submit(R state, PoseStack stack, SubmitNodeCollector tasks, CameraRenderState camera) {
+
+        super.submit(state, stack, tasks, camera);
+        var frame = state.getGeckolibData(FRAME);
+        if (frame == null || frame.chain == null) return;
+
+        var chain = frame.chain;
+        var delta = chain.end.subtract(chain.start);
+        var length = (float) delta.length();
+        if (length < .05f) return;
+
+        // Repeat the actual vanilla model, sharing the fractional length across links.
+        var links = Math.max(1, Math.round(length));
+        stack.pushPose();
+        stack.translate(chain.start.x, chain.start.y, chain.start.z);
+        stack.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), delta.normalize().toVector3f()));
+        stack.scale(1, length / links, 1);
+        stack.translate(-.5, 0, -.5);
+        for (int i = 0; i < links; i++) {
+            chain.model.submit(stack, tasks, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            stack.translate(0, 1, 0);
+        }
+        stack.popPose();
     }
 
     @Override
@@ -204,8 +269,23 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
     }
 
     @Override
+    public boolean shouldRenderOffScreen() {
+
+        // The chain can cross several sections while the controller section is hidden.
+        return true;
+    }
+
+    @Override
+    public boolean shouldRender(RobotArmBlockEntity arm, Vec3 cameraPosition) {
+
+        if (arm.visual.slot() < 0) return super.shouldRender(arm, cameraPosition);
+        return getRenderBoundingBox(arm).distanceToSqr(cameraPosition) <= getViewDistance() * getViewDistance();
+    }
+
+    @Override
     public AABB getRenderBoundingBox(RobotArmBlockEntity arm) {
 
+        if (arm.visual.slot() >= 0) return new AABB(arm.getBlockPos()).inflate(AlienDeityRestraint.RANGE + 3);
         return RobotArmBlockEntity.workBounds(arm.getBlockPos()).inflate(2);
     }
 
@@ -313,6 +393,9 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         }
     }
 
-    private record Frame(RobotArmIk.Pose pose, float closure, float spin, @Nullable Held held) {
+    private record Chain(Vec3 start, Vec3 end, BlockModelRenderState model) {
+    }
+
+    private record Frame(RobotArmIk.Pose pose, float closure, float spin, @Nullable Held held, @Nullable Chain chain) {
     }
 }

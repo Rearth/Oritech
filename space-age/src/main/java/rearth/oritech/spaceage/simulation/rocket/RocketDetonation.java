@@ -52,7 +52,7 @@ public final class RocketDetonation {
                 var position = flight != null && !flight.isInSpace(level.getGameTime())
                         ? BlockPos.containing(RocketSimulationController.getRocketPosition(flight, level.getGameTime()))
                         : level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, column).above((int) Math.round(
-                                altitude * SpaceBalance.LAUNCH_ORBIT_HEIGHT_BLOCKS / SpaceBalance.ATMOSPHERE_HEIGHT));
+                        altitude * SpaceBalance.LAUNCH_ORBIT_HEIGHT_BLOCKS / SpaceBalance.ATMOSPHERE_HEIGHT));
                 level.explode(null, position.getX() + .5, position.getY(), position.getZ() + .5,
                         Math.max(1, RocketExplosives.worldStrength(energy)), Level.ExplosionInteraction.BLOCK);
             }

@@ -43,7 +43,7 @@ public final class ParticleLauncherItem extends BlockItem implements GeoItem {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 
-        controllers.add(new AnimationController<>("machine", 0, state -> state.setAndContinue(LaunchRampBlockEntity.PACKAGED)));
+        controllers.add(new AnimationController<>("machine", 0, state -> state.setAndContinue(LaunchRampBlockEntity.IDLE)));
     }
 
     @Override

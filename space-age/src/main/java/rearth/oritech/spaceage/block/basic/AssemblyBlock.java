@@ -20,7 +20,9 @@ import rearth.oritech.block.base.block.PlacementPreview;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Each cell stores its offset, so launches and landings can copy ordinary block states. */
+/**
+ * Each cell stores its offset, so launches and landings can copy ordinary block states.
+ */
 public class AssemblyBlock extends Block implements PlacementPreview {
 
     public static final Footprint SINGLE = new Footprint(1, 1);
@@ -28,33 +30,16 @@ public class AssemblyBlock extends Block implements PlacementPreview {
     public static final Footprint LARGE_ENGINE = new Footprint(2, 2);
     public static final Footprint PROCESSOR = new Footprint(3, 4);
 
-    public record Footprint(List<BlockPos> offsets, IntegerProperty part, VoxelShape preview) {
-
-        private Footprint(int width, int height) {
-
-            this(width, height, -(width - 1) / 2);
-        }
-
-        private Footprint(int width, int height, int start) {
-
-            this(offsets(width, height, start), height == 1 ? null : IntegerProperty.create("part", 0, width * width * height - 1),
-                    height == 1 ? Shapes.empty() : Shapes.box(start, 0, start, start + width, height, start + width));
-        }
-
-        private static List<BlockPos> offsets(int width, int height, int start) {
-
-            var result = new ArrayList<BlockPos>();
-            result.add(BlockPos.ZERO);
-            for (var pos : BlockPos.betweenClosed(start, 0, start, start + width - 1, height - 1, start + width - 1))
-                if (!pos.equals(BlockPos.ZERO)) result.add(pos.immutable());
-            return List.copyOf(result);
-        }
-    }
-
     public AssemblyBlock(Properties properties) {
 
         super(properties);
         if (footprint().part != null) registerDefaultState(defaultBlockState().setValue(footprint().part, 0));
+    }
+
+    public static boolean isOrigin(BlockState state) {
+
+        return !(state.getBlock() instanceof AssemblyBlock block) || block.footprint().part == null
+                || state.getValue(block.footprint().part) == 0;
     }
 
     // Called during block state definition, before subclass fields are initialized.
@@ -81,12 +66,6 @@ public class AssemblyBlock extends Block implements PlacementPreview {
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 
         if (footprint().part != null) builder.add(footprint().part);
-    }
-
-    public static boolean isOrigin(BlockState state) {
-
-        return !(state.getBlock() instanceof AssemblyBlock block) || block.footprint().part == null
-                || state.getValue(block.footprint().part) == 0;
     }
 
     public BlockPos origin(BlockPos pos, BlockState state) {
@@ -133,6 +112,29 @@ public class AssemblyBlock extends Block implements PlacementPreview {
         for (var i = 1; i < shape.offsets.size(); i++) {
             var cell = pos.offset(shape.offsets.get(i));
             if (level.getBlockState(cell) == state.setValue(shape.part, i)) level.removeBlock(cell, false);
+        }
+    }
+
+    public record Footprint(List<BlockPos> offsets, IntegerProperty part, VoxelShape preview) {
+
+        private Footprint(int width, int height) {
+
+            this(width, height, -(width - 1) / 2);
+        }
+
+        private Footprint(int width, int height, int start) {
+
+            this(offsets(width, height, start), height == 1 ? null : IntegerProperty.create("part", 0, width * width * height - 1),
+                    height == 1 ? Shapes.empty() : Shapes.box(start, 0, start, start + width, height, start + width));
+        }
+
+        private static List<BlockPos> offsets(int width, int height, int start) {
+
+            var result = new ArrayList<BlockPos>();
+            result.add(BlockPos.ZERO);
+            for (var pos : BlockPos.betweenClosed(start, 0, start, start + width - 1, height - 1, start + width - 1))
+                if (!pos.equals(BlockPos.ZERO)) result.add(pos.immutable());
+            return List.copyOf(result);
         }
     }
 }

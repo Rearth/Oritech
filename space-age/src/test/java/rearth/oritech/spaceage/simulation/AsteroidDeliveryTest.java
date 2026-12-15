@@ -6,7 +6,9 @@ import com.mojang.serialization.JsonOps;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
 import rearth.oritech.spaceage.simulation.SpaceObjects.DetectionState;
+
 import java.util.UUID;
+
 import net.minecraft.resources.Identifier;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.AsteroidDeliveries.Job;

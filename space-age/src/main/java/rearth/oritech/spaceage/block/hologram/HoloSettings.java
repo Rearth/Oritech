@@ -8,19 +8,18 @@ import rearth.oritech.spaceage.simulation.SpaceObjects;
 import java.util.List;
 import java.util.UUID;
 
-/** Persistent display configuration only; never modifies a mission. */
-public record HoloSettings(String mode, String framing, String category, UUID craft, double centerX, double centerY, double coverage, double minimum, double maximum, double margin, double height, double rotation, double markerSize, int layers, boolean locked, double response) {
+/**
+ * Persistent display configuration only; never modifies a mission.
+ */
+public record HoloSettings(String mode, String framing, String category, UUID craft, double centerX, double centerY,
+                           double coverage, double minimum, double maximum, double margin, double height,
+                           double rotation, double markerSize, int layers, boolean locked, double response) {
 
     public static final int BODIES = 1;
     public static final int ORBITS = 2;
-    private static final int PATHS = 4;
     public static final int SURVEYS = 8;
     public static final int LABELS = 16;
     public static final int OTHER_CRAFT = 32;
-    private static final int SELECTED_PATHS = 64;
-    private static final int ACTIVE_PATHS = 128;
-    private static final int TRAJECTORY_MASK = PATHS | SELECTED_PATHS | ACTIVE_PATHS;
-    private static final int LAYER_MASK = BODIES | ORBITS | SURVEYS | LABELS | OTHER_CRAFT | TRAJECTORY_MASK;
     public static final HoloSettings DEFAULT = new HoloSettings("area", "fixed", "uncategorized", new UUID(0, 0), SpaceObjects.EARTH_X, 0, 1_000_000, 20_000, 20_000_000, 1.25, .7, 0, 1, 63, false, 1.2);
     public static final Codec<HoloSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("mode").forGetter(HoloSettings::mode),
@@ -40,6 +39,16 @@ public record HoloSettings(String mode, String framing, String category, UUID cr
             Codec.BOOL.fieldOf("locked").forGetter(HoloSettings::locked),
             Codec.DOUBLE.optionalFieldOf("response", 1.2).forGetter(HoloSettings::response)
     ).apply(i, HoloSettings::new));
+    private static final int PATHS = 4;
+    private static final int SELECTED_PATHS = 64;
+    private static final int ACTIVE_PATHS = 128;
+    private static final int TRAJECTORY_MASK = PATHS | SELECTED_PATHS | ACTIVE_PATHS;
+    private static final int LAYER_MASK = BODIES | ORBITS | SURVEYS | LABELS | OTHER_CRAFT | TRAJECTORY_MASK;
+
+    private static double finite(double value, double fallback) {
+
+        return Double.isFinite(value) ? value : fallback;
+    }
 
     public boolean shows(int layer) {
 
@@ -89,11 +98,6 @@ public record HoloSettings(String mode, String framing, String category, UUID cr
                 Math.clamp(finite(margin, 1.25), 1.05, 3), Math.clamp(finite(height, .7), .16, .7),
                 finite(rotation, 0) % 360, Math.clamp(finite(markerSize, 1), .25, 3),
                 layersWithTrajectories(trajectories()) & LAYER_MASK, locked, Math.clamp(finite(response, 1.2), .1, 10));
-    }
-
-    private static double finite(double value, double fallback) {
-
-        return Double.isFinite(value) ? value : fallback;
     }
 
     public enum Trajectories {

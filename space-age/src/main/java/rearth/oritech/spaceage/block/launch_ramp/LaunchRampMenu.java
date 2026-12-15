@@ -197,7 +197,8 @@ public class LaunchRampMenu extends RocketAssemblerMenu {
         var rocket = getRocket();
         if (ramp == null || rocket == null) return;
         var current = ramp.createPreview(viewingSaved);
-        if (current != null && current.getRocketId().equals(rocket.getRocketId())) ramp.savePlan(player, rocket.getRocketId(), plan);
+        if (current != null && current.getRocketId().equals(rocket.getRocketId()))
+            ramp.savePlan(player, rocket.getRocketId(), plan);
     }
 
     @Override
@@ -214,12 +215,12 @@ public class LaunchRampMenu extends RocketAssemblerMenu {
     }
 
     /**
-     * @param outcome     ordinal of {@link Outcome}
-     * @param owner       name of the player who saved the plan, empty without one
-     * @param planMatches whether the saved plan was made for the inserted pattern
-     * @param hasPlan whether this block owns a stored program, independently of its physical slot
-     * @param planName stored program name
-     * @param patternName stored design name
+     * @param outcome      ordinal of {@link Outcome}
+     * @param owner        name of the player who saved the plan, empty without one
+     * @param planMatches  whether the saved plan was made for the inserted pattern
+     * @param hasPlan      whether this block owns a stored program, independently of its physical slot
+     * @param planName     stored program name
+     * @param patternName  stored design name
      * @param viewingSaved whether the editor uses the stored design instead of the inserted item
      */
     public record Status(long lastSpeed, int outcome, String owner, boolean planMatches, boolean hasPlan,

@@ -38,6 +38,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AsteroidGeneratorTest {
 
+    private static Type type(String block) {
+
+        return new Type(new IntRange(50, 50), List.of(new Material(Identifier.parse(block), 1)), 0);
+    }
+
+    private static Field field(TypeSelection selection) {
+
+        return new Field(new Layout(LayoutType.CLOUD, new Point(100, 200), 1_000, 0, 1, 1, new Distance(0, 0)),
+                new IntRange(60, 60), List.of(new WeightedType(OritechSpaceAge.id("a"), 1), new WeightedType(OritechSpaceAge.id("b"), 1)),
+                Optional.of(new Grouping(new IntRange(2, 2), 0, selection)));
+    }
+
+    private static Object encode(List<SimulatedObject> objects) {
+
+        return SimulatedObject.CODEC.listOf().encodeStart(NbtOps.INSTANCE, objects).getOrThrow();
+    }
+
+    private static SpaceSimulation.SpaceObjectData data(SimulatedObject object) {
+
+        return new SpaceSimulation.SpaceObjectData(object.id, object.type, object.currentPosition.x, object.currentPosition.y,
+                0, 0, object.radius, 0, 0, object.currentState, object.name, List.of(), object.surveyHalfAngle);
+    }
+
     @Test
     void bundledDefinitionsGenerateRepeatableResourceRichAsteroidsInsideTheirRegions() {
 
@@ -78,7 +101,8 @@ class AsteroidGeneratorTest {
                 groups.computeIfAbsent(key, ignored -> new HashSet<>()).add(asteroid.materials.getFirst().block());
             }
             assertEquals(2, groups.size());
-            if (selection == TypeSelection.PER_GROUP) assertTrue(groups.values().stream().allMatch(set -> set.size() == 1));
+            if (selection == TypeSelection.PER_GROUP)
+                assertTrue(groups.values().stream().allMatch(set -> set.size() == 1));
             else assertTrue(groups.values().stream().anyMatch(set -> set.size() == 2));
         }
     }
@@ -122,28 +146,5 @@ class AsteroidGeneratorTest {
         assertEquals(simulation.truth(), loaded.truth());
         assertEquals(simulation.id(), loaded.id());
         assertTrue(loaded.earthKnowledge.precise(target.id()));
-    }
-
-    private static Type type(String block) {
-
-        return new Type(new IntRange(50, 50), List.of(new Material(Identifier.parse(block), 1)), 0);
-    }
-
-    private static Field field(TypeSelection selection) {
-
-        return new Field(new Layout(LayoutType.CLOUD, new Point(100, 200), 1_000, 0, 1, 1, new Distance(0, 0)),
-                new IntRange(60, 60), List.of(new WeightedType(OritechSpaceAge.id("a"), 1), new WeightedType(OritechSpaceAge.id("b"), 1)),
-                Optional.of(new Grouping(new IntRange(2, 2), 0, selection)));
-    }
-
-    private static Object encode(List<SimulatedObject> objects) {
-
-        return SimulatedObject.CODEC.listOf().encodeStart(NbtOps.INSTANCE, objects).getOrThrow();
-    }
-
-    private static SpaceSimulation.SpaceObjectData data(SimulatedObject object) {
-
-        return new SpaceSimulation.SpaceObjectData(object.id, object.type, object.currentPosition.x, object.currentPosition.y,
-                0, 0, object.radius, 0, 0, object.currentState, object.name, List.of(), object.surveyHalfAngle);
     }
 }

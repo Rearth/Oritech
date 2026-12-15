@@ -168,7 +168,9 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
         return true;
     }
 
-    /** The source owns which saved plan and simulation are shown in its editor. */
+    /**
+     * The source owns which saved plan and simulation are shown in its editor.
+     */
     public SpaceSimulation.FlightPlannerSnapshot createFlightPlannerSnapshot(ServerPlayer player) {
 
         return SpaceSimulationSavedData.getForPlayer(player)

@@ -27,6 +27,33 @@ public final class DroneVehicleRenderer<R extends EntityRenderState & GeoRenderS
         shadowRadius = .55f;
     }
 
+    public static void tiltPilot(RenderPlayerEvent.Pre<?> event) {
+
+        var state = event.getRenderState();
+        var level = Minecraft.getInstance().level;
+        var pilot = level == null ? null : level.getEntity(state.id);
+        if (pilot == null || !(pilot.getVehicle() instanceof DroneVehicleEntity drone)) return;
+
+        var partial = state.partialTick;
+        var yaw = drone.getYRot(partial);
+        // Keep the head free to turn as the body follows the seat.
+        state.yRot = Mth.clamp(Mth.wrapDegrees(state.yRot + state.bodyRot - yaw), -85, 85);
+        state.bodyRot = yaw;
+
+        // Player submission starts in world axes. Rotate around the same point as the drone.
+        var rotation = tilt(drone.getXRot(partial), drone.getBank(partial))
+                .rotateY(yaw * Mth.DEG_TO_RAD).premul(Axis.YP.rotationDegrees(-yaw));
+        var pivotX = (float) (Mth.lerp((double) partial, drone.xOld, drone.getX()) - state.x);
+        var pivotY = (float) (Mth.lerp((double) partial, drone.yOld, drone.getY()) - state.y) + TILT_PIVOT;
+        var pivotZ = (float) (Mth.lerp((double) partial, drone.zOld, drone.getZ()) - state.z);
+        event.getPoseStack().rotateAround(rotation, pivotX, pivotY, pivotZ);
+    }
+
+    private static Quaternionf tilt(float pitch, float bank) {
+
+        return Axis.ZP.rotationDegrees(bank).rotateX(pitch * Mth.DEG_TO_RAD);
+    }
+
     @Override
     public void addRenderData(DroneVehicleEntity drone, Void related, R state, float partialTick) {
 
@@ -51,30 +78,5 @@ public final class DroneVehicleRenderer<R extends EntityRenderState & GeoRenderS
     protected AABB getBoundingBoxForCulling(DroneVehicleEntity drone) {
 
         return super.getBoundingBoxForCulling(drone).inflate(.7, .3, .7);
-    }
-
-    public static void tiltPilot(RenderPlayerEvent.Pre<?> event) {
-
-        var state = event.getRenderState();
-        var level = Minecraft.getInstance().level;
-        var pilot = level == null ? null : level.getEntity(state.id);
-        if (pilot == null || !(pilot.getVehicle() instanceof DroneVehicleEntity drone)) return;
-
-        var partial = state.partialTick;
-        var yaw = drone.getYRot(partial);
-        // Keep the head free to turn as the body follows the seat.
-        state.yRot = Mth.clamp(Mth.wrapDegrees(state.yRot + state.bodyRot - yaw), -85, 85);
-        state.bodyRot = yaw;
-
-        // Player submission starts in world axes. Rotate around the same point as the drone.
-        var rotation = tilt(drone.getXRot(partial), drone.getBank(partial))
-                .rotateY(yaw * Mth.DEG_TO_RAD).premul(Axis.YP.rotationDegrees(-yaw));
-        var pivot = (float) (Mth.lerp((double) partial, drone.yOld, drone.getY()) - state.y) + TILT_PIVOT;
-        event.getPoseStack().rotateAround(rotation, 0, pivot, 0);
-    }
-
-    private static Quaternionf tilt(float pitch, float bank) {
-
-        return Axis.ZP.rotationDegrees(bank).rotateX(pitch * Mth.DEG_TO_RAD);
     }
 }

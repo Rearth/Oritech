@@ -600,7 +600,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null || !action.addons().isEmpty()) return;
         var addon = SpaceSimulation.ActionAddon.create(action.type() == SpaceSimulation.ActionType.MAINTAIN_POSITION ? SpaceSimulation.ActionAddonType.DURATION
                 : action.type().stationKeeping() ? SpaceSimulation.ActionAddonType.LOW_RF
-                : SpaceSimulation.ActionAddonType.DISTANCE_FROM_TARGET);
+                  : SpaceSimulation.ActionAddonType.DISTANCE_FROM_TARGET);
         replaceAction(branchId, actionId, action.withAddons(List.of(addon)), rocket);
         addonAction = actionId;
         addonOriginal = null;

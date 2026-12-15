@@ -19,14 +19,13 @@ import java.util.UUID;
  */
 public final class FleetViewPreferences {
 
-    public static final FleetCategories CATEGORIES = categories();
+    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("oritech-space-age-collapsed-craft.txt");
+    private static final Set<UUID> COLLAPSED = load();
+    private static final Path SUN_FILE = FMLPaths.CONFIGDIR.get().resolve("oritech-space-age-show-sun.txt");
     private static UUID categorySystem;
     private static FleetCategories.Saved pendingCategories;
     private static int pendingCategoryMenu = -1;
-    private static final Path FILE = FMLPaths.CONFIGDIR.get().resolve("oritech-space-age-collapsed-craft.txt");
-    private static final Set<UUID> COLLAPSED = load();
-
-    private static final Path SUN_FILE = FMLPaths.CONFIGDIR.get().resolve("oritech-space-age-show-sun.txt");
+    public static final FleetCategories CATEGORIES = categories();
     private static boolean showSun = loadSun();
 
     private FleetViewPreferences() {
@@ -50,7 +49,8 @@ public final class FleetViewPreferences {
         var player = Minecraft.getInstance().player;
         // Ignore older polls/acks while our latest edit is still travelling to the server.
         if (system.equals(categorySystem) && pendingCategories != null && player != null
-                && player.containerMenu.containerId == pendingCategoryMenu && !pendingCategories.equals(saved)) return false;
+                && player.containerMenu.containerId == pendingCategoryMenu && !pendingCategories.equals(saved))
+            return false;
         pendingCategories = null;
         var changed = !system.equals(categorySystem) || !CATEGORIES.saved().equals(saved);
         categorySystem = system;

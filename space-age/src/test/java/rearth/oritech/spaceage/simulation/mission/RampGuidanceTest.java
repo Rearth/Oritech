@@ -32,6 +32,30 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RampGuidanceTest {
 
+    private static ActiveRocketData ionSatellite() {
+
+        var id = new UUID(103, 1);
+        var segment = new StaticRocketSegment(id, Set.of(
+                new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()),
+                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ANTENNA.get().defaultBlockState())),
+                Map.of(), 5, 1, 100_000, 0);
+        var rocket = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(0, 100_000, 0, Set.of())));
+        rocket.setLaunchPosition(new BlockPos(15, 65, 7));
+        return rocket;
+    }
+
+    private static FlightPlanAction navigation(int slot) {
+
+        return FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID).withOrbit(OrbitBand.LOW)
+                .withService(new ServiceSettings(0, 0, slot));
+    }
+
+    private static FlightPlan program(FlightPlanAction action) {
+
+        var plan = FlightPlan.empty();
+        return plan.withBranches(List.of(plan.root().withActions(List.of(action))));
+    }
+
     @Test
     void acceptedRampTransfersFinishWithTheSameResourcesAsTheirForecasts() {
 
@@ -147,30 +171,6 @@ class RampGuidanceTest {
         assertEquals(4, resolved.currentAction().service().slot());
         assertFalse(LaunchSpeedRules.valid(resolved, rocket, snapshot.objects(), 7_000, List.of(), List.of()),
                 "This actual available slot is not flyable; the ramp must use its fallback instead of starting a blocked mission");
-    }
-
-    private static ActiveRocketData ionSatellite() {
-
-        var id = new UUID(103, 1);
-        var segment = new StaticRocketSegment(id, Set.of(
-                new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ANTENNA.get().defaultBlockState())),
-                Map.of(), 5, 1, 100_000, 0);
-        var rocket = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(0, 100_000, 0, Set.of())));
-        rocket.setLaunchPosition(new BlockPos(15, 65, 7));
-        return rocket;
-    }
-
-    private static FlightPlanAction navigation(int slot) {
-
-        return FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID).withOrbit(OrbitBand.LOW)
-                .withService(new ServiceSettings(0, 0, slot));
-    }
-
-    private static FlightPlan program(FlightPlanAction action) {
-
-        var plan = FlightPlan.empty();
-        return plan.withBranches(List.of(plan.root().withActions(List.of(action))));
     }
 
 }

@@ -272,10 +272,6 @@ public final class SpaceBalance {
         return slot;
     }
 
-    /** Current placements and promised destinations share the same slot allocation in previews and launches. */
-    public record OrbitSlot(UUID body, OrbitBand orbit, int slot) {
-    }
-
     public static FlightPlan resolveOrbitSlots(FlightPlan plan, List<OrbitSlot> occupied) {
 
         var used = new HashSet<>(occupied);
@@ -314,5 +310,11 @@ public final class SpaceBalance {
             case HIGH -> HIGH_ORBIT_SLOTS;
             default -> 0;
         };
+    }
+
+    /**
+     * Current placements and promised destinations share the same slot allocation in previews and launches.
+     */
+    public record OrbitSlot(UUID body, OrbitBand orbit, int slot) {
     }
 }

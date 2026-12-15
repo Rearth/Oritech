@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "oritech:item/processing_unit"
+    "layer0": "oritech_space_age:item/mission_card"
   }
 }

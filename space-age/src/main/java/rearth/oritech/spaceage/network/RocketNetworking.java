@@ -227,17 +227,6 @@ public final class RocketNetworking {
         rocket.setModelChoice(payload.model());
     }
 
-    public record SelectSpacecraftModel(BlockPos position, UUID rocketId, SpacecraftModel model) implements CustomPacketPayload {
-
-        public static final Type<SelectSpacecraftModel> TYPE = new Type<>(OritechSpaceAge.id("select_spacecraft_model"));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-
-            return TYPE;
-        }
-    }
-
     private static void launchRocket(LaunchRocketPayload payload, IPayloadContext context) {
 
         var player = context.player();
@@ -253,6 +242,18 @@ public final class RocketNetworking {
             serverPlayer.closeContainer();
         } else {
             serverPlayer.sendOverlayMessage(Component.translatable("message.oritech_space_age.rocket_invalid"));
+        }
+    }
+
+    public record SelectSpacecraftModel(BlockPos position, UUID rocketId,
+                                        SpacecraftModel model) implements CustomPacketPayload {
+
+        public static final Type<SelectSpacecraftModel> TYPE = new Type<>(OritechSpaceAge.id("select_spacecraft_model"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+
+            return TYPE;
         }
     }
 

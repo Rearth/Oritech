@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** Limit overlapping hologram markers in projected space. */
+/**
+ * Limit overlapping hologram markers in projected space.
+ */
 final class HoloObjectGroups {
 
     static final double RADIUS = .16;
@@ -20,6 +22,37 @@ final class HoloObjectGroups {
             .thenComparingDouble(contact -> contact.point().y()).thenComparing(Contact::id);
     private static final Comparator<Contact> PREFERENCE = Comparator.comparingInt(Contact::priority).reversed().thenComparing(Contact::id);
     private Set<UUID> previousHidden = Set.of();
+
+    private static Set<UUID> representatives(List<Contact> nearby) {
+
+        nearby.sort(PREFERENCE);
+        var kept = new HashSet<UUID>();
+        var kinds = new HashSet<ObjectType>();
+        var appearances = new HashSet<BlockState>();
+        for (var contact : nearby) {
+            if (contact.priority() == 0) break;
+            kept.add(contact.id());
+            kinds.add(contact.type());
+            appearances.add(contact.appearance());
+            if (kept.size() == LIMIT) return kept;
+        }
+        for (var contact : nearby) {
+            if (!kinds.add(contact.type())) continue;
+            kept.add(contact.id());
+            appearances.add(contact.appearance());
+            if (kept.size() == LIMIT) return kept;
+        }
+        for (var contact : nearby) {
+            if (!appearances.add(contact.appearance())) continue;
+            kept.add(contact.id());
+            if (kept.size() == LIMIT) return kept;
+        }
+        for (var contact : nearby) {
+            kept.add(contact.id());
+            if (kept.size() == LIMIT) break;
+        }
+        return kept;
+    }
 
     Set<UUID> hidden(List<Contact> contacts, double radius) {
 
@@ -55,37 +88,6 @@ final class HoloObjectGroups {
         }
         previousHidden = hidden;
         return hidden;
-    }
-
-    private static Set<UUID> representatives(List<Contact> nearby) {
-
-        nearby.sort(PREFERENCE);
-        var kept = new HashSet<UUID>();
-        var kinds = new HashSet<ObjectType>();
-        var appearances = new HashSet<BlockState>();
-        for (var contact : nearby) {
-            if (contact.priority() == 0) break;
-            kept.add(contact.id());
-            kinds.add(contact.type());
-            appearances.add(contact.appearance());
-            if (kept.size() == LIMIT) return kept;
-        }
-        for (var contact : nearby) {
-            if (!kinds.add(contact.type())) continue;
-            kept.add(contact.id());
-            appearances.add(contact.appearance());
-            if (kept.size() == LIMIT) return kept;
-        }
-        for (var contact : nearby) {
-            if (!appearances.add(contact.appearance())) continue;
-            kept.add(contact.id());
-            if (kept.size() == LIMIT) return kept;
-        }
-        for (var contact : nearby) {
-            kept.add(contact.id());
-            if (kept.size() == LIMIT) break;
-        }
-        return kept;
     }
 
     record Contact(UUID id, ObjectType type, BlockState appearance, Point point, int priority) {

@@ -52,7 +52,8 @@ simulation rules in previews and missions. Exposed couplings also serve as docki
 Docking preserves separate rocket identities. Station machines process visitor Cargo pairs
 in place; optional Dock/Undock exchanges supply or collect whole pairs, fuel and RF.
 
-Ordinary blocks land freshly placed without NBT or contents. Current physical product blocks and controller names survive; energy/fluid storage resets.
+Ordinary blocks land freshly placed without NBT or contents. Current physical product blocks and controller names
+survive; energy/fluid storage resets.
 Dock/Undock can exchange whole Cargo pairs and finite fuel/RF pools instantly.
 
 Navigate To supports an Altitude abort with At or above / At or below options,
@@ -81,7 +82,8 @@ cube brings the cube back intact.
 A particle launch ramp hit by an accelerator particle launches cube-sats straight up with the particle's
 speed as starting velocity (by default a tenth of the particle speed in m/s, see `launchSpeedFactor`).
 There is no launch-speed cap. Cubes then slow down against Earth's gravity like any coasting craft; at least
-`orbitVelocity` is needed to coast up to low Earth orbit. The pattern slot on the ramp's first tab holds the cube its plan is made for; the plan applies to every cube with the same layout and belongs to the last player
+`orbitVelocity` is needed to coast up to low Earth orbit. The pattern slot on the ramp's first tab holds the cube its
+plan is made for; the plan applies to every cube with the same layout and belongs to the last player
 who saved it. The planner suggests sampled working particle speeds; its sampling horizon does not limit the speeds
 you can preview or launch. Cubes without a matching
 plan, or which can't fly the first leg, stay in low Earth orbit if fast enough and otherwise fall back next

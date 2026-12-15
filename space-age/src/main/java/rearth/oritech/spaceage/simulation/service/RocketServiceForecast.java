@@ -46,7 +46,7 @@ public final class RocketServiceForecast {
         var freight = target == craft && partner != null ? snapshot(partner) : null;
         Function<UUID, ActiveRocketData> sources = id -> id.equals(visitor.getRocketId()) ? visitor
                 : id.equals(machines.getRocketId()) ? machines
-                : freight != null && id.equals(freight.getRocketId()) ? freight : null;
+                  : freight != null && id.equals(freight.getRocketId()) ? freight : null;
         var pending = pass != null && pass.action().equals(action.id()) ? new ArrayList<>(pass.pending())
                 : new ArrayList<>(PhysicalCrafting.candidates(visitor, machines, freight, settings, context.recipes));
         var existing = machines.getDynamicSegments().values().stream().flatMap(r -> r.crafters.values().stream())

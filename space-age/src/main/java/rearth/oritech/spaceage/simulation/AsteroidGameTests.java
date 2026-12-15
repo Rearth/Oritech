@@ -2,7 +2,9 @@ package rearth.oritech.spaceage.simulation;
 
 import net.minecraft.core.BlockPos;
 import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
+
 import java.util.UUID;
+
 import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -47,7 +49,7 @@ public final class AsteroidGameTests {
         var expected = AsteroidGenerator.generate(AsteroidGenerator.seed(server.overworld().getSeed(), owner), definitions)
                 .stream().map(object -> object.id).collect(Collectors.toSet());
         var actual = simulation.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID
-                || object.type() == SpaceObjects.ObjectType.SURVEY_REGION).map(SpaceSimulation.SpaceObjectData::id)
+                        || object.type() == SpaceObjects.ObjectType.SURVEY_REGION).map(SpaceSimulation.SpaceObjectData::id)
                 .collect(Collectors.toSet());
         test.assertTrue(expected.equals(actual), "Player systems use the server's registry definitions and world seed");
         test.succeed();

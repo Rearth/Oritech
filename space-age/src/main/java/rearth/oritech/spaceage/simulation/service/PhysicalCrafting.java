@@ -27,6 +27,8 @@ import java.util.function.Function;
  */
 public final class PhysicalCrafting {
 
+    public static final int INDUSTRIAL_RF = 12_000;
+
     private PhysicalCrafting() {
     }
 
@@ -90,8 +92,6 @@ public final class PhysicalCrafting {
                 RocketLayout.state(source, pair.controller().segment(), pair.right()), recipes);
     }
 
-    public static final int INDUSTRIAL_RF = 12_000;
-
     public static int industrialTicks(int basicTicks) {
 
         // Basic recipes take 125% of their original time, industrial recipes take 50%.
@@ -118,7 +118,8 @@ public final class PhysicalCrafting {
         var controller = RocketProcessingService.controller(machines, machine);
         if (controller == null) return "module_missing";
         var parallel = industrial(machines, machine);
-        if (!controller.jobs.isEmpty() && (!parallel || !controller.nextJob().operator().equals(operator))) return "module_busy";
+        if (!controller.jobs.isEmpty() && (!parallel || !controller.nextJob().operator().equals(operator)))
+            return "module_busy";
         if (RocketLayout.busy(source, pair)) return "module_busy";
         var match = match(source, pair, recipes);
         if (!match.valid()) return match.issue();

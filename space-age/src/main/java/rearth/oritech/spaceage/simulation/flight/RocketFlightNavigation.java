@@ -223,10 +223,12 @@ final class RocketFlightNavigation {
         for (int part = 1; part <= 32; part++) {
             var low = event.seconds() * (part - 1) / 32;
             var high = event.seconds() * part / 32;
-            if (!addon.type().altitudeReached(altitudeAt(craft, target, plan, event, acceleration, high), addon.value())) continue;
+            if (!addon.type().altitudeReached(altitudeAt(craft, target, plan, event, acceleration, high), addon.value()))
+                continue;
             for (int iteration = 0; iteration < 40; iteration++) {
                 var seconds = (low + high) / 2;
-                if (addon.type().altitudeReached(altitudeAt(craft, target, plan, event, acceleration, seconds), addon.value())) high = seconds;
+                if (addon.type().altitudeReached(altitudeAt(craft, target, plan, event, acceleration, seconds), addon.value()))
+                    high = seconds;
                 else low = seconds;
             }
             return high;
@@ -268,7 +270,8 @@ final class RocketFlightNavigation {
             case TIME_BEFORE_ARRIVAL ->
                     Math.max(0, transferPlan.transfer.duration() - (craft.time - transferPlan.startTime));
             case DESIRED_UNCERTAINTY -> AsteroidImpactRules.landingUncertaintyBlocks(distance);
-            case ALTITUDE_BELOW, ALTITUDE_ABOVE -> altitude(context.objects.get(action.targetId()), craft.x, craft.y, craft.time);
+            case ALTITUDE_BELOW, ALTITUDE_ABOVE ->
+                    altitude(context.objects.get(action.targetId()), craft.x, craft.y, craft.time);
             case LOW_RF, LOW_FUEL, DURATION -> Double.POSITIVE_INFINITY;
         };
         var reached = addon.type().isAltitude() ? addon.type().altitudeReached(actual, addon.value()) : actual <= addon.value() + 1e-7;

@@ -7,6 +7,7 @@ import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -33,8 +34,26 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         super(registries, output);
     }
 
+    private void cornSeedRecipe(SpaceAgeItems.CornItems corn, Item ingredient) {
+
+        var baseSeed = corn == SpaceAgeItems.CORN_TALL ? Items.WHEAT_SEEDS : SpaceAgeItems.CORN_TALL.seeds().get();
+        shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
+                .unlockedBy("has_base_seed", has(baseSeed)).save(output);
+    }
+
     @Override
     protected void buildRecipes() {
+
+        shaped(RecipeCategory.MISC, SpaceAgeBlocks.STABLE_FARMLAND, 4)
+                .pattern("dbd").pattern("cfc").pattern("dbd")
+                .define('d', Blocks.DIRT).define('b', ItemContent.BIOMASS)
+                .define('c', Items.COPPER_INGOT).define('f', Items.BONE_MEAL)
+                .unlockedBy("has_biomass", has(ItemContent.BIOMASS)).save(output);
+
+        cornSeedRecipe(SpaceAgeItems.CORN_TALL, Items.WHEAT_SEEDS);
+        cornSeedRecipe(SpaceAgeItems.CORN_RED, Items.BEETROOT_SEEDS);
+        cornSeedRecipe(SpaceAgeItems.CORN_GOLDEN, Items.GOLD_NUGGET);
+        cornSeedRecipe(SpaceAgeItems.CORN_ASTRAL, Items.AMETHYST_SHARD);
 
         // Same layout as the Oritech placer and destroyer, built around a placer.
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.ROBOT_ARM)

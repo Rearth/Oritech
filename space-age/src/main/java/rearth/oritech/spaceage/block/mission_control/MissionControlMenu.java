@@ -58,6 +58,15 @@ public class MissionControlMenu extends RocketAssemblerMenu {
         super(SpaceAgeMenus.MISSION_CONTROL.get(), id, pos);
     }
 
+    private static boolean sameFleetStructure(List<MissionNetworking.FleetEntry> current,
+                                              List<MissionNetworking.FleetEntry> updated) {
+
+        if (current.size() != updated.size()) return false;
+        var dismissible = new HashMap<UUID, Boolean>();
+        current.forEach(entry -> dismissible.put(entry.id(), entry.dismissible()));
+        return updated.stream().allMatch(entry -> Objects.equals(dismissible.get(entry.id()), entry.dismissible()));
+    }
+
     public void receiveFleet(MissionNetworking.FleetPayload payload, long worldTick) {
 
         // An empty first fleet still contains the solar system, even without powered antennas.
@@ -73,15 +82,6 @@ public class MissionControlMenu extends RocketAssemblerMenu {
         receivedWorldTick = worldTick;
         fleetSnapshot = new SpaceSimulation.FlightPlannerSnapshot(payload.system(), new UUID(0, 0), payload.objects(),
                 FlightPlan.empty(), payload.stations());
-    }
-
-    private static boolean sameFleetStructure(List<MissionNetworking.FleetEntry> current,
-                                              List<MissionNetworking.FleetEntry> updated) {
-
-        if (current.size() != updated.size()) return false;
-        var dismissible = new HashMap<UUID, Boolean>();
-        current.forEach(entry -> dismissible.put(entry.id(), entry.dismissible()));
-        return updated.stream().allMatch(entry -> Objects.equals(dismissible.get(entry.id()), entry.dismissible()));
     }
 
     public boolean updateMission(MissionState.Telemetry telemetry, boolean commandsAvailable) {

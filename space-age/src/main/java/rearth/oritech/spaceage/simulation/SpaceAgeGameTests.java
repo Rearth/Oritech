@@ -40,6 +40,8 @@ import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
+import rearth.oritech.spaceage.block.basic.CornGameTests;
+import rearth.oritech.spaceage.block.basic.CornCropBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
@@ -48,6 +50,7 @@ import rearth.oritech.spaceage.block.hologram.HoloGameTests;
 import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
 import rearth.oritech.spaceage.block.mission_control.MissionControlMenu;
 import rearth.oritech.spaceage.block.robot_arm.RobotGameTests;
+import rearth.oritech.spaceage.entity.AlienDeityGameTests;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyGameTests;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
@@ -94,7 +97,9 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
-/** Registers the addon GameTests and hosts the scenarios that span multiple systems. */
+/**
+ * Registers the addon GameTests and hosts the scenarios that span multiple systems.
+ */
 public final class SpaceAgeGameTests {
 
     public static final DeferredRegister<Consumer<GameTestHelper>> FUNCTIONS =
@@ -108,6 +113,9 @@ public final class SpaceAgeGameTests {
     static {
         // Datapack content and asteroid worlds
         FUNCTIONS.register("content", () -> SpaceAgeGameTests::content);
+        FUNCTIONS.register("stable_farmland", () -> SpaceAgeGameTests::stableFarmland);
+        FUNCTIONS.register("corn_worldgen", () -> CornGameTests::worldgen);
+        FUNCTIONS.register("corn_growth_and_harvest", () -> CornGameTests::growthAndHarvest);
         FUNCTIONS.register("asteroid_generation", () -> AsteroidGameTests::generation);
         FUNCTIONS.register("asteroid_motion", () -> AsteroidMotionGameTests::motion);
         FUNCTIONS.register("dense_mining", () -> AsteroidGameTests::denseMining);
@@ -131,6 +139,8 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("space_power", () -> SpacePowerGameTests::power);
 
         // Workshop and display blocks
+        FUNCTIONS.register("alien_combat", () -> AlienDeityGameTests::combat);
+        FUNCTIONS.register("robot_restraint", () -> RobotGameTests::restraint);
         FUNCTIONS.register("robot_playback", () -> RobotGameTests::playback);
         FUNCTIONS.register("robot_tools", () -> RobotGameTests::toolsAndDoors);
         FUNCTIONS.register("robot_bonemeal", () -> RobotGameTests::bonemeal);
@@ -146,16 +156,47 @@ public final class SpaceAgeGameTests {
         var environment = event.registerEnvironment(OritechSpaceAge.id("hardware"));
         var emptyStructure = Identifier.parse("minecraft:empty");
         var standard = new TestData<>(environment, emptyStructure, 20, 1, true);
+        var deity = new TestData<>(event.registerEnvironment(OritechSpaceAge.id("deity")), emptyStructure, 20, 1, true);
         var extended = new TestData<>(environment, emptyStructure, 6000, 1, true);
 
         for (var function : FUNCTIONS.getEntries()) {
             var id = function.getId();
             var info = EXTENDED_TESTS.contains(id.getPath()) ? extended : standard;
+            if (id.getPath().equals("alien_combat") || id.getPath().equals("robot_restraint")) info = deity;
             event.registerTest(id, new FunctionGameTestInstance(function.getKey(), info));
         }
     }
 
     // Datapack content
+
+    private static void stableFarmland(GameTestHelper test) {
+
+        var level = test.getLevel();
+        var soil = new BlockPos(2, 1, 2);
+        var pos = test.absolutePos(soil);
+        var plant = soil.above();
+        var farmland = SpaceAgeBlocks.STABLE_FARMLAND.get();
+        test.setBlock(soil, farmland);
+        var state = level.getBlockState(pos);
+        test.assertTrue(state.isRandomlyTicking(), "Stable farmland needs random ticks");
+        for (var tick = 0; tick < 10; tick++) level.getBlockState(pos).randomTick(level, pos, level.getRandom());
+        test.assertBlockPresent(farmland, soil);
+        test.assertBlockProperty(soil, BlockStateProperties.MOISTURE, 7);
+
+        test.setBlock(plant, Blocks.WHEAT);
+        test.assertTrue(level.getBlockState(pos.above()).canSurvive(level, pos.above()), "Wheat must grow on stable farmland");
+        state.randomTick(level, pos, level.getRandom());
+        test.assertBlockProperty(plant, BlockStateProperties.AGE_7, 1);
+
+        var corn = SpaceAgeBlocks.CORN_GOLDEN.get();
+        test.setBlock(plant, corn.defaultBlockState().setValue(CornCropBlock.ROTATION, 1));
+        for (var tick = 0; tick <= CornCropBlock.RIPE_AGE; tick++) state.randomTick(level, pos, level.getRandom());
+        for (var section = 0; section < corn.matureHeight(); section++) {
+            test.assertBlockProperty(plant.above(section), CornCropBlock.AGE, CornCropBlock.RIPE_AGE);
+            test.assertBlockProperty(plant.above(section), CornCropBlock.ROTATION, 1);
+        }
+        test.succeed();
+    }
 
     private static void content(GameTestHelper test) {
 

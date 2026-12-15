@@ -32,17 +32,20 @@ import net.neoforged.neoforge.transfer.item.ItemResource;
 import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.block.base.block.MultiblockMachine;
 import rearth.oritech.block.blocks.pipes.GenericPipeBlock;
+import rearth.oritech.block.blocks.processing.MachineCoreBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Action;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Kind;
 import rearth.oritech.spaceage.block.robot_arm.RobotProgram.Match;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
+import rearth.oritech.spaceage.init.SpaceAgeEntityTypes;
 import rearth.oritech.spaceage.init.SpaceAgeComponents;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.util.CollisionShapes;
 import rearth.oritech.util.Geometry;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -53,6 +56,82 @@ import java.util.UUID;
 public final class RobotGameTests {
 
     private RobotGameTests() {
+    }
+
+    public static void restraint(GameTestHelper test) {
+
+        var level = test.getLevel();
+        var deity = test.spawn(SpaceAgeEntityTypes.ALIEN_DEITY.get(), 5, 30, 5);
+        test.assertTrue(deity.isPersistenceRequired() && deity.friendliness() == 50, "Persistent and neutral at spawn");
+        var placed = new ArrayList<BlockPos>();
+        var player = recordingPlayer(level);
+        try {
+            var card = new ItemStack(SpaceAgeItems.ACTION_CARD.get());
+            player.setItemInHand(InteractionHand.MAIN_HAND, card);
+            ActionCardItem.target(player, InteractionHand.MAIN_HAND, deity);
+            var program = card.get(SpaceAgeComponents.ROBOT_PROGRAM.get());
+            test.assertTrue(program.actions().getFirst().deity().orElseThrow().equals(deity.getUUID()), "Card targets this individual");
+            var distant = deity.blockPosition().above(12).east(32);
+            test.assertTrue(deity.restraint.claim(distant, true) >= 0, "A chain reaches a deity 32 blocks away");
+            deity.restraint.release(distant);
+            test.assertTrue(deity.restraint.claim(distant.east(6), true) < 0, "A chain cannot reach beyond the armor");
+            var arms = new RobotArmBlockEntity[4];
+            for (int i = 0; i < arms.length; i++) {
+                var pos = test.absolutePos(new BlockPos(2 + 6 * (i % 2), 33, 2 + 6 * (i / 2)));
+                var state = SpaceAgeBlocks.ROBOT_ARM.get().defaultBlockState();
+                placed.add(pos);
+                level.setBlock(pos, state, 3);
+                var arm = (RobotArmBlockEntity) level.getBlockEntity(pos);
+                arms[i] = arm;
+                for (var offset : arm.getCorePositions()) {
+                    var core = pos.offset(Geometry.rotatePosition(offset, arm.getFacingForMultiblock()));
+                    placed.add(core);
+                    level.setBlock(core, BlockContent.MACHINE_CORE_1.get().defaultBlockState(), 3);
+                }
+                test.assertTrue(arm.initMultiblock(state), "Arm assembles");
+                arm.energyStorage.set(100_000);
+                if (i == 0) {
+                    arm.inventory.set(0, ItemResource.of(card), 1);
+                    test.assertTrue(arm.loadCard() && arm.restart(), "Load restraint program");
+                } else {
+                    var hit = new BlockHitResult(pos.getCenter(), Direction.UP, pos, false);
+                    player.gameMode.useItemOn(player, level, card, InteractionHand.MAIN_HAND, hit);
+                    test.assertTrue(arm.running && arm.program.equals(program), "Click starts containment immediately");
+                    test.assertTrue(program.equals(card.get(SpaceAgeComponents.ROBOT_PROGRAM.get())), "Card remains reusable");
+                }
+                arm.repeat = true;
+                tick(arm, 1);
+                test.assertTrue(deity.restraint.count() == i, "Approach reserves without holding");
+                tick(arm, 30);
+                test.assertTrue(deity.restraint.count() == i + 1, "Each arm secures a distinct grip");
+            }
+            var arm = arms[0];
+            var power = arm.energyStorage.getAmountAsInt();
+            tick(arm, 1);
+            test.assertTrue(arm.energyStorage.getAmountAsInt() < power, "Holding consumes energy");
+            arm.energyStorage.set(0);
+            tick(arm, 1);
+            test.assertTrue(deity.restraint.count() == 3, "Unpowered arm releases");
+            arm.energyStorage.set(100_000);
+            tick(arm, 32);
+            test.assertTrue(deity.restraint.count() == 4, "Repeat reacquires");
+            // Same direct destruction path as the deity's beam.
+            for (int i = 0; i < 2; i++) {
+                var cores = List.copyOf(arms[i].getConnectedCores());
+                var hit = i == 0 ? arms[i].getBlockPos() : cores.getFirst();
+                test.assertTrue(level.destroyBlock(hit, false, deity), "Beam removes the struck block");
+                for (var core : cores) {
+                    if (!core.equals(hit))
+                        test.assertTrue(!level.getBlockState(core).getValue(MachineCoreBlock.USED), "Surviving cores become visible");
+                }
+            }
+            test.assertTrue(!level.getBlockState(arms[1].getBlockPos()).getValue(MultiblockMachine.ASSEMBLED), "Core hit disassembles arm");
+            test.succeed();
+        } finally {
+            deity.discard();
+            for (var pos : placed) level.removeBlock(pos, false);
+            player.getTextFilter().leave();
+        }
     }
 
     public static void playback(GameTestHelper test) {

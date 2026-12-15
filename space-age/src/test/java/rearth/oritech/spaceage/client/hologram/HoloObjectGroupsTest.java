@@ -16,6 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HoloObjectGroupsTest {
 
+    private static Contact contact(int id, double x) {
+
+        return contact(id, ObjectType.ASTEROID, Blocks.STONE.defaultBlockState(), x, 0);
+    }
+
+    private static Contact contact(int id, ObjectType type, BlockState appearance, double x, int priority) {
+
+        return new Contact(new UUID(0, id), type, appearance, new Point(x, 0), priority);
+    }
+
     @Test
     void tightMixedClumpsKeepThreeDifferentKindsWhenPossible() {
 
@@ -51,15 +61,5 @@ class HoloObjectGroupsTest {
         assertEquals(Set.of(contacts.get(3).id(), contacts.get(4).id()), groups.hidden(contacts, .16));
         assertTrue(groups.hidden(List.of(contact(1, 0), contact(2, .1), contact(3, .2), contact(4, .3), contact(5, .4)), .16).isEmpty());
         assertTrue(groups.hidden(contacts.subList(0, 3), .16).isEmpty());
-    }
-
-    private static Contact contact(int id, double x) {
-
-        return contact(id, ObjectType.ASTEROID, Blocks.STONE.defaultBlockState(), x, 0);
-    }
-
-    private static Contact contact(int id, ObjectType type, BlockState appearance, double x, int priority) {
-
-        return new Contact(new UUID(0, id), type, appearance, new Point(x, 0), priority);
     }
 }

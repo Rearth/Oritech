@@ -50,7 +50,6 @@ public final class RocketStarMapWidget extends UIComponent {
     // One rocket icon at the end of each surviving branch.
     private final List<BranchMarker> rocketMarkers = new ArrayList<>();
     private final ActiveRocketData rocket;
-    private Map<UUID, SpacecraftIcon.Pose> fleetCraft = Map.of();
     // Group boosters released together into one map marker.
     private final List<SeparationMarker> separationMarkers = new ArrayList<>();
     // Find a branch preview for selection and statistics.
@@ -71,6 +70,7 @@ public final class RocketStarMapWidget extends UIComponent {
     private final ButtonWidget fitRouteButton;
     private final ToggleWidget beamsButton;
     private final ToggleWidget sunButton;
+    private Map<UUID, SpacecraftIcon.Pose> fleetCraft = Map.of();
     private Set<UUID> hiddenBranches = Set.of();
     private Map<UUID, Map<SpaceSimulation.SegmentRef, String>> branchSegmentNames = Map.of();
     private boolean showBeams = true;
@@ -192,6 +192,15 @@ public final class RocketStarMapWidget extends UIComponent {
         return Component.translatable("screen.oritech_space_age.orbit." + orbit.name().toLowerCase(Locale.ROOT));
     }
 
+    private static double finalHeading(RocketFlightPathCalculator.CraftPath path) {
+
+        // A stopped arrival keeps facing the direction it was travelling before it stopped.
+        for (var sample : path.samples().reversed()) {
+            if (sample.speedMetersPerSecond() > .001) return Math.atan2(sample.velocityY(), sample.velocityX());
+        }
+        return -Math.PI / 2;
+    }
+
     public void updateFlightPath(SpaceSimulation.FlightPlannerSnapshot snapshot,
                                  RocketFlightPathCalculator.FlightPath flightPath,
                                  UUID selectedBranch) {
@@ -239,15 +248,6 @@ public final class RocketStarMapWidget extends UIComponent {
             rocketMarkers.add(new BranchMarker(path.branchId(), last.timeSeconds(), last.x(), last.y(),
                     new SpacecraftIcon.Pose(model, finalHeading(path))));
         }
-    }
-
-    private static double finalHeading(RocketFlightPathCalculator.CraftPath path) {
-
-        // A stopped arrival keeps facing the direction it was travelling before it stopped.
-        for (var sample : path.samples().reversed()) {
-            if (sample.speedMetersPerSecond() > .001) return Math.atan2(sample.velocityY(), sample.velocityX());
-        }
-        return -Math.PI / 2;
     }
 
     private void updateSeparationMarkers() {

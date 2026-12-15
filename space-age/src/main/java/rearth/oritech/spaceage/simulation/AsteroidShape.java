@@ -31,7 +31,9 @@ public final class AsteroidShape {
         return materials.stream().mapToInt(material -> Math.max(0, material.amount())).sum();
     }
 
-    /** Volume also seeds the shape, so forecasts, tooltips and normal delivery agree without extra saved fields. */
+    /**
+     * Volume also seeds the shape, so forecasts, tooltips and normal delivery agree without extra saved fields.
+     */
     public static Size size(List<AsteroidMaterial> materials) {
 
         return SIZES.getUnchecked(volume(materials));

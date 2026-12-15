@@ -90,8 +90,9 @@ class EventTransferTest {
 
         var id = new UUID(817, 1);
         var blocks = new HashSet<StaticRocketSegment.BlockData>();
-        for (var x = 0; x < 4; x++) blocks.add(new StaticRocketSegment.BlockData(new BlockPos(x, 0, 0),
-                SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()));
+        for (var x = 0; x < 4; x++)
+            blocks.add(new StaticRocketSegment.BlockData(new BlockPos(x, 0, 0),
+                    SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()));
         blocks.add(new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ANTENNA.get().defaultBlockState()));
         blocks.add(new StaticRocketSegment.BlockData(BlockPos.ZERO.above(2), Blocks.DAYLIGHT_DETECTOR.defaultBlockState()));
         var structure = new StaticRocketSegment(id, blocks, Map.of(), 109, 4, 1_079_200, 0);

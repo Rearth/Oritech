@@ -148,13 +148,13 @@ public class SpaceTrophyBlockEntity extends BlockEntity implements GeoBlockEntit
     }
 
     @Override
-    public void setCoreQuality(float quality) {
-    }
-
-    @Override
     public float getCoreQuality() {
 
         return 1;
+    }
+
+    @Override
+    public void setCoreQuality(float quality) {
     }
 
     @Override

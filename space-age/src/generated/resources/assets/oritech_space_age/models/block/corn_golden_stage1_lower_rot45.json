@@ -1,0 +1,12 @@
+{
+  "parent": "oritech_space_age:block/corn_golden_stage1_lower",
+  "transform": {
+    "origin": "center",
+    "rotation": [
+      0.0,
+      -0.38268346,
+      0.0,
+      0.9238795
+    ]
+  }
+}

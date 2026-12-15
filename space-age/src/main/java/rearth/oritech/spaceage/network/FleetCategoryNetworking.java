@@ -15,7 +15,9 @@ import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
 
 import java.util.UUID;
 
-/** Categories belong to the authenticated player's world simulation, independently of radio coverage. */
+/**
+ * Categories belong to the authenticated player's world simulation, independently of radio coverage.
+ */
 public final class FleetCategoryNetworking {
 
     private FleetCategoryNetworking() {

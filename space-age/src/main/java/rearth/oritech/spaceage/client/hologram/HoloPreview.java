@@ -28,17 +28,19 @@ import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Top-down inspection preview. Panning/zooming picks a fixed projection area. */
+/**
+ * Top-down inspection preview. Panning/zooming picks a fixed projection area.
+ */
 final class HoloPreview extends UIComponent {
 
     private final Supplier<HoloSnapshot> snapshot;
     private final Supplier<HoloSettings> settings;
     private final Consumer<Frame> pick;
     private final HoloObjectGroups groups = new HoloObjectGroups();
+    private final Map<UUID, BlockWidget> models = new HashMap<>();
     private Frame frame;
     private boolean dragging;
     private Component hovered;
-    private final Map<UUID, BlockWidget> models = new HashMap<>();
 
     HoloPreview(int x, int y, int width, int height, Supplier<HoloSnapshot> snapshot,
                 Supplier<HoloSettings> settings, Consumer<Frame> pick) {
@@ -70,9 +72,11 @@ final class HoloPreview extends UIComponent {
         var contacts = new HashMap<UUID, Contact>();
         if (s.shows(HoloSettings.BODIES)) {
             for (var object : data.objects()) {
-                if (object.type() == ObjectType.SURVEY_REGION || object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT) continue;
+                if (object.type() == ObjectType.SURVEY_REGION || object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT)
+                    continue;
                 var pos = project(object.x(), object.y());
-                if (inside(pos)) contacts.put(object.id(), new Contact(object.id(), object.type(), HoloRenderer.block(object), pos, 0));
+                if (inside(pos))
+                    contacts.put(object.id(), new Contact(object.id(), object.type(), HoloRenderer.block(object), pos, 0));
             }
         }
         for (var craft : data.craft()) {
@@ -101,7 +105,8 @@ final class HoloPreview extends UIComponent {
                 line(lines, points.get(i - 1).x(), points.get(i - 1).y(), points.get(i).x(), points.get(i).y(), craft.destroyed() ? 0x997F6565 : 0xFF5CC9EF);
         }
         for (var object : data.objects()) {
-            if (!s.shows(HoloSettings.ORBITS) || object.type() == ObjectType.SURVEY_REGION || object.type() == ObjectType.ASTEROID) continue;
+            if (!s.shows(HoloSettings.ORBITS) || object.type() == ObjectType.SURVEY_REGION || object.type() == ObjectType.ASTEROID)
+                continue;
             for (var orbit : RocketFlightPlanRules.availableOrbits(object.type())) {
                 if (orbit == OrbitBand.SURFACE) continue;
                 var radius = SurveyRules.orbitRadius(object, orbit);

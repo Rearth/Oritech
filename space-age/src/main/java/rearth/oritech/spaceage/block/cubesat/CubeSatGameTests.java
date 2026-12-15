@@ -209,7 +209,7 @@ public final class CubeSatGameTests {
         test.assertTrue(launched.size() == 1 && launched.getFirst().plan.root().actions().getFirst().id().equals(orbit.id()),
                 "An identical cube follows the ramp's plan");
         test.assertTrue(launched.getFirst().rocket.spacecraftModel() == SpacecraftModel.ORIGINAL
-                && launched.getFirst().summary(0).rocket().spacecraftModel() == SpacecraftModel.ORIGINAL,
+                        && launched.getFirst().summary(0).rocket().spacecraftModel() == SpacecraftModel.ORIGINAL,
                 "The launch and Mission Control summary both carry the selected model");
         test.assertTrue(ramp.lastOutcome() == LaunchRampBlockEntity.Outcome.PLAN && ramp.pattern.isEmpty(), "The ramp reports the planned launch");
         test.assertTrue(Math.hypot(launched.getFirst().position.vx(), launched.getFirst().position.vy()) > 0, "The particle speed is the starting velocity");

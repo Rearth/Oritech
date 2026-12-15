@@ -23,7 +23,8 @@ public final class SpaceAgeBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, OritechSpaceAge.MOD_ID);
 
-    public static final Supplier<BlockEntityType<HoloControllerBlockEntity>> HOLO_CONTROLLER = BLOCK_ENTITY_TYPES.register("holo_controller",
+    private SpaceAgeBlockEntities() {
+    }    public static final Supplier<BlockEntityType<HoloControllerBlockEntity>> HOLO_CONTROLLER = BLOCK_ENTITY_TYPES.register("holo_controller",
             () -> new BlockEntityType<>(HoloControllerBlockEntity::new, SpaceAgeBlocks.HOLO_CONTROLLER.get()));
 
     public static final Supplier<BlockEntityType<SpaceTrophyBlockEntity>> SPACE_TROPHY = BLOCK_ENTITY_TYPES.register("space_trophy",
@@ -37,8 +38,7 @@ public final class SpaceAgeBlockEntities {
             BLOCK_ENTITY_TYPES.register("thruster", () -> new BlockEntityType<>(ThrusterBlockEntity::new,
                     SpaceAgeBlocks.ION_BOOSTER_ROCKET.get(), SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get(), SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get()));
 
-    private SpaceAgeBlockEntities() {
-    }
+
 
     public static final Supplier<BlockEntityType<RocketAssemblerBlockEntity>> ROCKET_ASSEMBLER =
             BLOCK_ENTITY_TYPES.register("rocket_assembler", () -> new BlockEntityType<>(

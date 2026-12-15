@@ -38,7 +38,8 @@ public final class HoloGameTests {
         var controllerPos = origin.west();
         var stationPos = controllerPos.west();
         for (int x = 0; x < 4; x++) {
-            for (int z = 0; z < 3; z++) level.setBlockAndUpdate(origin.offset(x, 0, z), SpaceAgeBlocks.HOLO_SCREEN.get().defaultBlockState());
+            for (int z = 0; z < 3; z++)
+                level.setBlockAndUpdate(origin.offset(x, 0, z), SpaceAgeBlocks.HOLO_SCREEN.get().defaultBlockState());
         }
         level.setBlockAndUpdate(controllerPos, SpaceAgeBlocks.HOLO_CONTROLLER.get().defaultBlockState());
         var controller = (HoloControllerBlockEntity) level.getBlockEntity(controllerPos);
@@ -61,7 +62,7 @@ public final class HoloGameTests {
                 position, system.earthKnowledge.copy(), stationPos));
         var snapshot = controller.buildSnapshot();
         test.assertTrue(snapshot.craft().getFirst().model() == SpacecraftModel.ALTERNATE
-                && snapshot.craft().getFirst().headingAngle() == Math.PI / 2,
+                        && snapshot.craft().getFirst().headingAngle() == Math.PI / 2,
                 "The projector uses the selected model and the stopped craft's heading");
         test.assertTrue(snapshot.status().equals("ready") && snapshot.surface().width() * snapshot.surface().depth() == 12,
                 "Unpowered controller projects over its connected screen rectangle");

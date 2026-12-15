@@ -7,7 +7,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 
-/** Non-ticking render anchor for oversized vanilla thruster models. */
+/**
+ * Non-ticking render anchor for oversized vanilla thruster models.
+ */
 public final class ThrusterBlockEntity extends BlockEntity {
 
     public ThrusterBlockEntity(BlockPos pos, BlockState state) {

@@ -28,8 +28,10 @@ public final class HoloNetworking {
         registrar.playToServer(Configure.TYPE, NetworkManager.getAutoCodec(Configure.class), (p, c) -> {
             if (!(c.player() instanceof ServerPlayer player) || !(player.containerMenu instanceof HoloControllerMenu menu)
                     || !menu.pos.equals(p.pos()) || !menu.stillValid(player)
-                    || !(player.level().getBlockEntity(p.pos()) instanceof HoloControllerBlockEntity controller)) return;
-            if (p.apply() && !configure(player, p)) player.sendOverlayMessage(Component.translatable("screen.oritech_space_age.holo.owner_only"));
+                    || !(player.level().getBlockEntity(p.pos()) instanceof HoloControllerBlockEntity controller))
+                return;
+            if (p.apply() && !configure(player, p))
+                player.sendOverlayMessage(Component.translatable("screen.oritech_space_age.holo.owner_only"));
             PacketDistributor.sendToPlayer(player, new Projection(p.pos(), controller.buildSnapshot()));
         });
     }
@@ -37,7 +39,8 @@ public final class HoloNetworking {
     public static boolean configure(ServerPlayer player, Configure payload) {
 
         if (!(player.containerMenu instanceof HoloControllerMenu menu) || !menu.pos.equals(payload.pos()) || !menu.stillValid(player)
-                || !(player.level().getBlockEntity(payload.pos()) instanceof HoloControllerBlockEntity controller)) return false;
+                || !(player.level().getBlockEntity(payload.pos()) instanceof HoloControllerBlockEntity controller))
+            return false;
         var station = controller.station();
         if (station == null || !station.owner.equals(player.getUUID()) && !player.isCreative()) return false;
         controller.settings = payload.settings().normalized();

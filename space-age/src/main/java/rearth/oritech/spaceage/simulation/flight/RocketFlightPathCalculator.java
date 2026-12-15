@@ -848,7 +848,8 @@ public final class RocketFlightPathCalculator {
     /**
      * Only the craft's physical block counts, never an asteroid's hidden composition.
      */
-    public record ExplosionPrediction(UUID actionId, UUID branchId, double earthAltitude, Map<Identifier, Integer> blocks) {
+    public record ExplosionPrediction(UUID actionId, UUID branchId, double earthAltitude,
+                                      Map<Identifier, Integer> blocks) {
 
         public Optional<RecipeHolder<RocketPayloadRecipe>> payload(Collection<RecipeHolder<RocketPayloadRecipe>> recipes) {
 

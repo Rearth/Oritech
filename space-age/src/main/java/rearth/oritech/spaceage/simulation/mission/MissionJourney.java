@@ -11,25 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Small display-only routes, independent of guidance samples and resource accounting. */
+/**
+ * Small display-only routes, independent of guidance samples and resource accounting.
+ */
 public final class MissionJourney {
 
     private MissionJourney() {
-    }
-
-    public record Point(double x, double y) {
-
-        public static final Codec<Point> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.DOUBLE.fieldOf("x").forGetter(Point::x), Codec.DOUBLE.fieldOf("y").forGetter(Point::y)
-        ).apply(i, Point::new));
-    }
-
-    public record Leg(UUID action, List<Point> points) {
-
-        public static final Codec<Leg> CODEC = RecordCodecBuilder.create(i -> i.group(
-                UUIDUtil.STRING_CODEC.fieldOf("action").forGetter(Leg::action),
-                Point.CODEC.listOf().fieldOf("points").forGetter(Leg::points)
-        ).apply(i, Leg::new));
     }
 
     public static List<Point> sample(List<PathSample> samples, double start, double end, int count) {
@@ -47,7 +34,7 @@ public final class MissionJourney {
 
         var result = new ArrayList<Leg>();
         var samples = path.samples();
-        for (int start = 0; start + 1 < samples.size();) {
+        for (int start = 0; start + 1 < samples.size(); ) {
             var action = samples.get(start + 1).actionId();
             var end = start + 1;
             while (end + 1 < samples.size() && samples.get(end + 1).actionId().equals(action)) end++;
@@ -69,5 +56,20 @@ public final class MissionJourney {
         var action = state.transfer.start.plan().currentAction();
         if (action != null) state.journeyHistory.add(new Leg(action.id(), points));
         if (state.journeyHistory.size() > 64) state.journeyHistory.removeFirst();
+    }
+
+    public record Point(double x, double y) {
+
+        public static final Codec<Point> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.DOUBLE.fieldOf("x").forGetter(Point::x), Codec.DOUBLE.fieldOf("y").forGetter(Point::y)
+        ).apply(i, Point::new));
+    }
+
+    public record Leg(UUID action, List<Point> points) {
+
+        public static final Codec<Leg> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.STRING_CODEC.fieldOf("action").forGetter(Leg::action),
+                Point.CODEC.listOf().fieldOf("points").forGetter(Leg::points)
+        ).apply(i, Leg::new));
     }
 }

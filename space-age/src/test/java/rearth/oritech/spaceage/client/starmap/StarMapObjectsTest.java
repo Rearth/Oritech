@@ -5,7 +5,9 @@ import net.minecraft.world.item.Items;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import rearth.oritech.spaceage.simulation.DenseOres;
 import rearth.oritech.spaceage.simulation.survey.SurveyRules;
+
 import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
@@ -114,7 +116,7 @@ class StarMapObjectsTest {
         assertEquals(4_500, objects.positions().getFirst().y());
         assertTrue(objects.positions().getFirst().x() < 3_500, "The asteroid sits beside the craft on its displayed route");
         var keys = StarMapTooltip.build(null, objects.displayedData(entry), null, null, SpaceSimulation.FlightPlan.empty(), Map.of(), Map.of(),
-                ignored -> null, Map.of()).stream().map(line -> line.getContents()).filter(TranslatableContents.class::isInstance)
+                        ignored -> null, Map.of()).stream().map(line -> line.getContents()).filter(TranslatableContents.class::isInstance)
                 .map(TranslatableContents.class::cast).map(TranslatableContents::getKey).toList();
         assertTrue(keys.contains("screen.oritech_space_age.object.tugged"));
         assertTrue(keys.contains("screen.oritech_space_age.object.velocity"));

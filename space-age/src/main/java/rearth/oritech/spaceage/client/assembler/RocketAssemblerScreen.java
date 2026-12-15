@@ -100,6 +100,17 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         return String.format(Locale.ROOT, "%,.1f", value);
     }
 
+    private static UIComponent modelIcon(int centerX, int centerY, int size, Supplier<SpacecraftModel> model) {
+
+        return new UIComponent(centerX - size / 2, centerY - size / 2, size, size) {
+            @Override
+            protected void renderContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+
+                SpacecraftIcon.drawPreview(graphics, centerX, centerY, model.get(), size);
+            }
+        };
+    }
+
     @Override
     protected void buildComponents() {
 
@@ -158,7 +169,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
         var modelX = nameX + nameWidth + 4;
         addComponent(SpaceAgeButtons.darkPanel(modelX, 10, headerControlSize, headerControlSize, Component.empty(),
-                ignored -> openModelPicker(rocket, modelX + headerControlSize))
+                        ignored -> openModelPicker(rocket, modelX + headerControlSize))
                 .withTooltip(Component.translatable("screen.oritech_space_age.spacecraft_model.tooltip")));
         addComponent(modelIcon(modelX + headerControlSize / 2, 10 + headerControlSize / 2, 16, rocket::spacecraftModel));
 
@@ -394,7 +405,8 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         for (var choice : choices) {
             var model = choice.resolve(solar);
             var label = Component.translatable("screen.oritech_space_age.spacecraft_model." + model.getSerializedName());
-            if (choice == SpacecraftModel.AUTO) label = Component.translatable("screen.oritech_space_age.spacecraft_model.auto", label);
+            if (choice == SpacecraftModel.AUTO)
+                label = Component.translatable("screen.oritech_space_age.spacecraft_model.auto", label);
             if (choice == rocket.modelChoice()) label.withStyle(ChatFormatting.BOLD);
             var y = pickerY + 4 + choice.ordinal() * rowHeight;
             modelPicker.addChild(SpaceAgeButtons.panel(pickerX + 4, y, pickerWidth - 8, 20, label, ignored -> {
@@ -413,17 +425,6 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
         removeComponent(modelPicker);
         modelPicker = null;
-    }
-
-    private static UIComponent modelIcon(int centerX, int centerY, int size, Supplier<SpacecraftModel> model) {
-
-        return new UIComponent(centerX - size / 2, centerY - size / 2, size, size) {
-            @Override
-            protected void renderContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-
-                SpacecraftIcon.drawPreview(graphics, centerX, centerY, model.get(), size);
-            }
-        };
     }
 
     private void launch() {

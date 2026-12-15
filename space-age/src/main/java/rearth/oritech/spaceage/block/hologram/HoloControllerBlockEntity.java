@@ -29,6 +29,7 @@ import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.Path
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -41,6 +42,15 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
     public HoloControllerBlockEntity(BlockPos pos, BlockState state) {
 
         super(SpaceAgeBlockEntities.HOLO_CONTROLLER.get(), pos, state);
+    }
+
+    static UUID destination(MissionState mission, List<PathSample> path) {
+
+        var action = mission.action();
+        if (action == null || action.type() != ActionType.NAVIGATE_TO) return mission.position.target();
+        if (!path.isEmpty() && !path.getLast().targetId().equals(FlightPlanAction.NO_TARGET))
+            return path.getLast().targetId();
+        return action.targetId().equals(FlightPlanAction.CLOSEST_ASTEROID) ? mission.position.target() : action.targetId();
     }
 
     public GroundStationBlockEntity station() {
@@ -87,9 +97,10 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
                 if (root.isPresent()) {
                     var samples = root.get().samples();
                     // Preserve every Hermite knot; no rocket structure, inventory or resource accounting is transmitted.
-                    for (var sample : samples) path.add(new PathSample(sample.timeSeconds(), sample.x(), sample.y(), sample.speedMetersPerSecond(),
-                            sample.velocityX(), sample.velocityY(), sample.phase(), sample.targetId(), sample.actionId(), sample.stage(),
-                            Set.of(), Set.of(), FlightPlanAction.NO_TARGET));
+                    for (var sample : samples)
+                        path.add(new PathSample(sample.timeSeconds(), sample.x(), sample.y(), sample.speedMetersPerSecond(),
+                                sample.velocityX(), sample.velocityY(), sample.phase(), sample.targetId(), sample.actionId(), sample.stage(),
+                                Set.of(), Set.of(), FlightPlanAction.NO_TARGET));
                 }
             }
             var destination = destination(mission, path);
@@ -109,14 +120,6 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
                 && crafts.stream().noneMatch(c -> HoloView.selected(settings, c)) ? "empty" : "ready";
         return new HoloSnapshot(settings, surface, system.createObjectData(), List.copyOf(crafts), system.fleetCategories.saved(),
                 tick, missions.debugSpeed, facing, status);
-    }
-
-    static UUID destination(MissionState mission, List<PathSample> path) {
-
-        var action = mission.action();
-        if (action == null || action.type() != ActionType.NAVIGATE_TO) return mission.position.target();
-        if (!path.isEmpty() && !path.getLast().targetId().equals(FlightPlanAction.NO_TARGET)) return path.getLast().targetId();
-        return action.targetId().equals(FlightPlanAction.CLOSEST_ASTEROID) ? mission.position.target() : action.targetId();
     }
 
     @Override

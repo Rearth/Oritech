@@ -4,7 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack.Pose;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.world.phys.Vec3;
 
-/** Faint emitter rays with a soft pulse travelling from the table to each object. */
+/**
+ * Faint emitter rays with a soft pulse travelling from the table to each object.
+ */
 final class HoloEmitters {
 
     private HoloEmitters() {

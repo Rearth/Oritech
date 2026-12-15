@@ -3,6 +3,7 @@ package rearth.oritech.spaceage;
 import com.mojang.logging.LogUtils;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -11,15 +12,19 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 import rearth.oritech.Oritech;
+import rearth.oritech.spaceage.block.basic.WildCornFeature;
 import rearth.oritech.spaceage.block.cubesat.CubeSatSplicerBehavior;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampImpactBehavior;
 import rearth.oritech.spaceage.block.robot_arm.RobotRecording;
+import rearth.oritech.spaceage.entity.AlienDeityEntity;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeComponents;
@@ -89,11 +94,17 @@ public final class OritechSpaceAge {
                 event.sendRecipes(List.of(SpaceAgeRecipes.VACUUM_CRAFTING.get(), SpaceAgeRecipes.ROCKET_PAYLOAD.get())));
         SpaceAgeItems.addBlockItems();
         SpaceAgeBlocks.BLOCKS.register(modEventBus);
+        WildCornFeature.FEATURES.register(modEventBus);
         SpaceAgeItems.ITEMS.register(modEventBus);
         SpaceAgeEntityTypes.ENTITY_TYPES.register(modEventBus);
+        modEventBus.addListener((EntityAttributeCreationEvent event) ->
+                event.put(SpaceAgeEntityTypes.ALIEN_DEITY.get(), AlienDeityEntity.attributes().build()));
         SpaceAgeBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         SpaceAgeMenus.MENUS.register(modEventBus);
         SpaceAgeCreativeTabs.TABS.register(modEventBus);
+        modEventBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
+            if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) event.accept(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get());
+        });
         SpaceAgeSounds.SOUND_EVENTS.register(modEventBus);
     }
 

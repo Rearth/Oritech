@@ -299,7 +299,8 @@ public final class MissionController {
             if (remaining == 0) break;
         }
         if (earthScan != null) state.knowledge.addEarthReport(earthScan.run(server.overworld(), tick));
-        else state.knowledge.scanRegion(objects, target, tick, state.position.x(), state.position.y(), SpaceBalance.SCAN_RANGE);
+        else
+            state.knowledge.scanRegion(objects, target, tick, state.position.x(), state.position.y(), SpaceBalance.SCAN_RANGE);
         state.status = MissionState.STATUS_SCANNING;
         state.complete();
     }

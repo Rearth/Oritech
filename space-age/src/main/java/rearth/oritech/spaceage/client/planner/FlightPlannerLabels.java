@@ -179,8 +179,9 @@ final class FlightPlannerLabels {
         var lines = new ArrayList<Component>();
         lines.add(scanEnergyLabel(estimate));
         if (estimate != null) {
-            if (estimate.requiredRF() > 0) lines.add(Component.translatable("screen.oritech_space_age.scan.energy_exact",
-                    String.format(Locale.ROOT, "%,d", estimate.requiredRF())));
+            if (estimate.requiredRF() > 0)
+                lines.add(Component.translatable("screen.oritech_space_age.scan.energy_exact",
+                        String.format(Locale.ROOT, "%,d", estimate.requiredRF())));
             lines.add(Component.translatable("screen.oritech_space_age.scan.energy_available", String.format(Locale.ROOT, "%,d", estimate.availableRF())));
             lines.add(Component.translatable("screen.oritech_space_age.scan.scanners", estimate.scanners()));
         }

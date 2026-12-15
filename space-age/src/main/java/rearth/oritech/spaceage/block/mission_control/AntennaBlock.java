@@ -17,7 +17,9 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Map;
 
-/** Passive ground antenna; spacecraft radio upkeep is handled by the simulation. */
+/**
+ * Passive ground antenna; spacecraft radio upkeep is handled by the simulation.
+ */
 public class AntennaBlock extends Block {
 
     private static final VoxelShape UPRIGHT_SHAPE = Shapes.or(

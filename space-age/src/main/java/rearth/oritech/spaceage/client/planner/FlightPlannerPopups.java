@@ -90,6 +90,17 @@ final class FlightPlannerPopups {
         }
     }
 
+    private static Component surveyText(String key, Object... args) {
+
+        return Component.translatable("screen.oritech_space_age.earth_survey." + key, args);
+    }
+
+    private static Target defaultBiomeTarget() {
+
+        var biomes = RocketFlightPlannerScreen.earthBiomes();
+        return biomes.isEmpty() || biomes.contains(Target.PLAINS.id()) ? Target.PLAINS : new Target(biomes.getFirst(), true);
+    }
+
     void build() {
 
         if (editors.categoryEditor) {
@@ -208,7 +219,8 @@ final class FlightPlannerPopups {
             editors.addPopupComponent(hold.withZIndex(CONTROL_Z));
             var resume = SpaceAgeButtons.panel(px + 14 + width, rowY - 4, width, 18,
                     Component.translatable("screen.oritech_space_age.action.continue_when"), ignored -> {
-                        if (action.addons().isEmpty()) editors.addNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
+                        if (action.addons().isEmpty())
+                            editors.addNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
                         else editors.openAddonEditor(action.id());
                     });
             var hardware = editors.hardwareFor(action);
@@ -223,7 +235,7 @@ final class FlightPlannerPopups {
             rowY += rowSpacing;
             if (!action.addons().isEmpty()) {
                 editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 20, 18,
-                        FlightPlannerLabels.stationKeepingMode(action), ignored -> editors.openAddonEditor(action.id()))
+                                FlightPlannerLabels.stationKeepingMode(action), ignored -> editors.openAddonEditor(action.id()))
                         .withZIndex(CONTROL_Z));
                 rowY += rowSpacing;
             }
@@ -433,16 +445,16 @@ final class FlightPlannerPopups {
 
         addSettingLabel(px, rowY, "screen.oritech_space_age.earth_survey.kind");
         editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                surveyText(scan.target().biome() ? "biome" : "structure"), ignored ->
-                        editScanTarget(action, scan.target().biome() ? Target.VILLAGE : defaultBiomeTarget()))
+                        surveyText(scan.target().biome() ? "biome" : "structure"), ignored ->
+                                editScanTarget(action, scan.target().biome() ? Target.VILLAGE : defaultBiomeTarget()))
                 .withTooltip(surveyText("kind_help")).withZIndex(CONTROL_Z));
         rowY += rowSpacing;
 
         addSettingLabel(px, rowY, "screen.oritech_space_age.earth_survey.destination");
         var targetMenuY = rowY + 16;
         editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                scan.target().label(), ignored ->
-                        editors.openTargetMenuFromEditor(action.id(), buttonX, targetMenuY))
+                        scan.target().label(), ignored ->
+                                editors.openTargetMenuFromEditor(action.id(), buttonX, targetMenuY))
                 .withTooltip(surveyText("target_help")).withZIndex(CONTROL_Z));
         return rowY + rowSpacing;
     }
@@ -474,11 +486,6 @@ final class FlightPlannerPopups {
         var scan = current.settings().earthScan().orElseThrow();
         editors.changeServiceSettings(current, current.settings().withEarthScan(
                 Optional.of(new EarthScan(scan.x(), scan.z(), target))));
-    }
-
-    private static Component surveyText(String key, Object... args) {
-
-        return Component.translatable("screen.oritech_space_age.earth_survey." + key, args);
     }
 
     private void buildDecoupleEditor() {
@@ -731,12 +738,6 @@ final class FlightPlannerPopups {
             var searchable = label.getString().toLowerCase(Locale.ROOT) + " " + target.id();
             editors.targetOptions.add(new FlightPlannerEditors.TargetOption(button, searchable));
         }
-    }
-
-    private static Target defaultBiomeTarget() {
-
-        var biomes = RocketFlightPlannerScreen.earthBiomes();
-        return biomes.isEmpty() || biomes.contains(Target.PLAINS.id()) ? Target.PLAINS : new Target(biomes.getFirst(), true);
     }
 
     private void addNavigationTargets(SpaceSimulation.FlightPlanAction editedAction, int popupWidth) {

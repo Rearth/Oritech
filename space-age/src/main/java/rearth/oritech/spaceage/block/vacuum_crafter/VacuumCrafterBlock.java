@@ -7,6 +7,11 @@ import org.jetbrains.annotations.Nullable;
 
 public class VacuumCrafterBlock extends BlockPairController {
 
+    public VacuumCrafterBlock(Properties properties) {
+
+        super(properties);
+    }
+
     public static boolean isCrafter(BlockState state) {
 
         return state.getBlock() instanceof VacuumCrafterBlock && isOrigin(state);
@@ -30,10 +35,5 @@ public class VacuumCrafterBlock extends BlockPairController {
 
             return isOrigin(state) ? new IndustrialProcessorBlockEntity(pos, state) : null;
         }
-    }
-
-    public VacuumCrafterBlock(Properties properties) {
-
-        super(properties);
     }
 }

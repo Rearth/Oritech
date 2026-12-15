@@ -18,7 +18,9 @@ import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import rearth.oritech.client.renderers.util.RenderHelpers;
 import rearth.oritech.spaceage.OritechSpaceAge;
 
-/** Smoke expands and catches world light; hot embers shrink and remain emissive. */
+/**
+ * Smoke expands and catches world light; hot embers shrink and remain emissive.
+ */
 public final class ExhaustParticle extends SingleQuadParticle {
 
     // Faint foreground puffs must not occlude the smoke behind them.
@@ -27,24 +29,8 @@ public final class ExhaustParticle extends SingleQuadParticle {
                     .withLocation(OritechSpaceAge.id("pipeline/exhaust_particle"))
                     .withDepthStencilState(new DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, false))
                     .build());
-
-    enum Kind {
-        SMOKE, HOT_SMOKE, EMBER, ION;
-
-        boolean isSmoke() {
-
-            return this == SMOKE || this == HOT_SMOKE;
-        }
-    }
-
     private final Kind kind;
     private final float size;
-
-    public static void registerPipelines(RegisterRenderPipelinesEvent event) {
-
-        event.registerPipeline(EXHAUST_LAYER.pipeline());
-    }
-
     ExhaustParticle(ClientLevel level, Vec3 position, Vec3 velocity, float size, Kind kind) {
 
         super(level, position.x, position.y, position.z, sprite(kind));
@@ -61,6 +47,11 @@ public final class ExhaustParticle extends SingleQuadParticle {
         roll = random.nextFloat() * (float) Math.PI * 2;
         oRoll = roll;
         if (kind == Kind.ION) setColor(.25f, .65f, 1);
+    }
+
+    public static void registerPipelines(RegisterRenderPipelinesEvent event) {
+
+        event.registerPipeline(EXHAUST_LAYER.pipeline());
     }
 
     private static TextureAtlasSprite sprite(Kind kind) {
@@ -116,5 +107,14 @@ public final class ExhaustParticle extends SingleQuadParticle {
     protected Layer getLayer() {
 
         return EXHAUST_LAYER;
+    }
+
+    enum Kind {
+        SMOKE, HOT_SMOKE, EMBER, ION;
+
+        boolean isSmoke() {
+
+            return this == SMOKE || this == HOT_SMOKE;
+        }
     }
 }

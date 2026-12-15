@@ -55,8 +55,8 @@ public final class SpaceAgeAdvancements {
             var body = orbit == OrbitBand.SOLAR ? SpaceSimulation.SUN_ID : SpaceObjects.EARTH_ID;
             var slots = SpaceBalance.slots(body, orbit);
             var occupied = missions.stream().filter(craft -> craft.owner.equals(owner) && !craft.ended && craft.transfer == null
-                    && craft.position.target().equals(body) && craft.position.orbit() == orbit
-                    && craft.position.slot() >= 0 && craft.position.slot() < slots)
+                            && craft.position.target().equals(body) && craft.position.orbit() == orbit
+                            && craft.position.slot() >= 0 && craft.position.slot() < slots)
                     .map(craft -> craft.position.slot()).distinct().count();
             if (occupied == slots) return orbit;
         }

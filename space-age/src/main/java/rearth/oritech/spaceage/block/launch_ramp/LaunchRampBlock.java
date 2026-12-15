@@ -37,7 +37,9 @@ import java.util.function.Consumer;
 
 import static rearth.oritech.block.base.block.MultiblockMachine.ASSEMBLED;
 
-/** The launcher points along the player's placement direction. */
+/**
+ * The launcher points along the player's placement direction.
+ */
 public class LaunchRampBlock extends Block implements EntityBlock, TooltipProvider {
 
     public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;

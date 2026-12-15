@@ -313,7 +313,8 @@ public final class HoloControllerScreen extends OritechWidgetScreen<HoloControll
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
 
-        if (choosingCraft && craftPopup != null) return craftPopup.handleMouseScroll(mouseX - leftPos, mouseY - topPos, scrollY);
+        if (choosingCraft && craftPopup != null)
+            return craftPopup.handleMouseScroll(mouseX - leftPos, mouseY - topPos, scrollY);
         var handled = super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         if (layoutDirty) rebuildComponents();
         return handled;
@@ -325,7 +326,8 @@ public final class HoloControllerScreen extends OritechWidgetScreen<HoloControll
         super.containerTick();
         if (dirty && ++ticks % 5 == 0) send(true);
         var snapshot = HoloRenderer.snapshot(menu.pos);
-        if (status != null) status.setText(text(snapshot.status(), snapshot.surface().width(), snapshot.surface().depth()));
+        if (status != null)
+            status.setText(text(snapshot.status(), snapshot.surface().width(), snapshot.surface().depth()));
         if (received == HoloSnapshot.EMPTY && snapshot != HoloSnapshot.EMPTY && !dirty) {
             settings = snapshot.settings();
             received = snapshot;

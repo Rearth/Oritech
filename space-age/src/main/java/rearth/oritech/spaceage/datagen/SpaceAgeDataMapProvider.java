@@ -1,14 +1,21 @@
 package rearth.oritech.spaceage.datagen;
 
+import net.minecraft.advancements.criterion.StatePropertiesPredicate;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.DataMapProvider;
+import net.neoforged.neoforge.registries.datamaps.builtin.Compostable;
+import net.neoforged.neoforge.registries.datamaps.builtin.NeoForgeDataMaps;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.datamap.DataMapContent;
+import rearth.oritech.init.datamap.DestroyerCrop;
+import rearth.oritech.spaceage.block.basic.CornCropBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
+import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 
 import java.util.concurrent.CompletableFuture;
@@ -22,6 +29,19 @@ public final class SpaceAgeDataMapProvider extends DataMapProvider {
 
     @Override
     protected void gather(HolderLookup.Provider provider) {
+
+        var crops = builder(DataMapContent.DESTROYER_CROP_HEIGHT);
+        var compostables = builder(NeoForgeDataMaps.COMPOSTABLES);
+        for (var corn : SpaceAgeItems.CORN) {
+            var height = corn.block().get().matureHeight();
+            var ripeTop = StatePropertiesPredicate.Builder.properties()
+                    .hasProperty(CornCropBlock.AGE, CornCropBlock.RIPE_AGE)
+                    .hasProperty(CornCropBlock.SECTION, height - 1).build();
+            crops.add(corn.block().getId(), new DestroyerCrop(height, ripeTop), false);
+            compostables.add(corn.seeds().getId(), new Compostable(0.3F, false), false);
+            compostables.add(corn.ear().getId(), new Compostable(0.65F, false), false);
+            compostables.add(corn.plantMatter().getId(), new Compostable(0.65F, false), false);
+        }
 
         builder(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS).add(BlockContent.BIG_SOLAR_PANEL.getId(), 128.0, false);
         var glass = builder(SpaceAgeDataMaps.BEAM_APERTURE_MATERIALS);

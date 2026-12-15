@@ -15,10 +15,36 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
-/** Small datapack schemas; resolved asteroids are saved independently of these definitions. */
+/**
+ * Small datapack schemas; resolved asteroids are saved independently of these definitions.
+ */
 public final class AsteroidDefinitions {
 
     private AsteroidDefinitions() {
+    }
+
+    public enum LayoutType implements StringRepresentable {
+        CLOUD, BELT, SCATTERED_CLOUDS;
+
+        public static final Codec<LayoutType> CODEC = StringRepresentable.fromEnum(LayoutType::values);
+
+        @Override
+        public String getSerializedName() {
+
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
+    public enum TypeSelection implements StringRepresentable {
+        PER_GROUP, PER_ASTEROID;
+
+        public static final Codec<TypeSelection> CODEC = StringRepresentable.fromEnum(TypeSelection::values);
+
+        @Override
+        public String getSerializedName() {
+
+            return name().toLowerCase(Locale.ROOT);
+        }
     }
 
     public record IntRange(int min, int max) {
@@ -93,18 +119,6 @@ public final class AsteroidDefinitions {
         }
     }
 
-    public enum LayoutType implements StringRepresentable {
-        CLOUD, BELT, SCATTERED_CLOUDS;
-
-        public static final Codec<LayoutType> CODEC = StringRepresentable.fromEnum(LayoutType::values);
-
-        @Override
-        public String getSerializedName() {
-
-            return name().toLowerCase(Locale.ROOT);
-        }
-    }
-
     public record Layout(LayoutType type, Point center, float radius, float halfWidth,
                          int surveySegments, int regionCount, Distance distance) {
 
@@ -118,20 +132,8 @@ public final class AsteroidDefinitions {
                 Distance.CODEC.optionalFieldOf("distance", new Distance(0, 0)).forGetter(Layout::distance)
         ).apply(i, Layout::new)).validate(value -> value.radius > 0 && value.regionCount > 0 && value.surveySegments > 0
                 && (value.type != LayoutType.BELT || value.halfWidth > 0 && value.radius > value.halfWidth
-                        && value.center.x == 0 && value.center.y == 0)
+                && value.center.x == 0 && value.center.y == 0)
                 ? DataResult.success(value) : DataResult.error(() -> "Invalid field dimensions; belts must be centred on the Sun"));
-    }
-
-    public enum TypeSelection implements StringRepresentable {
-        PER_GROUP, PER_ASTEROID;
-
-        public static final Codec<TypeSelection> CODEC = StringRepresentable.fromEnum(TypeSelection::values);
-
-        @Override
-        public String getSerializedName() {
-
-            return name().toLowerCase(Locale.ROOT);
-        }
     }
 
     public record Grouping(IntRange groupsPerRegion, float spread, TypeSelection typeSelection) {
@@ -153,7 +155,8 @@ public final class AsteroidDefinitions {
                 : DataResult.error(() -> "Asteroid type weights must be positive"));
     }
 
-    public record Field(Layout layout, IntRange asteroidsPerRegion, List<WeightedType> asteroidTypes, Optional<Grouping> grouping) {
+    public record Field(Layout layout, IntRange asteroidsPerRegion, List<WeightedType> asteroidTypes,
+                        Optional<Grouping> grouping) {
 
         public static final Codec<Field> CODEC = RecordCodecBuilder.<Field>create(i -> i.group(
                 Layout.CODEC.fieldOf("layout").forGetter(Field::layout),

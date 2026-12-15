@@ -44,7 +44,7 @@ public final class RobotArmItem extends BlockItem implements GeoItem {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 
-        controllers.add(new AnimationController<>("machine", 0, state -> state.setAndContinue(MachineBlockEntity.PACKAGED)));
+        controllers.add(new AnimationController<>("machine", 0, state -> state.setAndContinue(MachineBlockEntity.IDLE)));
     }
 
     @Override

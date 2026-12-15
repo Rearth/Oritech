@@ -44,9 +44,9 @@ final class StarMapObjects {
     // Each object keeps its 3D block widget so its familiar planet icon can be reused each frame.
     private final List<Entry> objects = new ArrayList<>();
     private final List<FogPatch> fogBridges = new ArrayList<>();
-    private Set<UUID> fleetMarkers = Set.of();
     private final Map<UUID, TuggedObject> tuggedObjects = new HashMap<>();
     private final Map<UUID, SpacecraftIcon.Pose> stationCraft = new HashMap<>();
+    private Set<UUID> fleetMarkers = Set.of();
 
     private static void addCircle(List<StarMapLineRenderer.Line> lines, StarMapCamera camera, Viewport viewport,
                                   double centerX, double centerY, double radius, int color, float width) {
@@ -166,6 +166,12 @@ final class StarMapObjects {
         return (float) (displayRadius(object.data) * camera.zoom() * diameterScale);
     }
 
+    static double surfaceDiscRadius(SpaceSimulation.SpaceObjectData object) {
+
+        return object.type() == SpaceObjects.ObjectType.ASTEROID
+                ? SurveyRules.orbitRadius(object, SpaceSimulation.OrbitBand.TIGHT) : object.radius();
+    }
+
     void setFleetMarkers(Set<UUID> craftIds) {
 
         fleetMarkers = Set.copyOf(craftIds);
@@ -185,8 +191,9 @@ final class StarMapObjects {
     void setStationCraft(List<DockingTarget> stations) {
 
         stationCraft.clear();
-        for (var station : stations) stationCraft.put(station.id(),
-                new SpacecraftIcon.Pose(station.rocket().spacecraftModel(), station.position().headingAngle()));
+        for (var station : stations)
+            stationCraft.put(station.id(),
+                    new SpacecraftIcon.Pose(station.rocket().spacecraftModel(), station.position().headingAngle()));
     }
 
     void setSnapshot(SpaceSimulation.FlightPlannerSnapshot snapshot) {
@@ -229,12 +236,6 @@ final class StarMapObjects {
     List<StarMapCamera.Point> positions() {
 
         return objects.stream().map(object -> new StarMapCamera.Point(x(object), y(object))).toList();
-    }
-
-    static double surfaceDiscRadius(SpaceSimulation.SpaceObjectData object) {
-
-        return object.type() == SpaceObjects.ObjectType.ASTEROID
-                ? SurveyRules.orbitRadius(object, SpaceSimulation.OrbitBand.TIGHT) : object.radius();
     }
 
     void renderSurfaceDiscs(GuiGraphicsExtractor graphics, StarMapCamera camera, Viewport viewport) {
@@ -432,7 +433,8 @@ final class StarMapObjects {
                         graphics.fill(x - 2, y - 2, x + 2, y + 2, 0xFF080D18);
                     } else {
                         var craft = stationCraft.get(object.data.id());
-                        if (craft != null) SpacecraftIcon.draw(graphics, position.x(), position.y(), craft, StarMapCamera.PLANE_TILT);
+                        if (craft != null)
+                            SpacecraftIcon.draw(graphics, position.x(), position.y(), craft, StarMapCamera.PLANE_TILT);
                     }
                     if (camera.zoom() >= CRAFT_NAME_ZOOM)
                         graphics.text(Minecraft.getInstance().font, RocketStarMapWidget.objectName(object.data),

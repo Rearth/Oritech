@@ -25,7 +25,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Tick-driven particles stay behind the moving craft; only the nozzle flame follows it. */
+/**
+ * Tick-driven particles stay behind the moving craft; only the nozzle flame follows it.
+ */
 public final class RocketEffects {
 
     private static final Map<UUID, CachedNozzles> NOZZLES = new HashMap<>();
@@ -77,7 +79,8 @@ public final class RocketEffects {
         NOZZLES.remove(rocket.getRocketId());
         var level = Minecraft.getInstance().level;
         var flight = rocket.getFlight();
-        if (level == null || flight == null || !flight.dimension().equals(level.dimension()) || flight.impactTick() < 0) return;
+        if (level == null || flight == null || !flight.dimension().equals(level.dimension()) || flight.impactTick() < 0)
+            return;
         if (Math.abs(level.getGameTime() - flight.impactTick()) <= 5)
             impact(Vec3.atBottomCenterOf(flight.impactPosition()), flight.impactSpeedMetersPerSecond() > 12 ? 2 : .3f);
     }
@@ -97,7 +100,8 @@ public final class RocketEffects {
             var outward = new Vec3(Math.cos(angle), .12 + level.getRandom().nextDouble() * .25, Math.sin(angle));
             particle(level, position.add(outward.scale(.5)), outward.scale(strength > 1 ? .7 : .35),
                     strength > 1 ? .8f : .45f, Kind.SMOKE);
-            if (strength > 1 && i % 2 == 0) particle(level, position.add(0, .5, 0), outward.scale(1.2), .18f, Kind.EMBER);
+            if (strength > 1 && i % 2 == 0)
+                particle(level, position.add(0, .5, 0), outward.scale(1.2), .18f, Kind.EMBER);
         }
     }
 
@@ -183,7 +187,8 @@ public final class RocketEffects {
         if (kind.isSmoke() && level.getRandom().nextInt(4) != 0) return;
         if (particleBudget <= 0 || !OritechClientConfig.spawnParticle(level.getRandom())) return;
         var setting = minecraft.options.particles().get();
-        if (setting == ParticleStatus.MINIMAL || setting == ParticleStatus.DECREASED && level.getRandom().nextBoolean()) return;
+        if (setting == ParticleStatus.MINIMAL || setting == ParticleStatus.DECREASED && level.getRandom().nextBoolean())
+            return;
         particleBudget--;
         minecraft.particleEngine.add(new ExhaustParticle(level, position, velocity, size, kind));
     }
@@ -197,7 +202,8 @@ public final class RocketEffects {
     public static void camera(ViewportEvent.ComputeCameraAngles event) {
 
         var minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || !SpaceAgeClientConfig.ROCKET_CAMERA_SHAKE.get() || !OritechClientConfig.renderBeams()) return;
+        if (minecraft.level == null || !SpaceAgeClientConfig.ROCKET_CAMERA_SHAKE.get() || !OritechClientConfig.renderBeams())
+            return;
         var partial = event.getPartialTick();
         var time = minecraft.level.getGameTime() + partial;
         var amplitude = (previousShake + (shake - previousShake) * partial) * (OritechClientConfig.renderFullEffects() ? 1 : .4);

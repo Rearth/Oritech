@@ -17,11 +17,11 @@ import java.util.UUID;
  */
 public final class SurveyKnowledge {
 
-    private static final int REPORT_LIMIT = 24;
     public static final Codec<SurveyKnowledge> CODEC = RecordCodecBuilder.create(i -> i.group(
             Measurement.CODEC.listOf().fieldOf("measurements").forGetter(knowledge -> List.copyOf(knowledge.measurements.values())),
             EarthScan.Report.CODEC.listOf().optionalFieldOf("earth_reports", List.of()).forGetter(SurveyKnowledge::earthReports)
     ).apply(i, SurveyKnowledge::new));
+    private static final int REPORT_LIMIT = 24;
     private final Map<UUID, Measurement> measurements = new HashMap<>();
     private final List<EarthScan.Report> earthReports = new ArrayList<>();
 

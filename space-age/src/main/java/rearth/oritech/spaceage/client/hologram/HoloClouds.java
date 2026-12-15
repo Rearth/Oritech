@@ -14,7 +14,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Bounded, stable 3D fog samples; reveals region geometry, never hidden asteroid positions. */
+/**
+ * Bounded, stable 3D fog samples; reveals region geometry, never hidden asteroid positions.
+ */
 final class HoloClouds {
 
     private List<SpaceObjectData> objects = List.of();
@@ -22,7 +24,21 @@ final class HoloClouds {
     private Layout layout;
     private List<Puff> puffs = List.of();
 
-    record Puff(Vec3 center, double radius) {
+    private static void add(List<Puff> result, double x, double z, double radius, int width, int depth, double height) {
+
+        var edge = Math.min(Math.min(x - .08, width - .08 - x), Math.min(z - .08, depth - .08 - z));
+        if (edge <= .01) return;
+        result.add(new Puff(new Vec3(x, HoloView.PLANE_HEIGHT + (height - .5) * .26, z), Math.min(radius, edge)));
+    }
+
+    static Vec3 edge(Puff puff, Vector3f right, Vector3f up, double angle) {
+
+        var a = Math.cos(angle) * puff.radius;
+        var b = Math.sin(angle) * puff.radius;
+        var center = puff.center;
+        return new Vec3(center.x + right.x * a + up.x * b,
+                Math.clamp(center.y + right.y * a + up.y * b, .12, .88),
+                center.z + right.z * a + up.z * b);
     }
 
     List<Puff> puffs(HoloSnapshot snapshot, Frame frame) {
@@ -102,6 +118,9 @@ final class HoloClouds {
         return List.copyOf(result);
     }
 
+    record Puff(Vec3 center, double radius) {
+    }
+
     private record Layout(Frame frame, int width, int depth, double rotation) {
     }
 
@@ -119,22 +138,5 @@ final class HoloClouds {
             var dy = y - object.y();
             return dx * dx + dy * dy <= reachSquared && SurveyRules.contains(object, x, y);
         }
-    }
-
-    private static void add(List<Puff> result, double x, double z, double radius, int width, int depth, double height) {
-
-        var edge = Math.min(Math.min(x - .08, width - .08 - x), Math.min(z - .08, depth - .08 - z));
-        if (edge <= .01) return;
-        result.add(new Puff(new Vec3(x, HoloView.PLANE_HEIGHT + (height - .5) * .26, z), Math.min(radius, edge)));
-    }
-
-    static Vec3 edge(Puff puff, Vector3f right, Vector3f up, double angle) {
-
-        var a = Math.cos(angle) * puff.radius;
-        var b = Math.sin(angle) * puff.radius;
-        var center = puff.center;
-        return new Vec3(center.x + right.x * a + up.x * b,
-                Math.clamp(center.y + right.y * a + up.y * b, .12, .88),
-                center.z + right.z * a + up.z * b);
     }
 }

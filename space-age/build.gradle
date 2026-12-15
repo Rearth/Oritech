@@ -95,14 +95,14 @@ dependencies {
 
 def generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
     def replaceProperties = [
-            minecraft_version       : minecraft_version,
-            minecraft_version_range : minecraft_version_range,
-            neo_version             : neo_version,
-            oritech_version         : rootProject.version,
-            space_age_mod_id        : space_age_mod_id,
-            space_age_mod_name      : space_age_mod_name,
-            space_age_mod_license   : mod_license,
-            space_age_mod_version   : space_age_mod_version,
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            oritech_version        : rootProject.version,
+            space_age_mod_id       : space_age_mod_id,
+            space_age_mod_name     : space_age_mod_name,
+            space_age_mod_license  : mod_license,
+            space_age_mod_version  : space_age_mod_version,
     ]
     inputs.properties replaceProperties
     expand replaceProperties

@@ -78,24 +78,15 @@ import static rearth.oritech.block.base.block.MultiblockMachine.ASSEMBLED;
  */
 public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBlockEntity, MenuProvider, MultiblockMachineController {
 
-    static final RawAnimation PACKAGED = RawAnimation.begin().thenPlayAndHold("packaged");
-    private static final RawAnimation SETUP = RawAnimation.begin().thenPlay("deploy");
-    private static final RawAnimation IDLE = RawAnimation.begin().thenPlayAndHold("idle");
-    private static final RawAnimation SHOOT = RawAnimation.begin().thenPlay("shoot");
     public static final double ELEVATION = Math.toRadians(40);
     public static final int BEAM_TICKS = 60;
     public static final double BEAM_LENGTH = 256;
-
-    @SyncField({SyncType.INITIAL, SyncType.TICK})
-    public long lastShot = -1;
-    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
-    private final ArrayList<BlockPos> cores = new ArrayList<>();
-    private long animatedShot = -1;
-    private long effectsShot = -1;
-
+    static final RawAnimation IDLE = RawAnimation.begin().thenPlayAndHold("idle");
+    private static final RawAnimation PACKAGED = RawAnimation.begin().thenPlayAndHold("packaged");
+    private static final RawAnimation SETUP = RawAnimation.begin().thenPlay("deploy");
+    private static final RawAnimation SHOOT = RawAnimation.begin().thenPlay("shoot");
     // Distance in particle direction at which too slow cubes come down again.
     private static final int FALLBACK_DISTANCE = 4;
-
     // The cube-sat design the plan is made for. It is never launched itself.
     public final SimpleContainer pattern = new SimpleContainer(1) {
 
@@ -106,6 +97,12 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             LaunchRampBlockEntity.this.setChanged();
         }
     };
+    private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
+    private final ArrayList<BlockPos> cores = new ArrayList<>();
+    @SyncField({SyncType.INITIAL, SyncType.TICK})
+    public long lastShot = -1;
+    private long animatedShot = -1;
+    private long effectsShot = -1;
     private @Nullable UUID owner;
     private String ownerName = "";
     private @Nullable CubeSatData savedPattern;
@@ -117,6 +114,25 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     public LaunchRampBlockEntity(BlockPos pos, BlockState state) {
 
         super(SpaceAgeBlockEntities.LAUNCH_RAMP.get(), pos, state);
+    }
+
+    public static Vec3 muzzleOffset(Direction facing) {
+
+        // Pivot [0, 6, 3], bore center Y=8, end of the two muzzle rails Z=39.
+        var forward = (3 + 36 * Math.cos(ELEVATION) - 2 * Math.sin(ELEVATION)) / 16;
+        var height = (6 + 36 * Math.sin(ELEVATION) + 2 * Math.cos(ELEVATION)) / 16;
+        return new Vec3(.5 + facing.getStepX() * forward, height, .5 + facing.getStepZ() * forward);
+    }
+
+    private static String name(CubeSatData cube, FlightPlan plan) {
+
+        if (!cube.name().isBlank()) return cube.name();
+        return plan.name().isBlank() ? "Cube-Sat" : plan.name();
+    }
+
+    private static UUID previewId(CubeSatData data) {
+
+        return UUID.nameUUIDFromBytes(Long.toString(data.fingerprint()).getBytes(StandardCharsets.UTF_8));
     }
 
     private void fire() {
@@ -142,14 +158,6 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     public Vec3 muzzleOffset() {
 
         return muzzleOffset(getFacingForMultiblock());
-    }
-
-    public static Vec3 muzzleOffset(Direction facing) {
-
-        // Pivot [0, 6, 3], bore center Y=8, end of the two muzzle rails Z=39.
-        var forward = (3 + 36 * Math.cos(ELEVATION) - 2 * Math.sin(ELEVATION)) / 16;
-        var height = (6 + 36 * Math.sin(ELEVATION) + 2 * Math.cos(ELEVATION)) / 16;
-        return new Vec3(.5 + facing.getStepX() * forward, height, .5 + facing.getStepZ() * forward);
     }
 
     @Override
@@ -186,13 +194,13 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     }
 
     @Override
-    public void setCoreQuality(float quality) {
-    }
-
-    @Override
     public float getCoreQuality() {
 
         return 1;
+    }
+
+    @Override
+    public void setCoreQuality(float quality) {
     }
 
     @Override
@@ -259,12 +267,6 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
 
         // Oritech's relative forward axis is -X.
         return List.of(new Vec3i(0, 1, 0), new Vec3i(-1, 1, 0));
-    }
-
-    private static String name(CubeSatData cube, FlightPlan plan) {
-
-        if (!cube.name().isBlank()) return cube.name();
-        return plan.name().isBlank() ? "Cube-Sat" : plan.name();
     }
 
     public long lastSpeed() {
@@ -361,11 +363,6 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         return data == null ? null : unfold(data, previewId(data));
     }
 
-    private static UUID previewId(CubeSatData data) {
-
-        return UUID.nameUUIDFromBytes(Long.toString(data.fingerprint()).getBytes(StandardCharsets.UTF_8));
-    }
-
     private ActiveRocketData unfold(CubeSatData data, UUID id) {
 
         var rocket = data.unfold(id, null);
@@ -389,7 +386,8 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             return;
         }
         if (plan.branches().size() > RocketFlightPlanRules.MAX_BRANCHES
-                || plan.branches().stream().mapToInt(branch -> branch.actions().size()).sum() > RocketFlightPlanRules.MAX_ACTIONS * 2) return;
+                || plan.branches().stream().mapToInt(branch -> branch.actions().size()).sum() > RocketFlightPlanRules.MAX_ACTIONS * 2)
+            return;
         var system = SpaceSimulationSavedData.getForPlayer(player);
         savedPlan = RocketFlightPlanRules.inspect(plan, unfold(data, previewId), system.createObjectData(), true, null).plan();
         savedPattern = data;

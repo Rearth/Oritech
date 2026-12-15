@@ -314,6 +314,11 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                 : Component.literal(distance(altitude));
     }
 
+    private static Component surveyText(String key, Object... args) {
+
+        return Component.translatable("screen.oritech_space_age.earth_survey." + key, args);
+    }
+
     @Override
     protected void init() {
 
@@ -537,11 +542,6 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         next.setActive(earthSurveyIndex + 1 < reports.size());
         categoryPopup.addChild(next);
         addComponent(categoryPopup);
-    }
-
-    private static Component surveyText(String key, Object... args) {
-
-        return Component.translatable("screen.oritech_space_age.earth_survey." + key, args);
     }
 
     private void buildCategoryPopup(int width, int height) {

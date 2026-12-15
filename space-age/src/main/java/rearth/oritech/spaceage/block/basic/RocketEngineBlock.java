@@ -13,6 +13,32 @@ public class RocketEngineBlock extends AssemblyBlock {
         this.type = type;
     }
 
+    public Type getType() {
+
+        return type;
+    }
+
+    // Relative to the block center. Larger or directional engines can override these three values.
+    public Vec3 exhaustOffset(BlockState state) {
+
+        return new Vec3(0, -.5, 0);
+    }
+
+    public Vec3 exhaustDirection(BlockState state) {
+
+        return new Vec3(0, -1, 0);
+    }
+
+    public float exhaustScale(BlockState state) {
+
+        return 1;
+    }
+
+    public enum Type {
+        BASIC,
+        ION
+    }
+
     public static final class Ion extends RocketEngineBlock implements ThrusterBlockEntity.Provider {
 
         public Ion(Properties properties) {
@@ -66,31 +92,5 @@ public class RocketEngineBlock extends AssemblyBlock {
 
             return LARGE_ENGINE;
         }
-    }
-
-    public Type getType() {
-
-        return type;
-    }
-
-    // Relative to the block center. Larger or directional engines can override these three values.
-    public Vec3 exhaustOffset(BlockState state) {
-
-        return new Vec3(0, -.5, 0);
-    }
-
-    public Vec3 exhaustDirection(BlockState state) {
-
-        return new Vec3(0, -1, 0);
-    }
-
-    public float exhaustScale(BlockState state) {
-
-        return 1;
-    }
-
-    public enum Type {
-        BASIC,
-        ION
     }
 }

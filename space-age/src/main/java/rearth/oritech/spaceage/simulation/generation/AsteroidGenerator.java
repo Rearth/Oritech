@@ -35,7 +35,9 @@ import java.util.HashMap;
 import java.util.Random;
 import java.util.UUID;
 
-/** Generates each player's finite asteroid system once, then persists the resolved objects. */
+/**
+ * Generates each player's finite asteroid system once, then persists the resolved objects.
+ */
 public final class AsteroidGenerator {
 
     public static final ResourceKey<Registry<Type>> TYPES = ResourceKey.createRegistryKey(OritechSpaceAge.id("asteroid_types"));
@@ -59,15 +61,12 @@ public final class AsteroidGenerator {
         return new Definitions(types, fields);
     }
 
-    /** Bundled data also backs standalone simulation tests; server generation uses the actual datapack registries. */
+    /**
+     * Bundled data also backs standalone simulation tests; server generation uses the actual datapack registries.
+     */
     public static Definitions defaults() {
 
         return Defaults.DATA;
-    }
-
-    private static final class Defaults {
-
-        private static final Definitions DATA = readDefaults();
     }
 
     private static Definitions readDefaults() {
@@ -100,31 +99,6 @@ public final class AsteroidGenerator {
             return codec.parse(JsonOps.INSTANCE, JsonParser.parseReader(reader)).getOrThrow();
         } catch (IOException exception) {
             throw new IllegalStateException("Could not read " + path, exception);
-        }
-    }
-
-    public record Definitions(Map<Identifier, Type> types, Map<Identifier, Field> fields) {
-
-        public Definitions {
-
-            types = Map.copyOf(types);
-            fields = Map.copyOf(fields);
-            for (var entry : fields.entrySet()) {
-                for (var choice : entry.getValue().asteroidTypes()) {
-                    if (!types.containsKey(choice.type()))
-                        throw new IllegalArgumentException("Asteroid field " + entry.getKey() + " references missing type " + choice.type());
-                }
-            }
-        }
-
-        public void validateBlocks() {
-
-            for (var entry : types.entrySet()) {
-                for (var material : entry.getValue().materials()) {
-                    if (!BuiltInRegistries.BLOCK.containsKey(material.block()) || BuiltInRegistries.BLOCK.getValue(material.block()).defaultBlockState().isAir())
-                        throw new IllegalArgumentException("Asteroid type " + entry.getKey() + " references unknown/air block " + material.block());
-                }
-            }
         }
     }
 
@@ -235,5 +209,35 @@ public final class AsteroidGenerator {
         }
         var distance = Math.sqrt(random.nextDouble()) * region.radius();
         return new SurveyRules.Point(region.x() + Math.cos(angle) * distance, region.y() + Math.sin(angle) * distance);
+    }
+
+    private static final class Defaults {
+
+        private static final Definitions DATA = readDefaults();
+    }
+
+    public record Definitions(Map<Identifier, Type> types, Map<Identifier, Field> fields) {
+
+        public Definitions {
+
+            types = Map.copyOf(types);
+            fields = Map.copyOf(fields);
+            for (var entry : fields.entrySet()) {
+                for (var choice : entry.getValue().asteroidTypes()) {
+                    if (!types.containsKey(choice.type()))
+                        throw new IllegalArgumentException("Asteroid field " + entry.getKey() + " references missing type " + choice.type());
+                }
+            }
+        }
+
+        public void validateBlocks() {
+
+            for (var entry : types.entrySet()) {
+                for (var material : entry.getValue().materials()) {
+                    if (!BuiltInRegistries.BLOCK.containsKey(material.block()) || BuiltInRegistries.BLOCK.getValue(material.block()).defaultBlockState().isAir())
+                        throw new IllegalArgumentException("Asteroid type " + entry.getKey() + " references unknown/air block " + material.block());
+                }
+            }
+        }
     }
 }

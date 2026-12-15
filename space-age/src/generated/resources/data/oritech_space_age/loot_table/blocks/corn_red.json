@@ -1,0 +1,136 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "section": "0"
+          }
+        },
+        {
+          "condition": "minecraft:inverted",
+          "term": {
+            "block": "oritech_space_age:corn_red",
+            "condition": "minecraft:block_state_property",
+            "properties": {
+              "age": "10"
+            }
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "oritech_space_age:corn_red_seeds"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "section": "1"
+          }
+        },
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "age": "10"
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "functions": [
+            {
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "max": 3.0,
+                "min": 2.0
+              },
+              "function": "minecraft:set_count"
+            }
+          ],
+          "name": "oritech_space_age:corn_red_seeds"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "section": "1"
+          }
+        },
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "age": "10"
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "oritech_space_age:corn_red_ear"
+        }
+      ],
+      "rolls": 1.0
+    },
+    {
+      "bonus_rolls": 0.0,
+      "conditions": [
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "section": "1"
+          }
+        },
+        {
+          "block": "oritech_space_age:corn_red",
+          "condition": "minecraft:block_state_property",
+          "properties": {
+            "age": "10"
+          }
+        },
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "oritech_space_age:corn_red_plant_matter"
+        }
+      ],
+      "rolls": 1.0
+    }
+  ],
+  "random_sequence": "oritech_space_age:blocks/corn_red"
+}

@@ -28,8 +28,8 @@ public final class RocketControllerState {
         state.workFraction = fraction;
         return state;
     }));
-    public String name;
     public final List<Job> jobs = new ArrayList<>();
+    public String name;
     public double workFraction;
     public SpacePowerService.Account powerClock;
     public HardwareRef powerRef;

@@ -117,7 +117,8 @@ final class StarMapTooltip {
             if (!object.tugId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET))
                 lines.add(Component.translatable("screen.oritech_space_age.object.tugged",
                         craftNames.getOrDefault(object.tugId(), Component.translatable("screen.oritech_space_age.object.craft"))));
-            else lines.add(Component.translatable(speed > 0 ? "screen.oritech_space_age.object.drifting" : "screen.oritech_space_age.object.stationary"));
+            else
+                lines.add(Component.translatable(speed > 0 ? "screen.oritech_space_age.object.drifting" : "screen.oritech_space_age.object.stationary"));
             if (speed > 0)
                 lines.add(Component.translatable("screen.oritech_space_age.object.velocity", formatSpeed(speed)));
             lines.add(Component.translatable("screen.oritech_space_age.object.materials"));

@@ -23,7 +23,7 @@ abstract class ItemInHandRendererMixin {
 
     @ModifyVariable(method = "renderMap", at = @At("STORE"), ordinal = 0)
     private RenderType oritechSpaceAge$useSurveyTablet(RenderType background, PoseStack pose, SubmitNodeCollector collector,
-                                                      int light, ItemStack stack) {
+                                                       int light, ItemStack stack) {
 
         // Change the frame for survey maps while vanilla draws their terrain, markers, and player position.
         return EarthScan.MAP_MODEL.equals(stack.get(DataComponents.ITEM_MODEL)) ? oritechSpaceAge$SURVEY_TABLET : background;

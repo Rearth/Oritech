@@ -43,6 +43,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RocketThrustersTest {
 
+    private static ActiveRocketData rocket() {
+
+        var id = UUID.randomUUID();
+        var segment = new StaticRocketSegment(id, Set.of(
+                new BlockData(new BlockPos(2, 3, 4), SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()),
+                new BlockData(new BlockPos(-2, 3, 4), SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState())), Map.of(), 20, 2, 10_000, 10_000);
+        return new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(10_000, 10_000, 1, Set.of())));
+    }
+
+    private static RocketFlight flight(double speed, long reentry, long impact) {
+
+        return new RocketFlight(true, null, Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
+                BlockPos.ZERO, new BlockPos(0, 100, 0), BlockPos.ZERO, new Vector2i(), 0, speed,
+                200, reentry, impact, null, -1, new RocketAscent(0, 20));
+    }
+
+    private static PathSample sample(double time, PathPhase phase, Set<SegmentRef> firing) {
+
+        return new PathSample(time, 0, 0, 1, 1, 0, phase, FlightPlanAction.NO_TARGET, FlightPlanAction.NO_TARGET,
+                1, firing, firing, FlightPlanAction.NO_TARGET);
+    }
+
     @Test
     void worldSnapshotPreservesDisabledStagesThroughPacketRoundTrip() {
 
@@ -129,27 +151,5 @@ class RocketThrustersTest {
         assertEquals(.25f, RocketEffects.attenuation(32));
         assertEquals(0, RocketEffects.attenuation(64));
         assertEquals(0, RocketEffects.attenuation(200));
-    }
-
-    private static ActiveRocketData rocket() {
-
-        var id = UUID.randomUUID();
-        var segment = new StaticRocketSegment(id, Set.of(
-                new BlockData(new BlockPos(2, 3, 4), SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()),
-                new BlockData(new BlockPos(-2, 3, 4), SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState())), Map.of(), 20, 2, 10_000, 10_000);
-        return new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(10_000, 10_000, 1, Set.of())));
-    }
-
-    private static RocketFlight flight(double speed, long reentry, long impact) {
-
-        return new RocketFlight(true, null, Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
-                BlockPos.ZERO, new BlockPos(0, 100, 0), BlockPos.ZERO, new Vector2i(), 0, speed,
-                200, reentry, impact, null, -1, new RocketAscent(0, 20));
-    }
-
-    private static PathSample sample(double time, PathPhase phase, Set<SegmentRef> firing) {
-
-        return new PathSample(time, 0, 0, 1, 1, 0, phase, FlightPlanAction.NO_TARGET, FlightPlanAction.NO_TARGET,
-                1, firing, firing, FlightPlanAction.NO_TARGET);
     }
 }

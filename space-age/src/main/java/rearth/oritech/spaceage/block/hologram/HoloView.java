@@ -9,10 +9,15 @@ import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Shared display geometry for the controller preview, world projection and tests. */
+/**
+ * Shared display geometry for the controller preview, world projection and tests.
+ */
 public final class HoloView {
 
     public static final double PLANE_HEIGHT = .5;
+
+    private HoloView() {
+    }
 
     public static double modelDiameter(SpaceObjectData object, Frame frame, HoloSnapshot snapshot) {
 
@@ -22,9 +27,6 @@ public final class HoloView {
         var nativeSize = object.radius() * scale * (asteroid ? 104 : .55);
         var limit = Math.min(.7, Math.min(snapshot.settings().height(), Math.min(snapshot.surface().width(), snapshot.surface().depth()) * .35));
         return Math.min(limit, Math.max((asteroid ? .16 : .08) * snapshot.settings().markerSize(), nativeSize));
-    }
-
-    private HoloView() {
     }
 
     public static boolean selected(HoloSettings settings, Craft craft) {
@@ -40,7 +42,8 @@ public final class HoloView {
 
         var trajectories = settings.trajectories();
         if (trajectories == Trajectories.OFF) return false;
-        if (trajectories == Trajectories.HIDE_INACTIVE && (craft.destroyed() || Math.hypot(craft.vx(), craft.vy()) <= .001)) return false;
+        if (trajectories == Trajectories.HIDE_INACTIVE && (craft.destroyed() || Math.hypot(craft.vx(), craft.vy()) <= .001))
+            return false;
         return selected(settings, craft) || trajectories != Trajectories.SELECTED_CRAFT
                 && settings.mode().equals("craft") && settings.shows(HoloSettings.OTHER_CRAFT);
     }
@@ -48,7 +51,8 @@ public final class HoloView {
     public static Frame frame(HoloSnapshot snapshot, Frame previous) {
 
         var s = snapshot.settings();
-        if (s.mode().equals("area") || s.framing().equals("fixed")) return new Frame(s.centerX(), s.centerY(), s.coverage());
+        if (s.mode().equals("area") || s.framing().equals("fixed"))
+            return new Frame(s.centerX(), s.centerY(), s.coverage());
         var crafts = snapshot.craft().stream().filter(c -> selected(s, c)).toList();
         if (crafts.isEmpty()) return previous == null ? new Frame(s.centerX(), s.centerY(), s.coverage()) : previous;
         var points = new ArrayList<Point>();
@@ -79,18 +83,6 @@ public final class HoloView {
         var coverage = s.framing().equals("follow") ? s.coverage()
                 : Math.clamp(extent, s.minimum(), s.maximum());
         return new Frame(centerX, centerY, coverage);
-    }
-
-    public record Frame(double x, double y, double coverage) {
-
-        public Frame towards(Frame target, double seconds, double response) {
-
-            var movingOut = target.coverage > coverage;
-            var alpha = 1 - Math.exp(-Math.clamp(seconds, 0, .1) * (movingOut ? response * 4 : response));
-            var desiredCoverage = Math.abs(target.coverage - coverage) < coverage * .1 ? coverage : target.coverage;
-            return new Frame(x + (target.x - x) * alpha, y + (target.y - y) * alpha,
-                    coverage + (desiredCoverage - coverage) * alpha);
-        }
     }
 
     public static Point project(double x, double y, Frame frame, HoloSnapshot snapshot) {
@@ -158,5 +150,17 @@ public final class HoloView {
         }
         return start > end ? List.of() : List.of(new Point(a.x() + dx * start, a.y() + dy * start),
                 new Point(a.x() + dx * end, a.y() + dy * end));
+    }
+
+    public record Frame(double x, double y, double coverage) {
+
+        public Frame towards(Frame target, double seconds, double response) {
+
+            var movingOut = target.coverage > coverage;
+            var alpha = 1 - Math.exp(-Math.clamp(seconds, 0, .1) * (movingOut ? response * 4 : response));
+            var desiredCoverage = Math.abs(target.coverage - coverage) < coverage * .1 ? coverage : target.coverage;
+            return new Frame(x + (target.x - x) * alpha, y + (target.y - y) * alpha,
+                    coverage + (desiredCoverage - coverage) * alpha);
+        }
     }
 }

@@ -61,7 +61,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** Shared local displays render from received snapshots, never from the flight solver. */
+/**
+ * Shared local displays render from received snapshots, never from the flight solver.
+ */
 public final class HoloRenderer {
 
     private static final ContextKey<List<Display>> DISPLAYS = new ContextKey<>(OritechSpaceAge.id("holograms"));
@@ -114,7 +116,8 @@ public final class HoloRenderer {
 
     public static void interact(InputEvent.InteractionKeyMappingTriggered event) {
 
-        if (Minecraft.getInstance().screen != null || !event.isUseItem() || aimed == null || aimed.snapshot.settings().locked()) return;
+        if (Minecraft.getInstance().screen != null || !event.isUseItem() || aimed == null || aimed.snapshot.settings().locked())
+            return;
         if (event.getHand() == InteractionHand.MAIN_HAND) {
             var clear = aimedObject.equals(aimed.selected);
             CACHE.values().forEach(cached -> cached.selected = null);
@@ -135,7 +138,7 @@ public final class HoloRenderer {
         var flightTime = sameTransfer ? previous.flightTime() + (craft.flightTime() - previous.flightTime()) * progress : craft.flightTime();
         return craft.destroyed() ? HoloView.surfacePosition(new Point(craft.x(), craft.y()), cached.frame, data)
                 : route.position(flightTime, previous.x() + (craft.x() - previous.x()) * progress,
-                        previous.y() + (craft.y() - previous.y()) * progress);
+                previous.y() + (craft.y() - previous.y()) * progress);
     }
 
     private static List<BakedQuad> model(BlockState state) {
@@ -200,7 +203,8 @@ public final class HoloRenderer {
         for (var entry : CACHE.entrySet()) {
             var cached = entry.getValue();
             var data = cached.snapshot;
-            if ((!data.status().equals("ready") && !data.status().equals("empty")) || data.surface().width() == 0) continue;
+            if ((!data.status().equals("ready") && !data.status().equals("empty")) || data.surface().width() == 0)
+                continue;
             var elapsed = cached.lastTime == 0 ? 0 : (time - cached.lastTime) / 20;
             cached.lastTime = time;
             cached.frame = cached.frame.towards(HoloView.frame(data, cached.frame), elapsed, data.settings().response());
@@ -213,17 +217,20 @@ public final class HoloRenderer {
             var targets = new ArrayList<Target>();
             var emitters = new ArrayList<HoloEmitters.Beam>();
             var s = data.settings();
-            if (data.status().equals("empty")) labels.add(new Label(new Vec3(surface.width() / 2d, HoloView.PLANE_HEIGHT + .15, .2),
-                    Component.translatable("screen.oritech_space_age.holo.empty", surface.width(), surface.depth())));
+            if (data.status().equals("empty"))
+                labels.add(new Label(new Vec3(surface.width() / 2d, HoloView.PLANE_HEIGHT + .15, .2),
+                        Component.translatable("screen.oritech_space_age.holo.empty", surface.width(), surface.depth())));
             var contacts = new ArrayList<Contact>();
             var craftPositions = new HashMap<UUID, Point>();
             var bodies = new ArrayList<BodyMarker>();
             var craftMarkers = new ArrayList<CraftMarker>();
             for (var object : data.objects()) {
-                if (object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT || object.type() == ObjectType.SURVEY_REGION) continue;
+                if (object.type() == ObjectType.CRAFT || object.type() == ObjectType.WAYPOINT || object.type() == ObjectType.SURVEY_REGION)
+                    continue;
                 if (s.shows(HoloSettings.ORBITS) && object.type() != ObjectType.ASTEROID)
                     for (var orbit : RocketFlightPlanRules.availableOrbits(object.type())) {
-                        if (orbit.altitude() > 0) circle(lines, cached, object.x(), object.y(), SurveyRules.orbitRadius(object, orbit), 0x665889A1);
+                        if (orbit.altitude() > 0)
+                            circle(lines, cached, object.x(), object.y(), SurveyRules.orbitRadius(object, orbit), 0x665889A1);
                     }
                 if (!s.shows(HoloSettings.BODIES)) continue;
                 var tug = object.tugId().equals(FlightPlanAction.NO_TARGET) ? null
@@ -456,7 +463,8 @@ public final class HoloRenderer {
         var surface = cached.snapshot.surface();
         var projectedRadius = radius * Math.max(.1, Math.min(surface.width(), surface.depth()) - .5) / cached.frame.coverage();
         if (projectedRadius < .025 || center.x() + projectedRadius < 0 || center.y() + projectedRadius < 0
-                || center.x() - projectedRadius > surface.width() || center.y() - projectedRadius > surface.depth()) return;
+                || center.x() - projectedRadius > surface.width() || center.y() - projectedRadius > surface.depth())
+            return;
         for (int i = 0; i < 96; i++) {
             var a = i * Math.PI / 48;
             var b = (i + 1) * Math.PI / 48;
@@ -474,8 +482,9 @@ public final class HoloRenderer {
         if (Math.hypot(bx - ax, by - ay) < 1e-6) return;
         var clipped = HoloView.clip(HoloView.project(ax, ay, cached.frame, cached.snapshot),
                 HoloView.project(bx, by, cached.frame, cached.snapshot), cached.snapshot.surface());
-        if (clipped.size() == 2) lines.add(new Line(new Vec3(clipped.getFirst().x(), HoloView.PLANE_HEIGHT, clipped.getFirst().y()),
-                new Vec3(clipped.getLast().x(), HoloView.PLANE_HEIGHT, clipped.getLast().y()), color, width));
+        if (clipped.size() == 2)
+            lines.add(new Line(new Vec3(clipped.getFirst().x(), HoloView.PLANE_HEIGHT, clipped.getFirst().y()),
+                    new Vec3(clipped.getLast().x(), HoloView.PLANE_HEIGHT, clipped.getLast().y()), color, width));
     }
 
     public static void submit(SubmitCustomGeometryEvent event) {
@@ -602,11 +611,11 @@ public final class HoloRenderer {
 
     private static final class Cached {
 
+        private final HoloObjectGroups groups = new HoloObjectGroups();
+        private final HoloClouds clouds = new HoloClouds();
         private HoloSnapshot snapshot = HoloSnapshot.EMPTY;
         private HoloSnapshot previous = HoloSnapshot.EMPTY;
         private Frame frame;
-        private final HoloObjectGroups groups = new HoloObjectGroups();
-        private final HoloClouds clouds = new HoloClouds();
         private UUID selected;
         private long received;
         private double lastTime;
@@ -621,10 +630,12 @@ public final class HoloRenderer {
     private record CraftMarker(Craft craft, boolean selected, boolean inside, Contact contact) {
     }
 
-    private record Scene(Cached cached, Vec3 origin, List<Line> lines, List<Miniature> models, List<Label> labels, List<Target> targets, List<HoloClouds.Puff> clouds, List<HoloEmitters.Beam> emitters) {
+    private record Scene(Cached cached, Vec3 origin, List<Line> lines, List<Miniature> models, List<Label> labels,
+                         List<Target> targets, List<HoloClouds.Puff> clouds, List<HoloEmitters.Beam> emitters) {
     }
 
-    private record Display(Vec3 offset, List<Line> lines, List<Miniature> models, List<Label> labels, Callout callout, List<HoloClouds.Puff> clouds, List<HoloEmitters.Beam> emitters, double seconds) {
+    private record Display(Vec3 offset, List<Line> lines, List<Miniature> models, List<Label> labels, Callout callout,
+                           List<HoloClouds.Puff> clouds, List<HoloEmitters.Beam> emitters, double seconds) {
     }
 
     private record Callout(Vec3 pos, List<FormattedCharSequence> rows, int width, int height, int color) {

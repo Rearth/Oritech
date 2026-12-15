@@ -66,18 +66,6 @@ import java.util.UUID;
  */
 public class RocketFlightPlannerScreen extends FlightPlannerEditors {
 
-    private static List<Identifier> earthBiomes = List.of();
-
-    public static void receiveEarthBiomes(List<Identifier> biomes) {
-
-        earthBiomes = List.copyOf(biomes);
-    }
-
-    static List<Identifier> earthBiomes() {
-
-        return earthBiomes;
-    }
-
     // Keep a small border around the resizable screen panel.
     private static final int WINDOW_PADDING = 6;
     private static final int PANEL_INSET = 6;
@@ -86,6 +74,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     private static final int SPEED_BUTTON_WIDTH = 62;
     private static final int SPEED_POPUP_WIDTH = 224;
     private static final int SPEED_POPUP_HEIGHT = 128;
+    private static List<Identifier> earthBiomes = List.of();
     // Inventory passed back when switching to the assembler screen.
     private final Inventory screenInventory;
     // Title retained when switching to the assembler screen.
@@ -142,12 +131,21 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     private EditBox speedField;
     private int recipeRevision = -1;
     private boolean pendingMissionRefresh;
-
     public RocketFlightPlannerScreen(RocketAssemblerMenu menu, Inventory inventory, Component title) {
 
         super(menu, inventory, title);
         screenInventory = inventory;
         screenTitle = title;
+    }
+
+    public static void receiveEarthBiomes(List<Identifier> biomes) {
+
+        earthBiomes = List.copyOf(biomes);
+    }
+
+    static List<Identifier> earthBiomes() {
+
+        return earthBiomes;
     }
 
     private static ArrayList<SpaceSimulation.FlightPlanAction> withoutGenerated(
@@ -182,6 +180,11 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     static String cubeName(CubeSatData cube) {
 
         return cube.name().isBlank() ? Component.translatable("block.oritech_space_age.cube_sat").getString() : cube.name();
+    }
+
+    private static Component speedText(String key) {
+
+        return Component.translatable("screen.oritech_space_age.launch_ramp." + key);
     }
 
     boolean isReadOnly() {
@@ -684,7 +687,8 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
                     .withColor(advice == null ? LabelWidget.DARK_TEXT : 0xFFB53525);
             var tooltip = new ArrayList<>(LaunchRampPreviewSpeed.speedRules());
             tooltip.add(summary);
-            if (ramp.previewSpeed() > LaunchSpeedRules.sampleLimit()) tooltip.add(LaunchRampPreviewSpeed.windowSummary(ramp));
+            if (ramp.previewSpeed() > LaunchSpeedRules.sampleLimit())
+                tooltip.add(LaunchRampPreviewSpeed.windowSummary(ramp));
             tooltip.add(flightPlanMap.flightSummary());
             tooltip.add(Component.translatable("screen.oritech_space_age.launch_ramp.footer_help"));
             speedLabel.withTooltip(tooltip);
@@ -751,11 +755,6 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
 
         ramp.expectedSpeed = speed;
         closeSpeedPopup();
-    }
-
-    private static Component speedText(String key) {
-
-        return Component.translatable("screen.oritech_space_age.launch_ramp." + key);
     }
 
     private void updateLiveMarker(double time) {
@@ -913,7 +912,8 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         var actions = withoutGenerated(branch.actions());
         actions.add(action);
         updateBranchActions(branchId, actions, rocket);
-        if (type == SpaceSimulation.ActionType.MAINTAIN_POSITION || type == SpaceSimulation.ActionType.SCAN) openActionEditor(action.id());
+        if (type == SpaceSimulation.ActionType.MAINTAIN_POSITION || type == SpaceSimulation.ActionType.SCAN)
+            openActionEditor(action.id());
     }
 
     void removeAction(UUID branchId, int index, ActiveRocketData rocket) {

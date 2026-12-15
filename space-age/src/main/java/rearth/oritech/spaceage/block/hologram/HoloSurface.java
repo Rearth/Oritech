@@ -11,7 +11,9 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Bounded connected-panel scan, followed by the largest solid rectangle within it. */
+/**
+ * Bounded connected-panel scan, followed by the largest solid rectangle within it.
+ */
 public record HoloSurface(BlockPos origin, int width, int depth) {
 
     public static final HoloSurface EMPTY = new HoloSurface(BlockPos.ZERO, 0, 0);

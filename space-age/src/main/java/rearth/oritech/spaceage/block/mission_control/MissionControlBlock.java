@@ -53,8 +53,19 @@ public class MissionControlBlock extends SurveyModuleBlock {
 
         super(properties);
         var state = defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.NORTH);
-        for (var direction : Direction.Plane.HORIZONTAL) state = state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction), false);
+        for (var direction : Direction.Plane.HORIZONTAL)
+            state = state.setValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction), false);
         registerDefaultState(state);
+    }
+
+    private static VoxelShape buildShape(BlockState state) {
+
+        var shape = SHAPES.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
+        for (var direction : Direction.Plane.HORIZONTAL) {
+            if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction)))
+                shape = Shapes.or(shape, CONNECTION_SHAPES.get(direction));
+        }
+        return shape;
     }
 
     @Override
@@ -68,16 +79,6 @@ public class MissionControlBlock extends SurveyModuleBlock {
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 
         return shapesByState.apply(state);
-    }
-
-    private static VoxelShape buildShape(BlockState state) {
-
-        var shape = SHAPES.get(state.getValue(BlockStateProperties.HORIZONTAL_FACING));
-        for (var direction : Direction.Plane.HORIZONTAL) {
-            if (state.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(direction)))
-                shape = Shapes.or(shape, CONNECTION_SHAPES.get(direction));
-        }
-        return shape;
     }
 
     @Override

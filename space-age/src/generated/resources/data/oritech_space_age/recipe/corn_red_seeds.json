@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "oritech_space_age:corn_tall_seeds",
+    "minecraft:beetroot_seeds"
+  ],
+  "result": {
+    "id": "oritech_space_age:corn_red_seeds"
+  }
+}

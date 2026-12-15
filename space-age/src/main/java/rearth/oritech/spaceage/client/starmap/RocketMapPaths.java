@@ -117,7 +117,7 @@ public final class RocketMapPaths {
     }
 
     public List<RenderedPathSegment> renderedPathSegments(RocketFlightPathCalculator.CraftPath path,
-                                                   UnaryOperator<Point> projection, double x, double y, double width, double height) {
+                                                          UnaryOperator<Point> projection, double x, double y, double width, double height) {
 
         var result = new ArrayList<RenderedPathSegment>();
         var samples = path.samples();
@@ -198,8 +198,8 @@ public final class RocketMapPaths {
     }
 
     public record RenderedPathSegment(Point from, Point to, RocketFlightPathCalculator.PathSample firstSample,
-                               RocketFlightPathCalculator.PathSample secondSample, double sampleProgressFrom,
-                               double sampleProgressTo) {
+                                      RocketFlightPathCalculator.PathSample secondSample, double sampleProgressFrom,
+                                      double sampleProgressTo) {
 
     }
 

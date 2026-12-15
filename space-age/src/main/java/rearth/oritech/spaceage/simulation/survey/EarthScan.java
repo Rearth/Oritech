@@ -43,15 +43,15 @@ import java.util.UUID;
 public record EarthScan(int x, int z, int radius, Target target) {
 
     public static final Identifier MAP_MODEL = OritechSpaceAge.id("earth_survey_map");
+    public static final Codec<EarthScan> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.INT.fieldOf("x").forGetter(EarthScan::x), Codec.INT.fieldOf("z").forGetter(EarthScan::z),
+            Codec.INT.optionalFieldOf("radius", 0).forGetter(EarthScan::radius), Target.CODEC.fieldOf("target").forGetter(EarthScan::target)
+    ).apply(i, EarthScan::new));
     private static final int MIN_RADIUS = 64;
     private static final int MAX_RADIUS = 2048;
     private static final int PREVIEW_SIZE = 32;
     private static final int MAX_STRUCTURE_CHECKS = 32;
     private static final int MAX_CHUNK_CHECKS = 8;
-    public static final Codec<EarthScan> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.INT.fieldOf("x").forGetter(EarthScan::x), Codec.INT.fieldOf("z").forGetter(EarthScan::z),
-            Codec.INT.optionalFieldOf("radius", 0).forGetter(EarthScan::radius), Target.CODEC.fieldOf("target").forGetter(EarthScan::target)
-    ).apply(i, EarthScan::new));
 
     public EarthScan {
 
@@ -62,6 +62,13 @@ public record EarthScan(int x, int z, int radius, Target target) {
     public EarthScan(int x, int z, Target target) {
 
         this(x, z, 0, target);
+    }
+
+    public static List<Identifier> biomeIds(ServerLevel level) {
+
+        // Use the Overworld generator so the picker only offers biomes it can actually find.
+        return level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
+                .flatMap(biome -> biome.unwrapKey().stream()).map(ResourceKey::identifier).sorted().toList();
     }
 
     public Optional<EarthScan> atPosition(double craftX, double craftY) {
@@ -76,13 +83,6 @@ public record EarthScan(int x, int z, int radius, Target target) {
     public long energyCost() {
 
         return radius * SpaceBalance.EARTH_SCAN_RF_PER_BLOCK;
-    }
-
-    public static List<Identifier> biomeIds(ServerLevel level) {
-
-        // Use the Overworld generator so the picker only offers biomes it can actually find.
-        return level.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
-                .flatMap(biome -> biome.unwrapKey().stream()).map(ResourceKey::identifier).sorted().toList();
     }
 
     public Report run(ServerLevel level, long tick) {
@@ -143,7 +143,8 @@ public record EarthScan(int x, int z, int radius, Target target) {
                     }
                 } else if (placement instanceof ConcentricRingsStructurePlacement rings) {
                     var chunks = state.getRingPositionsFor(rings);
-                    if (chunks != null) for (var chunk : chunks) addCandidate(level, candidates, structure, rings, chunk);
+                    if (chunks != null)
+                        for (var chunk : chunks) addCandidate(level, candidates, structure, rings, chunk);
                 }
             }
         }
@@ -223,7 +224,8 @@ public record EarthScan(int x, int z, int radius, Target target) {
         }
     }
 
-    public record Report(UUID id, EarthScan scan, Optional<BlockPos> position, boolean limited, long tick, String preview) {
+    public record Report(UUID id, EarthScan scan, Optional<BlockPos> position, boolean limited, long tick,
+                         String preview) {
 
         public static final Codec<Report> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(Report::id), EarthScan.CODEC.fieldOf("scan").forGetter(Report::scan),
@@ -270,7 +272,8 @@ public record EarthScan(int x, int z, int radius, Target target) {
                             case 'l' -> MapColor.GRASS;
                             default -> MapColor.NONE;
                         };
-                        if (color != MapColor.NONE) map.setColor(column, row, color.getPackedId(MapColor.Brightness.NORMAL));
+                        if (color != MapColor.NONE)
+                            map.setColor(column, row, color.getPackedId(MapColor.Brightness.NORMAL));
                     }
                 }
             }
@@ -288,7 +291,10 @@ public record EarthScan(int x, int z, int radius, Target target) {
         }
     }
 
-    private record Candidate(Holder<Structure> structure, StructurePlacement placement, ChunkPos chunk, BlockPos position) {}
+    private record Candidate(Holder<Structure> structure, StructurePlacement placement, ChunkPos chunk,
+                             BlockPos position) {
+    }
 
-    private record Search(BlockPos position, boolean limited) {}
+    private record Search(BlockPos position, boolean limited) {
+    }
 }

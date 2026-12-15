@@ -135,6 +135,25 @@ public record RocketPayloadRecipe(List<Requirement> ingredients, Effect effect, 
         return SpaceAgeRecipes.ROCKET_PAYLOAD_SERIALIZER.get();
     }
 
+    public enum Effect implements StringRepresentable {
+
+        CLEAR, RAIN, THUNDER;
+
+        public static final Codec<Effect> CODEC = StringRepresentable.fromEnum(Effect::values);
+
+        public void apply(MinecraftServer server, int ticks) {
+
+            server.setWeatherParameters(this == CLEAR ? ticks : 0, this == CLEAR ? 0 : ticks,
+                    this != CLEAR, this == THUNDER);
+        }
+
+        @Override
+        public String getSerializedName() {
+
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     public record Requirement(BlockIngredient block, int count) {
 
         public static final Codec<Requirement> CODEC = RecordCodecBuilder.<Requirement>create(i -> i.group(
@@ -173,25 +192,6 @@ public record RocketPayloadRecipe(List<Requirement> ingredients, Effect effect, 
         public int size() {
 
             return blocks.size();
-        }
-    }
-
-    public enum Effect implements StringRepresentable {
-
-        CLEAR, RAIN, THUNDER;
-
-        public static final Codec<Effect> CODEC = StringRepresentable.fromEnum(Effect::values);
-
-        public void apply(MinecraftServer server, int ticks) {
-
-            server.setWeatherParameters(this == CLEAR ? ticks : 0, this == CLEAR ? 0 : ticks,
-                    this != CLEAR, this == THUNDER);
-        }
-
-        @Override
-        public String getSerializedName() {
-
-            return name().toLowerCase(Locale.ROOT);
         }
     }
 }

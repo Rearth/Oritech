@@ -210,7 +210,8 @@ final class FlightPlannerCards {
                         ? Component.translatable("screen.oritech_space_age.action.branch_ends") : screen.capacityText());
                 scroll.addChild(addButton);
             }
-            if (payload != null) addExplosionEffect(scroll, cursorX + 2, rowY + 4, payload.value(), explosion.earthAltitude());
+            if (payload != null)
+                addExplosionEffect(scroll, cursorX + 2, rowY + 4, payload.value(), explosion.earthAltitude());
             contentWidth = Math.max(contentWidth, cursorX + (payload == null ? 74 : 182));
         }
 

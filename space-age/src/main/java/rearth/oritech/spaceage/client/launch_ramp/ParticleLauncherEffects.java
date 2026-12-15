@@ -7,7 +7,9 @@ import net.minecraft.world.phys.Vec3;
 import rearth.oritech.client.init.ParticleContent;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampBlockEntity;
 
-/** Client-only particles and the shared muzzle-to-sky breakup timing. */
+/**
+ * Client-only particles and the shared muzzle-to-sky breakup timing.
+ */
 public final class ParticleLauncherEffects {
 
     private static final ColorParticleOption FLASH = ColorParticleOption.create(ParticleTypes.FLASH, 0xFFE4FBFF);

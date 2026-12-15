@@ -152,7 +152,7 @@ public final class RocketProcessingService {
                     }
                     if (host.ended || source != host && data.dockingLinks.stream().noneMatch(l ->
                             l.host().equals(host.rocket.getRocketId()) && l.visitor().equals(source.rocket.getRocketId())
-                            || l.visitor().equals(host.rocket.getRocketId()) && l.host().equals(source.rocket.getRocketId())))
+                                    || l.visitor().equals(host.rocket.getRocketId()) && l.host().equals(source.rocket.getRocketId())))
                         PhysicalCrafting.finish(machine, job, source.rocket, true);
                 }
                 if (machine.jobs.isEmpty()) continue;

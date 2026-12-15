@@ -79,6 +79,7 @@ final class RobotActionList {
 
         var kind = text(action.kind().name().toLowerCase(Locale.ROOT));
         var label = new LabelWidget(x, y, width, kind).withDarkColor();
+        if (action.deity().isPresent()) return label.withTooltip(Component.literal(action.deity().get().toString()));
         if (action.kind() == Kind.DESTROY) return label;
         if (action.sneaking()) label.setText(kind.copy().append(text("sneaking").withColor(SNEAK_COLOR)));
         return label.withTooltip(text(action.sneaking() ? "sneaking.tooltip" : "standing.tooltip"));
@@ -126,7 +127,7 @@ final class RobotActionList {
 
         scroll.addChild(new LabelWidget(0, y + 5, 15, Component.literal(String.valueOf(index + 1)))
                 .withColor(DIM_TEXT).withAlignment(LabelWidget.Alignment.RIGHT));
-        scroll.addChild(blockIcon(19, y + 1, action.state()));
+        if (action.kind() != Kind.RESTRAIN) scroll.addChild(blockIcon(19, y + 1, action.state()));
         var textX = 40;
         if (action.kind() == Kind.INTERACT && !action.item().isEmpty()) {
             scroll.addChild(new ItemWidget(39, y + 2, action.item()).withShowOverlay(false));
@@ -134,12 +135,12 @@ final class RobotActionList {
         }
 
         // Placements only need a replaceable target, so they have no match options.
-        var matches = action.kind() == Kind.PLACE ? new Match[0] : Match.values();
+        var matches = action.kind() == Kind.PLACE || action.kind() == Kind.RESTRAIN ? new Match[0] : Match.values();
         var deleteWidth = onDelete == null ? 0 : BUTTON_WIDTH + 3;
         var buttonsX = width - deleteWidth - matches.length * (BUTTON_WIDTH + 1) + 1;
         var textWidth = buttonsX - textX - 3;
         scroll.addChild(kindLabel(textX, y + 1, textWidth, action));
-        scroll.addChild(new LabelWidget(textX, y + 10, textWidth, fit(action.pos().toShortString(), textWidth)).withColor(DIM_TEXT));
+        scroll.addChild(new LabelWidget(textX, y + 10, textWidth, fit(action.deity().map(Object::toString).orElse(action.pos().toShortString()), textWidth)).withColor(DIM_TEXT));
 
         for (var match : matches) {
             var button = new MatchButton(buttonsX + match.ordinal() * (BUTTON_WIDTH + 1), y + 2, match, match == action.match(),

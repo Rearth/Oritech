@@ -20,6 +20,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SurveyBeltTest {
 
+    private static SpaceObjectData asteroid(double x, double y) {
+
+        return new SpaceObjectData(UUID.randomUUID(), ObjectType.ASTEROID, (float) x, (float) y,
+                0, 0, 10, 0, 1, DetectionState.HIDDEN, "Test", List.of(
+                new SpaceObjects.AsteroidMaterial(Identifier.parse("minecraft:stone"), 1)));
+    }
+
     @Test
     void sixteenSegmentsCoverTheThinBeltAndSurviveSaving() {
 
@@ -80,12 +87,5 @@ class SurveyBeltTest {
         assertEquals(0, loaded.truth().stream().filter(SurveyRules::beltSegment).count());
         assertEquals(before, loaded.truth().stream().filter(object -> object.type() == ObjectType.ASTEROID).toList());
         assertEquals(72 + 6 + 10, loaded.truth().stream().filter(object -> object.type() == ObjectType.SURVEY_REGION).count());
-    }
-
-    private static SpaceObjectData asteroid(double x, double y) {
-
-        return new SpaceObjectData(UUID.randomUUID(), ObjectType.ASTEROID, (float) x, (float) y,
-                0, 0, 10, 0, 1, DetectionState.HIDDEN, "Test", List.of(
-                new SpaceObjects.AsteroidMaterial(Identifier.parse("minecraft:stone"), 1)));
     }
 }

@@ -71,7 +71,8 @@ public class GalleryLightBlock extends Block {
         if (direction == state.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite() && !state.canSurvive(level, pos))
             return Blocks.AIR.defaultBlockState();
         var facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
-        if (direction == facing.getClockWise() || direction == facing.getCounterClockWise()) return connections(state, level, pos);
+        if (direction == facing.getClockWise() || direction == facing.getCounterClockWise())
+            return connections(state, level, pos);
         return super.updateShape(state, level, ticks, pos, direction, neighbourPos, neighbourState, random);
     }
 

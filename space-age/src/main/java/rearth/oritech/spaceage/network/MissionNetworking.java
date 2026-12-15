@@ -192,7 +192,8 @@ public final class MissionNetworking {
         var player = server.getPlayerList().getPlayer(owner);
         if (player == null) return;
         PacketDistributor.sendToPlayer(player, new SurveyNotice(SurveyNotice.Kind.EARTH_RECEIVED));
-        if (player.containerMenu instanceof MissionControlMenu menu && menu.stillValid(player)) sendEarthReports(player, menu);
+        if (player.containerMenu instanceof MissionControlMenu menu && menu.stillValid(player))
+            sendEarthReports(player, menu);
     }
 
     private static void sendEarthReports(ServerPlayer player, MissionControlMenu menu) {
@@ -225,61 +226,9 @@ public final class MissionNetworking {
         }
     }
 
-    public record EarthReports(int menuId, List<EarthScan.Report> reports) implements CustomPacketPayload {
-
-        public static final Type<EarthReports> TYPE = new Type<>(OritechSpaceAge.id("earth_reports"));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-
-            return TYPE;
-        }
-    }
-
-    public record SurveyNotice(Kind kind) implements CustomPacketPayload {
-
-        public static final Type<SurveyNotice> TYPE = new Type<>(OritechSpaceAge.id("survey_notice"));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-
-            return TYPE;
-        }
-
-        public enum Kind {
-
-            EARTH_RECEIVED, MAP_EXPORTED, INVENTORY_FULL
-        }
-    }
-
     public static void sendEarthBiomes(ServerPlayer player) {
 
         PacketDistributor.sendToPlayer(player, new EarthBiomes(EarthScan.biomeIds(player.level().getServer().overworld())));
-    }
-
-    public record EarthBiomes(List<Identifier> biomes) implements CustomPacketPayload {
-
-        public static final Type<EarthBiomes> TYPE = new Type<>(OritechSpaceAge.id("earth_biomes"));
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-
-            return TYPE;
-        }
-    }
-
-    public record EarthReportRequest(int menuId, Optional<UUID> export) implements CustomPacketPayload {
-
-        public static final Type<EarthReportRequest> TYPE = new Type<>(OritechSpaceAge.id("earth_report_request"));
-        public static final StreamCodec<RegistryFriendlyByteBuf, EarthReportRequest> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.VAR_INT, EarthReportRequest::menuId,
-                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), EarthReportRequest::export, EarthReportRequest::new);
-
-        @Override
-        public Type<? extends CustomPacketPayload> type() {
-
-            return TYPE;
-        }
     }
 
     private static void request(FleetRequest payload, IPayloadContext context) {
@@ -383,6 +332,58 @@ public final class MissionNetworking {
     private static boolean sameActionCount(SpaceSimulation.FlightPlan a, SpaceSimulation.FlightPlan b) {
 
         return a.branches().stream().mapToInt(x -> x.actions().size()).sum() == b.branches().stream().mapToInt(x -> x.actions().size()).sum();
+    }
+
+    public record EarthReports(int menuId, List<EarthScan.Report> reports) implements CustomPacketPayload {
+
+        public static final Type<EarthReports> TYPE = new Type<>(OritechSpaceAge.id("earth_reports"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+
+            return TYPE;
+        }
+    }
+
+    public record SurveyNotice(Kind kind) implements CustomPacketPayload {
+
+        public static final Type<SurveyNotice> TYPE = new Type<>(OritechSpaceAge.id("survey_notice"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+
+            return TYPE;
+        }
+
+        public enum Kind {
+
+            EARTH_RECEIVED, MAP_EXPORTED, INVENTORY_FULL
+        }
+    }
+
+    public record EarthBiomes(List<Identifier> biomes) implements CustomPacketPayload {
+
+        public static final Type<EarthBiomes> TYPE = new Type<>(OritechSpaceAge.id("earth_biomes"));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+
+            return TYPE;
+        }
+    }
+
+    public record EarthReportRequest(int menuId, Optional<UUID> export) implements CustomPacketPayload {
+
+        public static final Type<EarthReportRequest> TYPE = new Type<>(OritechSpaceAge.id("earth_report_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, EarthReportRequest> STREAM_CODEC = StreamCodec.composite(
+                ByteBufCodecs.VAR_INT, EarthReportRequest::menuId,
+                ByteBufCodecs.optional(UUIDUtil.STREAM_CODEC), EarthReportRequest::export, EarthReportRequest::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+
+            return TYPE;
+        }
     }
 
     /**

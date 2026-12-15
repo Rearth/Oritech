@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "oritech:biomass",
+    "c": "minecraft:copper_ingot",
+    "d": "minecraft:dirt",
+    "f": "minecraft:bone_meal"
+  },
+  "pattern": [
+    "dbd",
+    "cfc",
+    "dbd"
+  ],
+  "result": {
+    "count": 4,
+    "id": "oritech_space_age:stable_farmland"
+  }
+}

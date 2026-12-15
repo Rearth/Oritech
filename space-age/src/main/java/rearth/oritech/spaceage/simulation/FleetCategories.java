@@ -19,9 +19,10 @@ public final class FleetCategories {
 
     public static final String UNCATEGORIZED = "uncategorized";
     public static final String SUN = "sun";
-    private Consumer<Saved> onChange = saved -> {};
     private final List<Category> categories = new ArrayList<>();
     private final Map<UUID, String> assignments = new HashMap<>();
+    private Consumer<Saved> onChange = saved -> {
+    };
 
     public FleetCategories() {
 
@@ -31,6 +32,11 @@ public final class FleetCategories {
     public FleetCategories(Saved saved) {
 
         replace(saved);
+    }
+
+    public static boolean permanent(String id) {
+
+        return id.equals(UNCATEGORIZED) || id.equals(SUN);
     }
 
     public void onChange(Consumer<Saved> listener) {
@@ -53,11 +59,6 @@ public final class FleetCategories {
             categories.add(new Category(SUN, "", true));
         if (categories.stream().noneMatch(category -> category.id().equals(UNCATEGORIZED)))
             categories.addFirst(new Category(UNCATEGORIZED, "", false));
-    }
-
-    public static boolean permanent(String id) {
-
-        return id.equals(UNCATEGORIZED) || id.equals(SUN);
     }
 
     public List<Category> categories() {

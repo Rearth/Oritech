@@ -65,10 +65,10 @@ public class SpaceSimulation {
 
     public final SurveyKnowledge earthKnowledge;
     public final FleetCategories fleetCategories;
-    public Optional<OrbitBand> completedOrbit = Optional.empty();
     private final Set<SpaceObjects.SimulatedObject> nonCelestialObjects = new HashSet<>();
     private final UUID simulationId;
     private final Map<GlobalPos, FlightPlan> flightPlans = new HashMap<>();
+    public Optional<OrbitBand> completedOrbit = Optional.empty();
     private List<SpaceObjectData> resourceBodies = List.of();
 
     private SpaceSimulation(UUID loadedSimulationId, List<SpaceObjects.SimulatedObject> loadedObjects,
@@ -118,6 +118,17 @@ public class SpaceSimulation {
                 object.currentPosition.y, velocity.x, velocity.y, object.radius, object.surfaceGravity,
                 mass, object.currentState, object.name, materials, object.surveyHalfAngle,
                 object instanceof SpaceObjects.Asteroid asteroid ? asteroid.tugId : FlightPlanAction.NO_TARGET);
+    }
+
+    private static double fragmentClearance(double firstRadius, double secondRadius) {
+
+        return Math.max(SpaceBalance.ASTEROID_FRAGMENT_MIN_SEPARATION,
+                (firstRadius + secondRadius) * SpaceBalance.ASTEROID_FRAGMENT_RADIUS_SPACING);
+    }
+
+    private static String fragmentName(String parent, boolean destroyed, int number) {
+
+        return destroyed ? "Fragment " + number + " of destroyed " + parent : parent + " impact fragment " + number;
     }
 
     public UUID id() {
@@ -260,17 +271,6 @@ public class SpaceSimulation {
                 asteroid.driftRemainderY = 0;
             }
         });
-    }
-
-    private static double fragmentClearance(double firstRadius, double secondRadius) {
-
-        return Math.max(SpaceBalance.ASTEROID_FRAGMENT_MIN_SEPARATION,
-                (firstRadius + secondRadius) * SpaceBalance.ASTEROID_FRAGMENT_RADIUS_SPACING);
-    }
-
-    private static String fragmentName(String parent, boolean destroyed, int number) {
-
-        return destroyed ? "Fragment " + number + " of destroyed " + parent : parent + " impact fragment " + number;
     }
 
     public UUID applyAsteroidImpact(UUID targetId, AsteroidImpactRules.ImpactPrediction impact) {
@@ -532,18 +532,6 @@ public class SpaceSimulation {
                     surveyHalfAngle, FlightPlanAction.NO_TARGET);
         }
 
-        public SpaceObjectData withMotion(double x, double y, double vx, double vy) {
-
-            return new SpaceObjectData(id, type, (float) x, (float) y, (float) vx, (float) vy, radius, surfaceGravity, mass,
-                    detectionState, name, materials, surveyHalfAngle, tugId);
-        }
-
-        public SpaceObjectData withTug(UUID tug) {
-
-            return new SpaceObjectData(id, type, x, y, velocityX, velocityY, radius, surfaceGravity, mass,
-                    detectionState, name, materials, surveyHalfAngle, tug);
-        }
-
         public SpaceObjectData(UUID id, SpaceObjects.ObjectType type, float x, float y,
                                float velocityX, float velocityY, float radius, float surfaceGravity, float mass,
                                SpaceObjects.DetectionState detectionState, String name, List<SpaceObjects.AsteroidMaterial> materials) {
@@ -564,6 +552,18 @@ public class SpaceSimulation {
                 radius = AsteroidShape.size(materials).radius();
                 mass = DenseOres.mass(materials);
             }
+        }
+
+        public SpaceObjectData withMotion(double x, double y, double vx, double vy) {
+
+            return new SpaceObjectData(id, type, (float) x, (float) y, (float) vx, (float) vy, radius, surfaceGravity, mass,
+                    detectionState, name, materials, surveyHalfAngle, tugId);
+        }
+
+        public SpaceObjectData withTug(UUID tug) {
+
+            return new SpaceObjectData(id, type, x, y, velocityX, velocityY, radius, surfaceGravity, mass,
+                    detectionState, name, materials, surveyHalfAngle, tug);
         }
 
         public double xAt(double seconds) {
@@ -600,7 +600,8 @@ public class SpaceSimulation {
     }
 
     public record FlightPlannerSnapshot(UUID simulationId, UUID rocketId,
-                                        List<SpaceObjectData> objects, FlightPlan plan, List<DockingTarget> stations, List<OrbitSlot> occupiedSlots) {
+                                        List<SpaceObjectData> objects, FlightPlan plan, List<DockingTarget> stations,
+                                        List<OrbitSlot> occupiedSlots) {
 
         public FlightPlannerSnapshot(UUID simulationId, UUID rocketId, List<SpaceObjectData> objects, FlightPlan plan) {
 

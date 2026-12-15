@@ -53,7 +53,8 @@ class AsteroidFragmentLayoutTest {
                 assertTrue(children.stream().allMatch(body -> system.createObjectData().stream().anyMatch(known -> known.id().equals(body.id()))),
                         "All fragments remain inside their surveyable debris field");
                 var bodies = new ArrayList<>(children);
-                if (!destroyed) bodies.add(truth.stream().filter(body -> body.id().equals(parent.id())).findFirst().orElseThrow());
+                if (!destroyed)
+                    bodies.add(truth.stream().filter(body -> body.id().equals(parent.id())).findFirst().orElseThrow());
                 var camera = new StarMapCamera();
                 camera.focus(List.of(new StarMapCamera.Point(-1, -1), new StarMapCamera.Point(1, 1)), 0, 0, 640, 400);
                 var icons = bodies.stream().map(body -> {

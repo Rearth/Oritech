@@ -40,7 +40,8 @@ public final class SpaceTrophyBlock extends Block implements EntityBlock {
     public @Nullable BlockState getStateForPlacement(BlockPlaceContext context) {
 
         var pos = context.getClickedPos().above();
-        if (context.getLevel().isOutsideBuildHeight(pos) || !context.getLevel().getBlockState(pos).canBeReplaced(context)) return null;
+        if (context.getLevel().isOutsideBuildHeight(pos) || !context.getLevel().getBlockState(pos).canBeReplaced(context))
+            return null;
         return defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 

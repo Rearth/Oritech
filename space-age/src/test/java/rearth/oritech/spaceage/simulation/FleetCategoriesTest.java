@@ -15,6 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FleetCategoriesTest {
 
+    private static FleetCategories copy(FleetCategories categories) {
+
+        var saved = FleetCategories.Saved.CODEC.encodeStart(NbtOps.INSTANCE, categories.saved()).getOrThrow();
+        return new FleetCategories(FleetCategories.Saved.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
+    }
+
     @Test
     void launchCategoriesApplyUntilManuallyOverriddenAndRespectAutomaticSunGrouping() {
 
@@ -136,12 +142,6 @@ class FleetCategoriesTest {
         loaded.setDirty(false);
         restored.toggle(category);
         assertTrue(loaded.isDirty(), "Loaded categories retain their world save callback");
-    }
-
-    private static FleetCategories copy(FleetCategories categories) {
-
-        var saved = FleetCategories.Saved.CODEC.encodeStart(NbtOps.INSTANCE, categories.saved()).getOrThrow();
-        return new FleetCategories(FleetCategories.Saved.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow());
     }
 
 }

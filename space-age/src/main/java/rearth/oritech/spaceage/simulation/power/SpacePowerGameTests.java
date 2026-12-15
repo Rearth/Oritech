@@ -41,7 +41,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Exercises solar hardware and orbital and ground beam delivery against the loaded game data. */
+/**
+ * Exercises solar hardware and orbital and ground beam delivery against the loaded game data.
+ */
 public final class SpacePowerGameTests {
 
     private SpacePowerGameTests() {
@@ -83,7 +85,7 @@ public final class SpacePowerGameTests {
                 smallSolarCraft.rocket.getDynamicSegments(), null);
         smallSolarCraft.rocket.getDynamicSegments().values().iterator().next().rfCapacity = 50_000_000;
         test.assertTrue(smallSolarCraft.rocket.spacecraftModel() == SpacecraftModel.ORIGINAL
-                && smallSolarCraft.summary(0).rocket().spacecraftModel() == SpacecraftModel.ORIGINAL,
+                        && smallSolarCraft.summary(0).rocket().spacecraftModel() == SpacecraftModel.ORIGINAL,
                 "Solar hardware selects the original model even when Mission Control only receives a summary");
         smallSolarCraft.rocket.setModelChoice(SpacecraftModel.ALTERNATE);
         var appearance = ActiveRocketData.CODEC.encodeStart(JsonOps.INSTANCE, smallSolarCraft.rocket).getOrThrow();

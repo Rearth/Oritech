@@ -82,6 +82,7 @@ public final class MissionState {
     public final SurveyKnowledge knowledge;
     public final BlockPos launch;
     public final List<SpaceSimulation.FlightPlanAction> completed = new ArrayList<>();
+    public final List<Leg> journeyHistory = new ArrayList<>();
     public ActiveRocketData rocket;
     public SpaceSimulation.FlightPlan plan;
     public Position position;
@@ -99,7 +100,6 @@ public final class MissionState {
     public double powerReadyAt;
     public SpacePowerService.Report powerReport = SpacePowerService.Report.EMPTY;
     private long serviceTicks;
-    public final List<Leg> journeyHistory = new ArrayList<>();
     private SpaceSimulation.FlightPlan journeyPlan;
     private long journeyRevision = -1;
     private FlightPath journeyPreview;

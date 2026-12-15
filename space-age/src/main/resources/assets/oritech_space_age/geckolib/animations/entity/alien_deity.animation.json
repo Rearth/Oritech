@@ -1,0 +1,2673 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "idle": {
+      "loop": true,
+      "animation_length": 8,
+      "bones": {
+        "mantle": {
+          "rotation": [
+            "1.6 * math.sin(query.anim_time * 45 + 0)",
+            "2 * math.sin(query.anim_time * 45 + 90)",
+            "1.2 * math.sin(query.anim_time * 45 + 45)"
+          ]
+        },
+        "vault_0": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 0)"
+          ]
+        },
+        "brow_0": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 0)",
+            0,
+            0
+          ]
+        },
+        "nape_0": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 0)",
+            0,
+            0
+          ]
+        },
+        "vault_1": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 30)"
+          ]
+        },
+        "brow_1": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 30)",
+            0,
+            0
+          ]
+        },
+        "nape_1": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 30)",
+            0,
+            0
+          ]
+        },
+        "vault_2": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 60)"
+          ]
+        },
+        "brow_2": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 60)",
+            0,
+            0
+          ]
+        },
+        "nape_2": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 60)",
+            0,
+            0
+          ]
+        },
+        "vault_3": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 90)"
+          ]
+        },
+        "brow_3": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 90)",
+            0,
+            0
+          ]
+        },
+        "nape_3": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 90)",
+            0,
+            0
+          ]
+        },
+        "vault_4": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 120)"
+          ]
+        },
+        "brow_4": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 120)",
+            0,
+            0
+          ]
+        },
+        "nape_4": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 120)",
+            0,
+            0
+          ]
+        },
+        "vault_5": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 150)"
+          ]
+        },
+        "brow_5": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 150)",
+            0,
+            0
+          ]
+        },
+        "nape_5": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 150)",
+            0,
+            0
+          ]
+        },
+        "vault_6": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 180)"
+          ]
+        },
+        "brow_6": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 180)",
+            0,
+            0
+          ]
+        },
+        "nape_6": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 180)",
+            0,
+            0
+          ]
+        },
+        "vault_7": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 210)"
+          ]
+        },
+        "brow_7": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 210)",
+            0,
+            0
+          ]
+        },
+        "nape_7": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 210)",
+            0,
+            0
+          ]
+        },
+        "vault_8": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 240)"
+          ]
+        },
+        "brow_8": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 240)",
+            0,
+            0
+          ]
+        },
+        "nape_8": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 240)",
+            0,
+            0
+          ]
+        },
+        "vault_9": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 270)"
+          ]
+        },
+        "brow_9": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 270)",
+            0,
+            0
+          ]
+        },
+        "nape_9": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 270)",
+            0,
+            0
+          ]
+        },
+        "vault_10": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 300)"
+          ]
+        },
+        "brow_10": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 300)",
+            0,
+            0
+          ]
+        },
+        "nape_10": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 300)",
+            0,
+            0
+          ]
+        },
+        "vault_11": {
+          "position": [
+            0,
+            0,
+            "1.5 * math.sin(query.anim_time * 90 + 330)"
+          ]
+        },
+        "brow_11": {
+          "rotation": [
+            "5 * math.sin(query.anim_time * 90 + 330)",
+            0,
+            0
+          ]
+        },
+        "nape_11": {
+          "rotation": [
+            "-5 * math.sin(query.anim_time * 90 + 330)",
+            0,
+            0
+          ]
+        },
+        "l_crown_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + -15)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 45)"
+          ]
+        },
+        "l_crown_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 20)",
+            "-2 * math.sin(query.anim_time * 45 + -15)",
+            0
+          ]
+        },
+        "l_crown_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 60)",
+            0,
+            0
+          ]
+        },
+        "l_brow_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 15)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 75)"
+          ]
+        },
+        "l_brow_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 50)",
+            "-2 * math.sin(query.anim_time * 45 + 15)",
+            0
+          ]
+        },
+        "l_brow_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 90)",
+            0,
+            0
+          ]
+        },
+        "l_temple_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 45)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 105)"
+          ]
+        },
+        "l_temple_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 80)",
+            "-2 * math.sin(query.anim_time * 45 + 45)",
+            0
+          ]
+        },
+        "l_temple_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 120)",
+            0,
+            0
+          ]
+        },
+        "l_cheek_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 75)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 135)"
+          ]
+        },
+        "l_cheek_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 110)",
+            "-2 * math.sin(query.anim_time * 45 + 75)",
+            0
+          ]
+        },
+        "l_cheek_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 150)",
+            0,
+            0
+          ]
+        },
+        "l_jaw_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 105)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 165)"
+          ]
+        },
+        "l_jaw_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 140)",
+            "-2 * math.sin(query.anim_time * 45 + 105)",
+            0
+          ]
+        },
+        "l_jaw_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 180)",
+            0,
+            0
+          ]
+        },
+        "l_chin_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 135)",
+            0,
+            "-4 * math.sin(query.anim_time * 45 + 195)"
+          ]
+        },
+        "l_chin_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 170)",
+            "-2 * math.sin(query.anim_time * 45 + 135)",
+            0
+          ]
+        },
+        "l_chin_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 210)",
+            0,
+            0
+          ]
+        },
+        "r_crown_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 15)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 75)"
+          ]
+        },
+        "r_crown_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 50)",
+            "2 * math.sin(query.anim_time * 45 + 15)",
+            0
+          ]
+        },
+        "r_crown_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 90)",
+            0,
+            0
+          ]
+        },
+        "r_brow_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 45)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 105)"
+          ]
+        },
+        "r_brow_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 80)",
+            "2 * math.sin(query.anim_time * 45 + 45)",
+            0
+          ]
+        },
+        "r_brow_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 120)",
+            0,
+            0
+          ]
+        },
+        "r_temple_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 75)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 135)"
+          ]
+        },
+        "r_temple_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 110)",
+            "2 * math.sin(query.anim_time * 45 + 75)",
+            0
+          ]
+        },
+        "r_temple_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 150)",
+            0,
+            0
+          ]
+        },
+        "r_cheek_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 105)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 165)"
+          ]
+        },
+        "r_cheek_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 140)",
+            "2 * math.sin(query.anim_time * 45 + 105)",
+            0
+          ]
+        },
+        "r_cheek_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 180)",
+            0,
+            0
+          ]
+        },
+        "r_jaw_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 135)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 195)"
+          ]
+        },
+        "r_jaw_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 170)",
+            "2 * math.sin(query.anim_time * 45 + 135)",
+            0
+          ]
+        },
+        "r_jaw_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 210)",
+            0,
+            0
+          ]
+        },
+        "r_chin_scale": {
+          "rotation": [
+            "3 * math.sin(query.anim_time * 45 + 165)",
+            0,
+            "4 * math.sin(query.anim_time * 45 + 225)"
+          ]
+        },
+        "r_chin_lip": {
+          "rotation": [
+            "7 * math.sin(query.anim_time * 45 + 200)",
+            "2 * math.sin(query.anim_time * 45 + 165)",
+            0
+          ]
+        },
+        "r_chin_tail": {
+          "rotation": [
+            "-6 * math.sin(query.anim_time * 45 + 240)",
+            0,
+            0
+          ]
+        },
+        "west_streamer_0": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 0)",
+            "6 * math.sin(query.anim_time * 45 + 40)",
+            "5 * math.sin(query.anim_time * 90 + 90)"
+          ]
+        },
+        "west_streamer_1": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 53)",
+            "6 * math.sin(query.anim_time * 45 + 93)",
+            "5 * math.sin(query.anim_time * 90 + 143)"
+          ]
+        },
+        "west_streamer_2": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 106)",
+            "6 * math.sin(query.anim_time * 45 + 146)",
+            "5 * math.sin(query.anim_time * 90 + 196)"
+          ]
+        },
+        "west_streamer_3": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 159)",
+            "6 * math.sin(query.anim_time * 45 + 199)",
+            "5 * math.sin(query.anim_time * 90 + 249)"
+          ]
+        },
+        "east_streamer_0": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 0)",
+            "6 * math.sin(query.anim_time * 45 + 40)",
+            "5 * math.sin(query.anim_time * 90 + 90)"
+          ]
+        },
+        "east_streamer_1": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 53)",
+            "6 * math.sin(query.anim_time * 45 + 93)",
+            "5 * math.sin(query.anim_time * 90 + 143)"
+          ]
+        },
+        "east_streamer_2": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 106)",
+            "6 * math.sin(query.anim_time * 45 + 146)",
+            "5 * math.sin(query.anim_time * 90 + 196)"
+          ]
+        },
+        "east_streamer_3": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 159)",
+            "6 * math.sin(query.anim_time * 45 + 199)",
+            "5 * math.sin(query.anim_time * 90 + 249)"
+          ]
+        },
+        "barbel_-1": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 53)",
+            "6 * math.sin(query.anim_time * 45 + 93)",
+            "5 * math.sin(query.anim_time * 90 + 143)"
+          ]
+        },
+        "barbel_0": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 0)",
+            "6 * math.sin(query.anim_time * 45 + 40)",
+            "5 * math.sin(query.anim_time * 90 + 90)"
+          ]
+        },
+        "barbel_1": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 53)",
+            "6 * math.sin(query.anim_time * 45 + 93)",
+            "5 * math.sin(query.anim_time * 90 + 143)"
+          ]
+        },
+        "barbel_2": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 106)",
+            "6 * math.sin(query.anim_time * 45 + 146)",
+            "5 * math.sin(query.anim_time * 90 + 196)"
+          ]
+        },
+        "barbel_3": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 159)",
+            "6 * math.sin(query.anim_time * 45 + 199)",
+            "5 * math.sin(query.anim_time * 90 + 249)"
+          ]
+        },
+        "barbel_4": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 212)",
+            "6 * math.sin(query.anim_time * 45 + 252)",
+            "5 * math.sin(query.anim_time * 90 + 302)"
+          ]
+        },
+        "barbel_5": {
+          "rotation": [
+            "6 * math.sin(query.anim_time * 90 + 265)",
+            "6 * math.sin(query.anim_time * 45 + 305)",
+            "5 * math.sin(query.anim_time * 90 + 355)"
+          ]
+        }
+      }
+    },
+    "investigate": {
+      "loop": true,
+      "animation_length": 6,
+      "bones": {
+        "mantle": {
+          "rotation": [
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 0)",
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 90)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 45)"
+          ]
+        },
+        "vault_0": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 0)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 0)",
+            0
+          ]
+        },
+        "brow_0": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 0)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "nape_0": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 0)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "vault_1": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 30)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 30)",
+            0
+          ]
+        },
+        "brow_1": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 30)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 120)"
+          ]
+        },
+        "nape_1": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 30)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 120)"
+          ]
+        },
+        "vault_2": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 60)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 60)",
+            0
+          ]
+        },
+        "brow_2": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 60)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 150)"
+          ]
+        },
+        "nape_2": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 60)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 150)"
+          ]
+        },
+        "vault_3": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 90)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 90)",
+            0
+          ]
+        },
+        "brow_3": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 90)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 180)"
+          ]
+        },
+        "nape_3": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 90)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 180)"
+          ]
+        },
+        "vault_4": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 120)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 120)",
+            0
+          ]
+        },
+        "brow_4": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 120)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 210)"
+          ]
+        },
+        "nape_4": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 120)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 210)"
+          ]
+        },
+        "vault_5": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 150)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 150)",
+            0
+          ]
+        },
+        "brow_5": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 150)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 240)"
+          ]
+        },
+        "nape_5": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 150)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 240)"
+          ]
+        },
+        "vault_6": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 180)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 180)",
+            0
+          ]
+        },
+        "brow_6": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 180)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 270)"
+          ]
+        },
+        "nape_6": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 180)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 270)"
+          ]
+        },
+        "vault_7": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 210)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 210)",
+            0
+          ]
+        },
+        "brow_7": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 210)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 300)"
+          ]
+        },
+        "nape_7": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 210)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 300)"
+          ]
+        },
+        "vault_8": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 240)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 240)",
+            0
+          ]
+        },
+        "brow_8": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 240)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 330)"
+          ]
+        },
+        "nape_8": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 240)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 330)"
+          ]
+        },
+        "vault_9": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 270)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 270)",
+            0
+          ]
+        },
+        "brow_9": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 270)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 360)"
+          ]
+        },
+        "nape_9": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 270)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 360)"
+          ]
+        },
+        "vault_10": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 300)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 300)",
+            0
+          ]
+        },
+        "brow_10": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 300)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 390)"
+          ]
+        },
+        "nape_10": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 300)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 390)"
+          ]
+        },
+        "vault_11": {
+          "position": [
+            0,
+            0,
+            "0 + 1.8 * math.sin(query.anim_time * 60 + 330)"
+          ],
+          "rotation": [
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 330)",
+            0
+          ]
+        },
+        "brow_11": {
+          "rotation": [
+            "4 + 3 * math.sin(query.anim_time * 60 + 330)",
+            0,
+            "0 + 1.5 * math.sin(query.anim_time * 60 + 420)"
+          ]
+        },
+        "nape_11": {
+          "rotation": [
+            "-4 + -3 * math.sin(query.anim_time * 60 + 330)",
+            0,
+            "0 + -1.5 * math.sin(query.anim_time * 60 + 420)"
+          ]
+        },
+        "l_crown_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + -90)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + -45)"
+          ]
+        },
+        "l_crown_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + -35)",
+            "0 + -3 * math.sin(query.anim_time * 60 + -90)",
+            0
+          ]
+        },
+        "l_crown_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 20)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + -90)"
+          ]
+        },
+        "l_brow_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + -45)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + 0)"
+          ]
+        },
+        "l_brow_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 10)",
+            "0 + -3 * math.sin(query.anim_time * 60 + -45)",
+            0
+          ]
+        },
+        "l_brow_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 65)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + -45)"
+          ]
+        },
+        "l_temple_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 0)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + 45)"
+          ]
+        },
+        "l_temple_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 55)",
+            "0 + -3 * math.sin(query.anim_time * 60 + 0)",
+            0
+          ]
+        },
+        "l_temple_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 110)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + 0)"
+          ]
+        },
+        "l_cheek_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 45)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "l_cheek_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 100)",
+            "0 + -3 * math.sin(query.anim_time * 60 + 45)",
+            0
+          ]
+        },
+        "l_cheek_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 155)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + 45)"
+          ]
+        },
+        "l_jaw_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 90)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + 135)"
+          ]
+        },
+        "l_jaw_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 145)",
+            "0 + -3 * math.sin(query.anim_time * 60 + 90)",
+            0
+          ]
+        },
+        "l_jaw_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 200)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "l_chin_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 135)",
+            0,
+            "-2.0 + -3 * math.sin(query.anim_time * 60 + 180)"
+          ]
+        },
+        "l_chin_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 190)",
+            "0 + -3 * math.sin(query.anim_time * 60 + 135)",
+            0
+          ]
+        },
+        "l_chin_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 245)",
+            0,
+            "0 + 3 * math.sin(query.anim_time * 60 + 135)"
+          ]
+        },
+        "r_crown_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 90)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 135)"
+          ]
+        },
+        "r_crown_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 145)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 90)",
+            0
+          ]
+        },
+        "r_crown_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 200)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "r_brow_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 135)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 180)"
+          ]
+        },
+        "r_brow_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 190)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 135)",
+            0
+          ]
+        },
+        "r_brow_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 245)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 135)"
+          ]
+        },
+        "r_temple_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 180)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 225)"
+          ]
+        },
+        "r_temple_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 235)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 180)",
+            0
+          ]
+        },
+        "r_temple_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 290)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 180)"
+          ]
+        },
+        "r_cheek_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 225)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 270)"
+          ]
+        },
+        "r_cheek_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 280)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 225)",
+            0
+          ]
+        },
+        "r_cheek_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 335)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 225)"
+          ]
+        },
+        "r_jaw_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 270)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 315)"
+          ]
+        },
+        "r_jaw_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 325)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 270)",
+            0
+          ]
+        },
+        "r_jaw_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 380)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 270)"
+          ]
+        },
+        "r_chin_scale": {
+          "rotation": [
+            "0 + 3 * math.sin(query.anim_time * 60 + 315)",
+            0,
+            "2.0 + 3 * math.sin(query.anim_time * 60 + 360)"
+          ]
+        },
+        "r_chin_lip": {
+          "rotation": [
+            "4 + 6 * math.sin(query.anim_time * 60 + 370)",
+            "0 + 3 * math.sin(query.anim_time * 60 + 315)",
+            0
+          ]
+        },
+        "r_chin_tail": {
+          "rotation": [
+            "0 + -4.5 * math.sin(query.anim_time * 60 + 425)",
+            0,
+            "0 + -3 * math.sin(query.anim_time * 60 + 315)"
+          ]
+        },
+        "west_streamer_0": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 180)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 220)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 270)"
+          ]
+        },
+        "west_streamer_1": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 233)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 273)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 323)"
+          ]
+        },
+        "west_streamer_2": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 286)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 326)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 376)"
+          ]
+        },
+        "west_streamer_3": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 339)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 379)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 429)"
+          ]
+        },
+        "east_streamer_0": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 0)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 40)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "east_streamer_1": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 53)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 93)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 143)"
+          ]
+        },
+        "east_streamer_2": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 106)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 146)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 196)"
+          ]
+        },
+        "east_streamer_3": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 159)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 199)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 249)"
+          ]
+        },
+        "barbel_-1": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + -53)",
+            "0 + 6 * math.sin(query.anim_time * 60 + -13)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 37)"
+          ]
+        },
+        "barbel_0": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 0)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 40)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 90)"
+          ]
+        },
+        "barbel_1": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 53)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 93)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 143)"
+          ]
+        },
+        "barbel_2": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 106)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 146)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 196)"
+          ]
+        },
+        "barbel_3": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 159)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 199)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 249)"
+          ]
+        },
+        "barbel_4": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 212)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 252)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 302)"
+          ]
+        },
+        "barbel_5": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 120 + 265)",
+            "0 + 6 * math.sin(query.anim_time * 60 + 305)",
+            "0 + 4.5 * math.sin(query.anim_time * 60 + 355)"
+          ]
+        }
+      }
+    },
+    "consume": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "mantle": {
+          "rotation": [
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 0)",
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 90)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "vault_0": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 0)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 0)",
+            0
+          ]
+        },
+        "brow_0": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "nape_0": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "vault_1": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 30)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 30)",
+            0
+          ]
+        },
+        "brow_1": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 30)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 120)"
+          ]
+        },
+        "nape_1": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 30)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 120)"
+          ]
+        },
+        "vault_2": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 60)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 60)",
+            0
+          ]
+        },
+        "brow_2": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 60)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 150)"
+          ]
+        },
+        "nape_2": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 60)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 150)"
+          ]
+        },
+        "vault_3": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 90)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 90)",
+            0
+          ]
+        },
+        "brow_3": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "nape_3": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "vault_4": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 120)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 120)",
+            0
+          ]
+        },
+        "brow_4": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 120)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 210)"
+          ]
+        },
+        "nape_4": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 120)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 210)"
+          ]
+        },
+        "vault_5": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 150)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 150)",
+            0
+          ]
+        },
+        "brow_5": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 150)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 240)"
+          ]
+        },
+        "nape_5": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 150)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 240)"
+          ]
+        },
+        "vault_6": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 180)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 180)",
+            0
+          ]
+        },
+        "brow_6": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "nape_6": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "vault_7": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 210)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 210)",
+            0
+          ]
+        },
+        "brow_7": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 210)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 300)"
+          ]
+        },
+        "nape_7": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 210)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 300)"
+          ]
+        },
+        "vault_8": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 240)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 240)",
+            0
+          ]
+        },
+        "brow_8": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 240)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 330)"
+          ]
+        },
+        "nape_8": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 240)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 330)"
+          ]
+        },
+        "vault_9": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 270)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 270)",
+            0
+          ]
+        },
+        "brow_9": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 270)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 360)"
+          ]
+        },
+        "nape_9": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 270)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 360)"
+          ]
+        },
+        "vault_10": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 300)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 300)",
+            0
+          ]
+        },
+        "brow_10": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 300)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 390)"
+          ]
+        },
+        "nape_10": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 300)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 390)"
+          ]
+        },
+        "vault_11": {
+          "position": [
+            0,
+            0,
+            "0 + 3.8 * math.sin(query.anim_time * 180 + 330)"
+          ],
+          "rotation": [
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 330)",
+            0
+          ]
+        },
+        "brow_11": {
+          "rotation": [
+            "13 + 6 * math.sin(query.anim_time * 180 + 330)",
+            0,
+            "0 + 3.0 * math.sin(query.anim_time * 180 + 420)"
+          ]
+        },
+        "nape_11": {
+          "rotation": [
+            "-13 + -6 * math.sin(query.anim_time * 180 + 330)",
+            0,
+            "0 + -3.0 * math.sin(query.anim_time * 180 + 420)"
+          ]
+        },
+        "l_crown_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + -90)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + -45)"
+          ]
+        },
+        "l_crown_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + -35)",
+            "0 + -6 * math.sin(query.anim_time * 180 + -90)",
+            0
+          ]
+        },
+        "l_crown_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 20)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + -90)"
+          ]
+        },
+        "l_brow_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + -45)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + 0)"
+          ]
+        },
+        "l_brow_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 10)",
+            "0 + -6 * math.sin(query.anim_time * 180 + -45)",
+            0
+          ]
+        },
+        "l_brow_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 65)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + -45)"
+          ]
+        },
+        "l_temple_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "l_temple_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 55)",
+            "0 + -6 * math.sin(query.anim_time * 180 + 0)",
+            0
+          ]
+        },
+        "l_temple_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 110)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + 0)"
+          ]
+        },
+        "l_cheek_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 45)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "l_cheek_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 100)",
+            "0 + -6 * math.sin(query.anim_time * 180 + 45)",
+            0
+          ]
+        },
+        "l_cheek_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 155)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "l_jaw_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "l_jaw_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 145)",
+            "0 + -6 * math.sin(query.anim_time * 180 + 90)",
+            0
+          ]
+        },
+        "l_jaw_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 200)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "l_chin_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 135)",
+            0,
+            "-6.5 + -6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "l_chin_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 190)",
+            "0 + -6 * math.sin(query.anim_time * 180 + 135)",
+            0
+          ]
+        },
+        "l_chin_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 245)",
+            0,
+            "0 + 6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_crown_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_crown_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 145)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 90)",
+            0
+          ]
+        },
+        "r_crown_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 200)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "r_brow_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 135)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "r_brow_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 190)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 135)",
+            0
+          ]
+        },
+        "r_brow_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 245)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_temple_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 225)"
+          ]
+        },
+        "r_temple_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 235)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 180)",
+            0
+          ]
+        },
+        "r_temple_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 290)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "r_cheek_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 225)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "r_cheek_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 280)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 225)",
+            0
+          ]
+        },
+        "r_cheek_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 335)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 225)"
+          ]
+        },
+        "r_jaw_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 270)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 315)"
+          ]
+        },
+        "r_jaw_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 325)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 270)",
+            0
+          ]
+        },
+        "r_jaw_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 380)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "r_chin_scale": {
+          "rotation": [
+            "0 + 6 * math.sin(query.anim_time * 180 + 315)",
+            0,
+            "6.5 + 6 * math.sin(query.anim_time * 180 + 360)"
+          ]
+        },
+        "r_chin_lip": {
+          "rotation": [
+            "13 + 12 * math.sin(query.anim_time * 180 + 370)",
+            "0 + 6 * math.sin(query.anim_time * 180 + 315)",
+            0
+          ]
+        },
+        "r_chin_tail": {
+          "rotation": [
+            "0 + -9.0 * math.sin(query.anim_time * 180 + 425)",
+            0,
+            "0 + -6 * math.sin(query.anim_time * 180 + 315)"
+          ]
+        },
+        "west_streamer_0": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 180)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 220)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "west_streamer_1": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 233)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 273)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 323)"
+          ]
+        },
+        "west_streamer_2": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 286)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 326)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 376)"
+          ]
+        },
+        "west_streamer_3": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 339)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 379)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 429)"
+          ]
+        },
+        "east_streamer_0": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 0)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 40)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "east_streamer_1": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 53)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 93)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 143)"
+          ]
+        },
+        "east_streamer_2": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 106)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 146)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 196)"
+          ]
+        },
+        "east_streamer_3": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 159)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 199)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 249)"
+          ]
+        },
+        "barbel_-1": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + -53)",
+            "0 + 12 * math.sin(query.anim_time * 180 + -13)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 37)"
+          ]
+        },
+        "barbel_0": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 0)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 40)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "barbel_1": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 53)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 93)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 143)"
+          ]
+        },
+        "barbel_2": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 106)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 146)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 196)"
+          ]
+        },
+        "barbel_3": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 159)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 199)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 249)"
+          ]
+        },
+        "barbel_4": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 212)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 252)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 302)"
+          ]
+        },
+        "barbel_5": {
+          "rotation": [
+            "0 + 12 * math.sin(query.anim_time * 360 + 265)",
+            "0 + 12 * math.sin(query.anim_time * 180 + 305)",
+            "0 + 9.0 * math.sin(query.anim_time * 180 + 355)"
+          ]
+        }
+      }
+    },
+    "beam": {
+      "loop": true,
+      "animation_length": 4,
+      "bones": {
+        "mantle": {
+          "rotation": [
+            "0.65 * math.sin(query.anim_time * 180)",
+            "0.5 * math.sin(query.anim_time * 180 + 90)",
+            "1.1 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "vault_0": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 0)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 0)",
+            0
+          ]
+        },
+        "brow_0": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "nape_0": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "vault_1": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 60)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 60)",
+            0
+          ]
+        },
+        "brow_1": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 60)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 150)"
+          ]
+        },
+        "nape_1": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 60)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 150)"
+          ]
+        },
+        "vault_2": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 120)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 120)",
+            0
+          ]
+        },
+        "brow_2": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 120)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 210)"
+          ]
+        },
+        "nape_2": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 120)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 210)"
+          ]
+        },
+        "vault_3": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 180)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 180)",
+            0
+          ]
+        },
+        "brow_3": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "nape_3": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "vault_4": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 240)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 240)",
+            0
+          ]
+        },
+        "brow_4": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 240)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 330)"
+          ]
+        },
+        "nape_4": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 240)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 330)"
+          ]
+        },
+        "vault_5": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 300)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 300)",
+            0
+          ]
+        },
+        "brow_5": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 300)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 390)"
+          ]
+        },
+        "nape_5": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 300)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 390)"
+          ]
+        },
+        "vault_6": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 360)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 360)",
+            0
+          ]
+        },
+        "brow_6": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 360)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 450)"
+          ]
+        },
+        "nape_6": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 360)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 450)"
+          ]
+        },
+        "vault_7": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 420)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 420)",
+            0
+          ]
+        },
+        "brow_7": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 420)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 510)"
+          ]
+        },
+        "nape_7": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 420)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 510)"
+          ]
+        },
+        "vault_8": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 480)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 480)",
+            0
+          ]
+        },
+        "brow_8": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 480)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 570)"
+          ]
+        },
+        "nape_8": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 480)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 570)"
+          ]
+        },
+        "vault_9": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 540)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 540)",
+            0
+          ]
+        },
+        "brow_9": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 540)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 630)"
+          ]
+        },
+        "nape_9": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 540)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 630)"
+          ]
+        },
+        "vault_10": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 600)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 600)",
+            0
+          ]
+        },
+        "brow_10": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 600)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 690)"
+          ]
+        },
+        "nape_10": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 600)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 690)"
+          ]
+        },
+        "vault_11": {
+          "position": [
+            0,
+            0,
+            "0 + 1 * math.sin(query.anim_time * 180 + 660)"
+          ],
+          "rotation": [
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 660)",
+            0
+          ]
+        },
+        "brow_11": {
+          "rotation": [
+            "6 + 1.6 * math.sin(query.anim_time * 180 + 660)",
+            0,
+            "0 + 0.8 * math.sin(query.anim_time * 180 + 750)"
+          ]
+        },
+        "nape_11": {
+          "rotation": [
+            "-6 + -1.6 * math.sin(query.anim_time * 180 + 660)",
+            0,
+            "0 + -0.8 * math.sin(query.anim_time * 180 + 750)"
+          ]
+        },
+        "l_crown_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + -90)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + -45)"
+          ]
+        },
+        "l_crown_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + -35)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + -90)",
+            0
+          ]
+        },
+        "l_crown_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 20)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + -90)"
+          ]
+        },
+        "l_brow_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + -45)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + 0)"
+          ]
+        },
+        "l_brow_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 10)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + -45)",
+            0
+          ]
+        },
+        "l_brow_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 65)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + -45)"
+          ]
+        },
+        "l_temple_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 0)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "l_temple_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 55)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 0)",
+            0
+          ]
+        },
+        "l_temple_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 110)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 0)"
+          ]
+        },
+        "l_cheek_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 45)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "l_cheek_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 100)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 45)",
+            0
+          ]
+        },
+        "l_cheek_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 155)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 45)"
+          ]
+        },
+        "l_jaw_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "l_jaw_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 145)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 90)",
+            0
+          ]
+        },
+        "l_jaw_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 200)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "l_chin_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 135)",
+            0,
+            "-3 + -1.6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "l_chin_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 190)",
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 135)",
+            0
+          ]
+        },
+        "l_chin_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 245)",
+            0,
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_crown_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 90)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_crown_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 145)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 90)",
+            0
+          ]
+        },
+        "r_crown_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 200)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "r_brow_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 135)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "r_brow_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 190)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 135)",
+            0
+          ]
+        },
+        "r_brow_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 245)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 135)"
+          ]
+        },
+        "r_temple_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 180)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 225)"
+          ]
+        },
+        "r_temple_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 235)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 180)",
+            0
+          ]
+        },
+        "r_temple_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 290)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 180)"
+          ]
+        },
+        "r_cheek_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 225)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "r_cheek_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 280)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 225)",
+            0
+          ]
+        },
+        "r_cheek_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 335)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 225)"
+          ]
+        },
+        "r_jaw_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 270)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 315)"
+          ]
+        },
+        "r_jaw_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 325)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 270)",
+            0
+          ]
+        },
+        "r_jaw_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 380)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "r_chin_scale": {
+          "rotation": [
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 315)",
+            0,
+            "3 + 1.6 * math.sin(query.anim_time * 180 + 360)"
+          ]
+        },
+        "r_chin_lip": {
+          "rotation": [
+            "6 + 3.2 * math.sin(query.anim_time * 180 + 370)",
+            "0 + 1.6 * math.sin(query.anim_time * 180 + 315)",
+            0
+          ]
+        },
+        "r_chin_tail": {
+          "rotation": [
+            "0 + -2.4 * math.sin(query.anim_time * 180 + 425)",
+            0,
+            "0 + -1.6 * math.sin(query.anim_time * 180 + 315)"
+          ]
+        },
+        "west_streamer_0": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 180)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 220)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 270)"
+          ]
+        },
+        "west_streamer_1": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 233)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 273)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 323)"
+          ]
+        },
+        "west_streamer_2": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 286)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 326)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 376)"
+          ]
+        },
+        "west_streamer_3": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 339)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 379)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 429)"
+          ]
+        },
+        "east_streamer_0": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 0)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 40)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "east_streamer_1": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 53)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 93)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 143)"
+          ]
+        },
+        "east_streamer_2": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 106)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 146)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 196)"
+          ]
+        },
+        "east_streamer_3": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 159)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 199)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 249)"
+          ]
+        },
+        "barbel_-1": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + -53)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + -13)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 37)"
+          ]
+        },
+        "barbel_0": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 0)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 40)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 90)"
+          ]
+        },
+        "barbel_1": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 53)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 93)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 143)"
+          ]
+        },
+        "barbel_2": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 106)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 146)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 196)"
+          ]
+        },
+        "barbel_3": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 159)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 199)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 249)"
+          ]
+        },
+        "barbel_4": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 212)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 252)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 302)"
+          ]
+        },
+        "barbel_5": {
+          "rotation": [
+            "0 + 3.2 * math.sin(query.anim_time * 360 + 265)",
+            "0 + 3.2 * math.sin(query.anim_time * 180 + 305)",
+            "0 + 2.4 * math.sin(query.anim_time * 180 + 355)"
+          ]
+        }
+      }
+    }
+  }
+}

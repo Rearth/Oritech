@@ -58,7 +58,8 @@ public final class RobotRecording {
 
         if (player.getOffhandItem() != card) return;
         var data = card.get(SpaceAgeComponents.ROBOT_PROGRAM.get());
-        if (data == null || data.binding().isEmpty() || data.actions().size() >= RobotProgram.LIMIT) return;
+        if (data == null || data.actions().stream().anyMatch(a -> a.deity().isPresent()) || data.binding().isEmpty() || data.actions().size() >= RobotProgram.LIMIT)
+            return;
         var binding = data.binding().get();
         if (binding.dimension() != player.level().dimension() || !player.level().hasChunkAt(binding.pos())) return;
         if (!(player.level().getBlockEntity(binding.pos()) instanceof RobotArmBlockEntity arm) || !arm.inRange(action.pos()))

@@ -48,7 +48,8 @@ public final class MissionControlRenderer<R extends BlockEntityRenderState & Geo
                     case WEST -> direction.getCounterClockWise();
                     default -> direction;
                 };
-                if (block.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(worldDirection))) connections |= 1 << direction.ordinal();
+                if (block.getValue(PipeBlock.PROPERTY_BY_DIRECTION.get(worldDirection)))
+                    connections |= 1 << direction.ordinal();
             }
         }
         state.addGeckolibData(CONNECTIONS, connections);
@@ -68,7 +69,8 @@ public final class MissionControlRenderer<R extends BlockEntityRenderState & Geo
     public void submit(R state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 
         // Moving rocket and GUI previews can bypass shouldRender.
-        if (Boolean.TRUE.equals(state.getGeckolibData(MISSION_CONTROL))) super.submit(state, poseStack, collector, camera);
+        if (Boolean.TRUE.equals(state.getGeckolibData(MISSION_CONTROL)))
+            super.submit(state, poseStack, collector, camera);
     }
 
     @Override

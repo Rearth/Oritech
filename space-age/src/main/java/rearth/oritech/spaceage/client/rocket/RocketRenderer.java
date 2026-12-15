@@ -210,7 +210,8 @@ public final class RocketRenderer {
 
     }
 
-    private record RenderedRocket(Vec3 position, int light, List<RenderedBlock> blocks, List<PreviewEffect> effects, float tumble) {
+    private record RenderedRocket(Vec3 position, int light, List<RenderedBlock> blocks, List<PreviewEffect> effects,
+                                  float tumble) {
 
     }
 

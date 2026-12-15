@@ -38,7 +38,8 @@ public final class DroneControls {
 
     public void onMouseInput(InputEvent.MouseButton.Post event) {
 
-        if (event.getAction() == InputConstants.PRESS) onDismountKey(InputConstants.Type.MOUSE.getOrCreate(event.getButton()));
+        if (event.getAction() == InputConstants.PRESS)
+            onDismountKey(InputConstants.Type.MOUSE.getOrCreate(event.getButton()));
     }
 
     public void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {

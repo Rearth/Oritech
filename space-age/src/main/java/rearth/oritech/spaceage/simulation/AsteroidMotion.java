@@ -1,6 +1,8 @@
 package rearth.oritech.spaceage.simulation;
 
-/** Shared drag integration for released asteroids and flight forecasts. */
+/**
+ * Shared drag integration for released asteroids and flight forecasts.
+ */
 public final class AsteroidMotion {
 
     private AsteroidMotion() {

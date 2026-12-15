@@ -41,6 +41,17 @@ public final class RobotArmIk {
         for (int i = 0; i < BONES.length; i++) positions[i] = new Vector3f();
     }
 
+    static float braceExtension(double pull) {
+        return (float) (2 + 1.5 * pull);
+    }
+
+    static Vector3f brace(Vector3f point, double pull, double swing) {
+        // Keep the grip within folded reach even when pulling straight up.
+        var reach = (float) (Math.min(point.length() * .48, 3.6) + .45 * pull);
+        if (point.lengthSquared() > .001f) point.normalize(reach);
+        return point.rotateY((float) (.095 * swing)).add(0, (float) (2.65 + .35 * swing), 0).mul(16);
+    }
+
     public static Pose interpolate(Pose previous, Pose next, float seconds) {
 
         if (previous == null) return next;
@@ -148,12 +159,17 @@ public final class RobotArmIk {
 
     public Pose solve(Vector3f target, Quaternionf rotation) {
 
+        return solve(target, rotation, 0);
+    }
+
+    Pose solve(Vector3f target, Quaternionf rotation, float pistonTravel) {
+
         constrained = rotation != null;
         if (constrained) target = new Vector3f(target).sub(rotation.transform(new Vector3f(0, GRIP, 0)));
         var distance = target.distance(PIVOT, HEIGHTS[1], PIVOT);
         var length = (constrained ? HEIGHTS[WRIST] : RobotArmReach.TIP_HEIGHT) - HEIGHTS[1];
         // Leave a little bend, but use the ordinary links before extending all three pistons.
-        extension = Math.clamp(distance - length + 8, 0, RobotArmReach.MAX_EXTENSION);
+        extension = Math.clamp(distance - length + 8 + pistonTravel, pistonTravel, RobotArmReach.MAX_EXTENSION);
         var heading = (float) Math.atan2(PIVOT - target.z, target.x - PIVOT);
         System.arraycopy(REST_ANGLES, 0, angles, 0, angles.length);
         angles[0] = heading;
@@ -218,6 +234,18 @@ public final class RobotArmIk {
             // Keep the shoulder up for ordinary work, but allow reaching below the machine.
             angles[1] = Math.clamp(angles[1], -shoulderLimit, shoulderLimit);
         }
+    }
+
+    // Re-evaluate the interpolated hinges. Interpolating the two solved tips cuts
+    // across the arc of the gripper when the shoulder is turning.
+    Vector3f gripPosition(Pose pose) {
+
+        System.arraycopy(pose.angles(), 0, angles, 0, angles.length);
+        extension = pose.extension();
+        constrained = true;
+        forward();
+        // Closed fingers meet at model Y 115.5, before the held-block pivot at 121.
+        return orientation(pose).transform(new Vector3f(0, 115.5f - HEIGHTS[WRIST], 0)).add(cursor);
     }
 
     private void forward() {
