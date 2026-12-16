@@ -1,19 +1,46 @@
 package rearth.oritech.spaceage.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.init.SpaceAgeEntityTypes;
+import rearth.oritech.spaceage.init.SpaceAgeItems;
 
 public final class AlienDeityGameTests {
 
     private AlienDeityGameTests() {
+    }
+
+    public static void spawnEgg(GameTestHelper test) {
+
+        var world = test.getLevel();
+        var pos = test.absolutePos(new BlockPos(4, 2, 4));
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var egg = SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get().getDefaultInstance();
+        player.setItemInHand(InteractionHand.MAIN_HAND, egg);
+        var hit = new BlockHitResult(Vec3.atBottomCenterOf(pos), Direction.UP, pos.below(), false);
+        world.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        try {
+            egg.useOn(new UseOnContext(player, InteractionHand.MAIN_HAND, hit));
+            var spawned = world.getEntitiesOfClass(AlienDeityEntity.class, new AABB(pos));
+            spawned.forEach(AlienDeityEntity::discard);
+            test.assertTrue(spawned.size() == 1 && egg.isEmpty(), "One egg spawns one deity in survival");
+            test.succeed();
+        } finally {
+            world.removeBlock(pos.below(), false);
+        }
     }
 
     public static void combat(GameTestHelper test) {

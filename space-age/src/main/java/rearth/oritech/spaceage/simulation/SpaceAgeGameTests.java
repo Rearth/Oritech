@@ -140,6 +140,7 @@ public final class SpaceAgeGameTests {
 
         // Workshop and display blocks
         FUNCTIONS.register("alien_combat", () -> AlienDeityGameTests::combat);
+        FUNCTIONS.register("alien_spawn_egg", () -> AlienDeityGameTests::spawnEgg);
         FUNCTIONS.register("robot_restraint", () -> RobotGameTests::restraint);
         FUNCTIONS.register("robot_playback", () -> RobotGameTests::playback);
         FUNCTIONS.register("robot_tools", () -> RobotGameTests::toolsAndDoors);
@@ -162,7 +163,7 @@ public final class SpaceAgeGameTests {
         for (var function : FUNCTIONS.getEntries()) {
             var id = function.getId();
             var info = EXTENDED_TESTS.contains(id.getPath()) ? extended : standard;
-            if (id.getPath().equals("alien_combat") || id.getPath().equals("robot_restraint")) info = deity;
+            if (id.getPath().startsWith("alien_") || id.getPath().equals("robot_restraint")) info = deity;
             event.registerTest(id, new FunctionGameTestInstance(function.getKey(), info));
         }
     }

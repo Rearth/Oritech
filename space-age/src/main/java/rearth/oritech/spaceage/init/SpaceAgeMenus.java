@@ -33,7 +33,9 @@ public final class SpaceAgeMenus {
             MENUS.register("robot_arm", () -> IMenuTypeExtension.create(RobotMenu::new));
 
     private SpaceAgeMenus() {
-    }    public static final Supplier<MenuType<HoloControllerMenu>> HOLO_CONTROLLER = MENUS.register("holo_controller",
+    }
+
+    public static final Supplier<MenuType<HoloControllerMenu>> HOLO_CONTROLLER = MENUS.register("holo_controller",
             () -> IMenuTypeExtension.create(HoloControllerMenu::new));
 
     public static void registerScreens(RegisterMenuScreensEvent event) {

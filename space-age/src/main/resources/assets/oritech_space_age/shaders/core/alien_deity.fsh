@@ -1,8 +1,8 @@
 #version 330
 
-#moj_import < minecraft:fog.glsl >
-#moj_import < minecraft:dynamictransforms.glsl >
-#moj_import < minecraft:globals.glsl >
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <minecraft:globals.glsl>
 
 uniform sampler2D Sampler0;
 uniform sampler2D Glow;

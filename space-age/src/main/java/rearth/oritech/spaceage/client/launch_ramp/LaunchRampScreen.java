@@ -44,10 +44,10 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
     private static final int PLAN_TOP = -20;
     private static final int PLAN_BOTTOM = 106;
     private static final int PANEL_CENTER = (PLAN_TOP + PLAN_BOTTOM) / 2;
+    private static final int DESIGN_TOP = LaunchRampMenu.DESIGN_PANEL_TOP;
     private static final int DESIGN_BOTTOM = 2 * PANEL_CENTER - DESIGN_TOP;
     private static final int LAUNCH_TOP = PANEL_CENTER - 42;
     private static final int LAUNCH_BOTTOM = PANEL_CENTER + 42;
-    private static final int DESIGN_TOP = LaunchRampMenu.DESIGN_PANEL_TOP;
     private static final int DESIGN_X = 0;
     private static final int PLAN_X = 104;
     private static final int LAUNCH_X = 224;
