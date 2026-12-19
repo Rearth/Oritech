@@ -6,11 +6,14 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.entity.event.v1.EntityElytraEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.ComposterBlock;
 import net.neoforged.fml.config.ModConfig;
 import rearth.oritech.Oritech;
 import rearth.oritech.api.networking.NetworkManager;
+import rearth.oritech.block.blocks.pipes.PipeFacade;
 import rearth.oritech.block.entity.augmenter.PlayerAugments;
 import rearth.oritech.client.init.OritechClientConfig;
 import rearth.oritech.init.OritechConfig;
@@ -44,6 +47,14 @@ public final class OritechFabricMod implements ModInitializer {
     }
     
     public static void registerFabricEvents() {
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            var pos = hit.getBlockPos();
+            if (PipeFacade.allowOffhandRemoval(player, hand, world, pos) && world.mayInteract(player, pos)
+                  && world.getBlockState(pos).useItemOn(player.getMainHandItem(), world, player, hand, hit).consumesAction())
+                return InteractionResult.sidedSuccess(world.isClientSide);
+            return InteractionResult.PASS;
+        });
+
         ServerEntityEvents.EQUIPMENT_CHANGE.register(ArmorEventHandler::processEvent);
         
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {

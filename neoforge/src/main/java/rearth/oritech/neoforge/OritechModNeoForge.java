@@ -11,12 +11,15 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -27,6 +30,7 @@ import rearth.oritech.api.energy.EnergyApi;
 import rearth.oritech.api.fluid.FluidApi;
 import rearth.oritech.api.item.ItemApi;
 import rearth.oritech.api.networking.NetworkManager;
+import rearth.oritech.block.blocks.pipes.PipeFacade;
 import rearth.oritech.block.entity.augmenter.PlayerAugments;
 import rearth.oritech.client.init.OritechClientConfig;
 import rearth.oritech.init.FluidContent;
@@ -52,6 +56,9 @@ public final class OritechModNeoForge {
         NetworkManager.FLUID_STACK_CODEC = net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_CODEC.xmap(FluidStackHooksForge::fromForge, FluidStackHooksForge::toForge);
         NetworkManager.FLUID_STACK_STREAM_CODEC = net.neoforged.neoforge.fluids.FluidStack.OPTIONAL_STREAM_CODEC.map(FluidStackHooksForge::fromForge, FluidStackHooksForge::toForge);
         
+        if (ModList.get().isLoaded("create"))
+            PipeFacade.rules = new CreateFacadeRules();
+
         Oritech.initialize();
         
     }
@@ -60,6 +67,13 @@ public final class OritechModNeoForge {
     @EventBusSubscriber(modid = Oritech.MOD_ID)
     static class CustomEvents {
         
+        @SubscribeEvent
+        public static void onUseFramedPipe(PlayerInteractEvent.RightClickBlock event) {
+            if (event.getUseBlock() == TriState.DEFAULT
+                  && PipeFacade.allowOffhandRemoval(event.getEntity(), event.getHand(), event.getLevel(), event.getPos()))
+                event.setUseBlock(TriState.TRUE);
+        }
+
         @SubscribeEvent
         public static void onEquipmentChanged(LivingEquipmentChangeEvent event) {
             ArmorEventHandler.processEvent(event.getEntity(), event.getSlot(), event.getFrom(), event.getTo());

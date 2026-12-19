@@ -2,6 +2,7 @@ package rearth.oritech.block.blocks.pipes.fluid;
 
 import org.apache.commons.lang3.function.TriFunction;
 import rearth.oritech.api.fluid.FluidApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.GenericPipeBlock;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
 import rearth.oritech.init.BlockContent;
@@ -56,7 +57,7 @@ public class FluidPipeBlock extends GenericPipeBlock {
         return FLUID_PIPE_DATA.computeIfAbsent(world.dimension().location(), data -> new GenericPipeInterfaceEntity.PipeNetworkData());
     }
 
-	public static class FramedFluidPipeBlock extends FluidPipeBlock {
+	public static class FramedFluidPipeBlock extends FluidPipeBlock implements FramedPipe {
 
 		public FramedFluidPipeBlock(Properties settings) {
 			super(settings);

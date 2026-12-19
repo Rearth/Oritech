@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_21",
   "minVersion": "0.8.5",
   "client": [
-    "ExtendMachineRenderBounds"
+    "ExtendMachineRenderBounds",
+    "PipeFacadeAppearanceMixin",
+    "PipeFacadeModelDataMixin"
   ],
   "mixins": [
   ],

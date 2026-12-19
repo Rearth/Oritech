@@ -6,7 +6,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.*;
 import net.minecraft.util.Tuple;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -24,7 +23,7 @@ import java.util.stream.Collectors;
 import static rearth.oritech.block.blocks.pipes.GenericPipeBlock.NO_CONNECTION;
 
 
-public abstract class GenericPipeInterfaceEntity extends BlockEntity implements BlockEntityTicker<GenericPipeInterfaceEntity> {
+public abstract class GenericPipeInterfaceEntity extends PipeFacadeBlockEntity implements BlockEntityTicker<GenericPipeInterfaceEntity> {
     
     public static final int MAX_SEARCH_COUNT = 2048;
     
