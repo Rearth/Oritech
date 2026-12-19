@@ -4,6 +4,7 @@ import org.apache.commons.lang3.function.TriFunction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.api.item.ItemApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.ExtractablePipeConnectionBlock;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
 import rearth.oritech.block.entity.pipes.ItemPipeInterfaceEntity;
@@ -116,7 +117,7 @@ public class ItemPipeConnectionBlock extends ExtractablePipeConnectionBlock {
         return ITEM_PIPE_DATA.computeIfAbsent(world.dimension().location(), data -> new GenericPipeInterfaceEntity.PipeNetworkData());
     }
 
-    public static class FramedItemPipeConnectionBlock extends ItemPipeConnectionBlock {
+    public static class FramedItemPipeConnectionBlock extends ItemPipeConnectionBlock implements FramedPipe {
 
         public FramedItemPipeConnectionBlock(Properties settings) {
             super(settings);

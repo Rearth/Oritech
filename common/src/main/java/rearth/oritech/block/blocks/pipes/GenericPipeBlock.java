@@ -29,6 +29,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.NotNull;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
+import rearth.oritech.block.entity.pipes.PipeFacadeBlockEntity;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.init.TagContent;
 import rearth.oritech.item.tools.Wrench;
@@ -193,7 +194,19 @@ public abstract class GenericPipeBlock extends AbstractPipeBlock implements Wren
     
     @Override
     public void onRemove(BlockState state, Level world, BlockPos pos, BlockState newState, boolean moved) {
+        // The interface and transport variants have different block entities. Read the
+        // cover before vanilla removes the old entity, then give it to the replacement.
+        var facade = this instanceof FramedPipe && !world.isClientSide && !state.is(newState.getBlock())
+          && world.getBlockEntity(pos) instanceof PipeFacadeBlockEntity pipe ? pipe.getFacade() : null;
         super.onRemove(state, world, pos, newState, moved);
+        if (facade != null) {
+            if ((newState.is(getNormalBlock().getBlock()) || newState.is(getConnectionBlock().getBlock()))
+                  && world.getBlockEntity(pos) instanceof PipeFacadeBlockEntity replacement) {
+                replacement.setFacade(facade);
+            } else if (!moved) {
+                Block.popResource(world, pos, facade.consumedItem().copy());
+            }
+        }
         
         if (!state.is(newState.getBlock()) && !(newState.getBlock() instanceof GenericPipeBlock)) {
             // block was removed/replaced instead of updated
@@ -244,6 +257,12 @@ public abstract class GenericPipeBlock extends AbstractPipeBlock implements Wren
     @Override
     protected @NotNull ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hitResult) {
         
+        if (this instanceof FramedPipe && player.mayBuild() && level.getBlockState(pos) == state
+              && level.getBlockEntity(pos) instanceof PipeFacadeBlockEntity pipe) {
+            var result = PipeFacade.use(pipe, stack, level, pos, player, hand, hitResult.getDirection());
+            if (result.consumesAction()) return result;
+        }
+
         if (!level.isClientSide() && stack.is(TagContent.WRENCHES) && !stack.is(ItemContent.WRENCH)) {
             this.onWrenchUse(state, level, pos, player, hand);
             return ItemInteractionResult.SUCCESS;

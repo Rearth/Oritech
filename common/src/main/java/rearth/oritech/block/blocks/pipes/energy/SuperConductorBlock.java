@@ -4,6 +4,7 @@ import org.apache.commons.lang3.function.TriFunction;
 import rearth.oritech.init.OritechConfig;
 import rearth.oritech.Oritech;
 import rearth.oritech.api.energy.EnergyApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.GenericPipeBlock;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
 import rearth.oritech.init.BlockContent;
@@ -83,7 +84,7 @@ public class SuperConductorBlock extends GenericPipeBlock {
         super.appendHoverText(stack, context, tooltip, options);
     }
 
-	public static class FramedSuperConductorBlock extends SuperConductorBlock {
+	public static class FramedSuperConductorBlock extends SuperConductorBlock implements FramedPipe {
 
 		public FramedSuperConductorBlock(Properties settings) {
 			super(settings);
