@@ -1,32 +1,36 @@
 package rearth.oritech.spaceage.simulation;
 
 import net.minecraft.core.BlockPos;
-import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
-
-import java.util.UUID;
-
-import net.minecraft.resources.Identifier;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.entity.AlienDeityEntity;
+import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.AsteroidDeliveries.Job;
 import rearth.oritech.spaceage.simulation.AsteroidImpactRules.ArrivalOutcome;
 import rearth.oritech.spaceage.simulation.AsteroidImpactRules.FragmentationMode;
 import rearth.oritech.spaceage.simulation.AsteroidImpactRules.ImpactPrediction;
 import rearth.oritech.spaceage.simulation.DenseOres.Family;
 import rearth.oritech.spaceage.simulation.SpaceObjects.AsteroidMaterial;
+import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
+import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
+import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
 
-import java.util.List;
-import java.util.stream.Collectors;
 import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Real loot and chunk placement checks, including the same bounded queue used by live deliveries.
@@ -53,6 +57,65 @@ public final class AsteroidGameTests {
                 .collect(Collectors.toSet());
         test.assertTrue(expected.equals(actual), "Player systems use the server's registry definitions and world seed");
         test.succeed();
+    }
+
+    public static void egg(GameTestHelper test) {
+
+        var simulation = new SpaceSimulation();
+        var egg = simulation.truth().stream().filter(SpaceSimulation.SpaceObjectData::strange).findFirst().orElseThrow();
+        var earth = simulation.truth().stream().filter(body -> body.id().equals(SpaceObjects.EARTH_ID)).findFirst().orElseThrow();
+        var top = test.absolutePos(new BlockPos(4, 78, 4));
+        var action = FlightPlanAction.create(ActionType.NAVIGATE_TO).withLanding(top.getX(), top.getZ(), 0, 0);
+        var collision = AsteroidImpactRules.predictArrival(1e9, egg, 1000, null, action);
+        test.assertTrue(collision.fragments().isEmpty() && collision.remainingTargetMass() == egg.mass(), "Strange bodies cannot fragment");
+        var crash = AsteroidImpactRules.predictArrival(10, earth, 500, egg, action);
+        test.assertTrue(crash.strange() && crash.craterRadiusBlocks() > 0, "A crash leaves an egg in the crater");
+        var arrival = AsteroidImpactRules.predictArrival(10, earth, 0, egg, action);
+        testEgg(test, arrival, top);
+        testEgg(test, crash, top);
+        test.succeed();
+    }
+
+    private static void testEgg(GameTestHelper test, ImpactPrediction arrival, BlockPos top) {
+
+        var world = test.getLevel();
+        var queue = new AsteroidDeliveries();
+        top = top.east(3);
+        world.setBlockAndUpdate(top, SpaceAgeBlocks.ASTEROID_ANCHOR.get().defaultBlockState());
+        queue.enqueue(world, arrival, false, top);
+        var origin = queue.jobs.getFirst().origin;
+        for (var cell : DeityEgg.CELLS) {
+            var pos = origin.offset(cell.offset());
+            if (!world.hasChunkAt(pos)) world.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        }
+        queue.tick(world);
+        queue = AsteroidDeliveries.CODEC.parse(NbtOps.INSTANCE,
+                AsteroidDeliveries.CODEC.encodeStart(NbtOps.INSTANCE, queue).getOrThrow()).getOrThrow();
+        for (var i = 0; i < 200 && !queue.jobs.isEmpty(); i++) queue.tick(world);
+        var spawned = world.getEntitiesOfClass(AlienDeityEntity.class, new AABB(origin.above(2)));
+        var rules = world.getGameRules();
+        var grief = rules.get(GameRules.MOB_GRIEFING);
+        try {
+            test.assertTrue(queue.jobs.isEmpty() && spawned.size() == 1, "Resumed landing spawns one deity");
+            test.assertTrue(origin.equals(top.above()) && world.getBlockState(top).is(SpaceAgeBlocks.ASTEROID_ANCHOR)
+                    && world.getBlockState(origin).is(Blocks.OBSIDIAN)
+                    && world.getBlockState(origin.above()).is(Blocks.CALCITE), "The egg touches the off-center anchor");
+            rules.set(GameRules.MOB_GRIEFING, true, world.getServer());
+            var deity = spawned.getFirst();
+            var fired = false;
+            for (var i = 0; i < 700 && deity.position().distanceTo(origin.getCenter()) < 12; i++) {
+                deity.tickCount++;
+                deity.tick();
+                fired |= deity.firing();
+            }
+            test.assertTrue(fired && deity.isAlive() && deity.position().distanceTo(origin.getCenter()) >= 12
+                    && deity.getY() < origin.getY(), "Deity fires and walks out of the suspended egg at " + deity.position());
+        } finally {
+            rules.set(GameRules.MOB_GRIEFING, grief, world.getServer());
+            spawned.forEach(AlienDeityEntity::discard);
+            world.removeBlock(top, false);
+            for (var cell : DeityEgg.CELLS) world.removeBlock(origin.offset(cell.offset()), false);
+        }
     }
 
     public static void denseMining(GameTestHelper test) {
@@ -105,10 +168,19 @@ public final class AsteroidGameTests {
                 "Crash placement starts on the post-explosion crater floor");
         test.assertTrue(job.origin.getY() < top, "The impact excavates the centre before placing its deposit");
         var controlled = new AsteroidDeliveries();
-        controlled.enqueue(level, impact, false, top + 20);
-        test.assertTrue(controlled.jobs.getFirst().origin.getY() >= top + 23, "Controlled placement clears rocket top");
+        var anchor = new BlockPos(centre.getX() + 3, top + 20, centre.getZ());
+        level.setBlockAndUpdate(anchor, SpaceAgeBlocks.ASTEROID_ANCHOR.get().defaultBlockState());
+        controlled.enqueue(level, impact, false, anchor);
         test.assertTrue(AsteroidShape.size(materials).equals(AsteroidShape.measure(controlled.jobs.getFirst().columns())),
                 "Displayed physical dimensions describe the actual normal landing shape");
+
+        for (var column : controlled.jobs.getFirst().columns()) {
+            var pos = controlled.jobs.getFirst().origin.offset(column.x(), 0, column.z());
+            level.getChunk(pos.getX() >> 4, pos.getZ() >> 4);
+        }
+        for (var i = 0; i < 60 && !controlled.jobs.isEmpty(); i++) controlled.tick(level);
+        test.assertTrue(controlled.jobs.isEmpty() && level.getBlockState(anchor).is(SpaceAgeBlocks.ASTEROID_ANCHOR)
+                && level.getBlockState(anchor.above()).is(Family.IRON.block()), "Deposit touches the intact anchor");
 
         var blocked = job.position();
         level.getChunk(blocked.getX() >> 4, blocked.getZ() >> 4);

@@ -94,7 +94,8 @@ public final class CornCropBlock extends CropBlock {
     @Override
     protected boolean mayPlaceOn(BlockState soil, BlockGetter level, BlockPos pos) {
 
-        return super.mayPlaceOn(soil, level, pos) || (this == SpaceAgeBlocks.CORN_TALL.get() && soil.is(Blocks.GRASS_BLOCK));
+        return super.mayPlaceOn(soil, level, pos) || (soil.is(Blocks.GRASS_BLOCK)
+                && (this == SpaceAgeBlocks.CORN_TALL.get() || this == SpaceAgeBlocks.CORN_ASTRAL.get()));
     }
 
     @Override
@@ -169,7 +170,19 @@ public final class CornCropBlock extends CropBlock {
         placeStalk(level, root, state.setValue(AGE, getAge(state) + 1));
     }
 
-    void placeStalk(LevelAccessor level, BlockPos root, BlockState state) {
+    public boolean canTransform(LevelReader level, BlockPos root, BlockState state) {
+
+        if (!(state.getBlock() instanceof CornCropBlock source) || state.getValue(SECTION) != 0) return false;
+        var height = source.heightAtAge(source.getAge(state));
+        if (height > matureHeight || !level.isInsideBuildHeight(root.above(matureHeight - 1))) return false;
+        for (var section = 1; section < matureHeight; section++) {
+            var current = level.getBlockState(root.above(section));
+            if (section < height ? current != state.setValue(SECTION, section) : !current.isAir()) return false;
+        }
+        return true;
+    }
+
+    public void placeStalk(LevelAccessor level, BlockPos root, BlockState state) {
 
         // Update the column together so the neighbor survival checks never see mixed ages.
         for (var section = 0; section < heightAtAge(getAge(state)); section++) {

@@ -1246,12 +1246,12 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         return findObject(selectedTarget.objectId());
     }
 
-    private String objectName(UUID id) {
+    private Component objectName(UUID id) {
 
         if (id.equals(SpaceSimulation.FlightPlanAction.CLOSEST_ASTEROID))
-            return Component.translatable("screen.oritech_space_age.action.arrival_asteroid").getString();
+            return Component.translatable("screen.oritech_space_age.action.arrival_asteroid");
         var object = findObject(id);
-        return object == null ? "?" : RocketStarMapWidget.objectName(object).getString();
+        return object == null ? Component.literal("?") : RocketStarMapWidget.objectName(object);
     }
 
     private SpaceSimulation.SpaceObjectData findObject(UUID id) {

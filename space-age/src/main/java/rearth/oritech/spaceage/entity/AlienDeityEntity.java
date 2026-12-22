@@ -22,7 +22,6 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
@@ -68,6 +67,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     private static final RawAnimation INVESTIGATE = RawAnimation.begin().thenLoop("investigate");
     private static final RawAnimation CONSUME = RawAnimation.begin().thenLoop("consume");
     private static final RawAnimation BEAM_ANIMATION = RawAnimation.begin().thenLoop("beam");
+    private static final RawAnimation REST = RawAnimation.begin().thenLoop("rest");
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private static final int BODY_PARTS = 4;
     private static final int[] SLICES = {3, 4, 5, 4};
@@ -131,18 +131,6 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
             if (supports[i] == null) supports[i] = limb.rest.add(0, mean, 0);
         }
         return mean;
-    }
-
-    @Override
-    protected void registerGoals() {
-
-        goalSelector.addGoal(1, new RandomStrollGoal(this, 1, 80, false) {
-            @Override
-            public boolean canUse() {
-
-                return behavior.state == State.WANDER && super.canUse();
-            }
-        });
     }
 
     @Override
@@ -219,6 +207,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     protected void addAdditionalSaveData(ValueOutput output) {
 
         super.addAdditionalSaveData(output);
+        output.putInt("RestTicks", behavior.restTicks);
         output.putInt("HumanFriendliness", behavior.friendliness);
     }
 
@@ -227,6 +216,8 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
 
         super.readAdditionalSaveData(input);
         setPersistenceRequired();
+        behavior.restTicks = input.getIntOr("RestTicks", 0);
+        if (behavior.restTicks > 0) behavior.crouch = -8.2f;
         behavior.friendliness = Mth.clamp(input.getIntOr("HumanFriendliness", 50), 0, 100);
     }
 
@@ -387,7 +378,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     private float nextYaw() {
 
         // Held and stunned override both explicit gaze and navigation.
-        if (behavior.state == State.HELD || behavior.state == State.STUN) return current.yaw;
+        if (behavior.state == State.RESTING || behavior.state == State.HELD || behavior.state == State.STUN) return current.yaw;
         if (!Float.isNaN(requestedYaw)) return requestedYaw;
         if (tickCount == 1) return getYRot();
         return Mth.approachDegrees(current.yaw, getYRot(), behavior.fighting() ? 4 : .55f);
@@ -408,7 +399,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
             var home = position().add(limb.rest.yRot(angle));
             var search = new AlienDeityFooting(limb, position(), angle, current.lift, current.tilt, this::probe, neighbors(i));
 
-            var canStep = reach != i && tickCount >= nextStep && (movingPair == -1 || movingPair == i / 2);
+            var canStep = behavior.state != State.RESTING && reach != i && tickCount >= nextStep && (movingPair == -1 || movingPair == i / 2);
             var planted = foot.advance(home, canStep, search, swingTicks);
             if (reach == i) planted = behavior.reach(planted);
             if (foot.lifting()) movingPair = i / 2;
@@ -461,6 +452,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
         var desired = Math.min(meanHeight + correction, maxLift - .25);
         supportHeight += (Mth.clamp(desired, -5, 4) - supportHeight) * .15;
 
+        if (behavior.state == State.RESTING) return behavior.crouch + .085f * (float) Math.sin(tickCount * Math.PI / 140);
         var breathing = .16 * Math.sin(tickCount * Math.PI / 80);
         var base = behavior.state == State.STUN ? 0 : supportHeight;
         return (float) Math.max(-10, Math.min(maxLift, base + breathing + behavior.crouch));
@@ -577,6 +569,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
 
         controllers.add(new AnimationController<>("body", 5, state -> state.setAndContinue(switch (mood()) {
+            case RESTING -> REST;
             case INVESTIGATING -> INVESTIGATE;
             case CONSUMING -> CONSUME;
             case CHARGING, FIRING -> BEAM_ANIMATION;
@@ -592,7 +585,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
 
     // Palette indices are shared with alien_deity.fsh via vertex alpha.
     public enum Mood {
-        NEUTRAL, STUNNED, INVESTIGATING, CONSUMING, ANGRY, HAPPY, CHARGING, FIRING
+        NEUTRAL, STUNNED, INVESTIGATING, CONSUMING, ANGRY, HAPPY, CHARGING, FIRING, TEMPTED, RESTING
     }
 
     // Synced foot contacts drive the same IK solve for rendering and hitboxes.

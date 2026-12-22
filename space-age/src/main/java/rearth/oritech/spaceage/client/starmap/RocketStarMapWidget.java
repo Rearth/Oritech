@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.client.starmap;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
@@ -179,6 +180,8 @@ public final class RocketStarMapWidget extends UIComponent {
     }
 
     public static Component objectName(SpaceSimulation.SpaceObjectData object) {
+
+        if (object.strange()) return Component.literal("XzMxQrrVn").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.LIGHT_PURPLE);
 
         if (object.type() == SpaceObjects.ObjectType.WAYPOINT)
             return Component.translatable("screen.oritech_space_age.waypoint", Math.round(object.x()), Math.round(object.y()));

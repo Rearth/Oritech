@@ -78,6 +78,13 @@ final class StarMapTooltip {
 
         var lines = new ArrayList<Component>();
         lines.add(RocketStarMapWidget.objectName(object).copy().withStyle(ChatFormatting.BOLD));
+        if (object.strange()) {
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", format(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.unknown_size"));
+            lines.add(Component.translatable("screen.oritech_space_age.object.velocity", "???"));
+            lines.add(Component.translatable("screen.oritech_space_age.object.materials").append(" ???"));
+            return lines;
+        }
         if (selection != null && selection.orbit() != SpaceSimulation.OrbitBand.SURFACE) {
             lines.add(Component.translatable("screen.oritech_space_age.orbit_selection", RocketStarMapWidget.orbitName(selection.orbit())));
         }

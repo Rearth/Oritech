@@ -29,6 +29,8 @@ const int ANGRY = 4;
 const int HAPPY = 5;
 const int CHARGING = 6;
 const int FIRING = 7;
+const int TEMPTED = 8;
+const int RESTING = 9;
 
 // The joints and inner leg segments share these four starfield strips.
 bool isLegInterior(ivec2 p) {
@@ -72,6 +74,8 @@ vec3 palette(int mood, vec3 base) {
     if (mood == INVESTIGATING) return vec3(0.35, 0.55, 1.0);
     if (mood == CONSUMING) return vec3(0.85, 0.25, 1.0);
     if (mood == ANGRY || mood == CHARGING || mood == FIRING) return vec3(1.0, 0.12, 0.06);
+    if (mood == TEMPTED) return vec3(0.08, 1.0, 0.94);
+    if (mood == RESTING) return vec3(0.42, 0.86, 0.52);
     if (mood == HAPPY) return vec3(0.32, 1.0, 0.48);
     return base;
 }
@@ -97,7 +101,7 @@ void main() {
 
     vec4 light = gl_FrontFacing ? vertexPerFaceColorFront : vertexPerFaceColorBack;
     int mood = int(round(255.0 * (1.0 - light.a)));
-    float pulse = 0.5 + 0.5 * sin(time * (mood == ANGRY ? 8.0 : 3.0));
+    float pulse = 0.5 + 0.5 * sin(time * (mood == ANGRY ? 8.0 : mood == RESTING ? 0.9 : 3.0));
     vec3 tint = palette(mood, glow.rgb);
     // Recolor cyan seams only. Keep the starfield's violet highlights.
     if (mood > 0 && glow.g > glow.r && glow.b > glow.r)

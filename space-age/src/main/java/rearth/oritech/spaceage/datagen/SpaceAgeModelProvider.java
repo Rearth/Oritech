@@ -120,6 +120,7 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createCustomModelBlock(blocks, SpaceAgeBlocks.CUBE_SAT.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.ASTEROID_ANCHOR.get());
 
+        createCustomModelBlock(blocks, SpaceAgeBlocks.STRANGE_ASTEROID.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.SPACECRAFT_ICON.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.SPACECRAFT_ICON_ALT.get());
     }
@@ -131,6 +132,8 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createFaceAttachedModelBlock(blocks, SpaceAgeBlocks.SPACE_SCANNER.get());
 
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.BEAM_APERTURE.get(), ROTATIONS_COLUMN_WITH_FACING);
+        blocks.createAmethystCluster(SpaceAgeBlocks.STELLAR_GEMS.get());
+        blocks.registerSimpleFlatItemModel(SpaceAgeBlocks.STELLAR_GEMS.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.CRYSTAL_GLASS.get());
         items.itemModelOutput.accept(SpaceAgeItems.MISSION_CARD.get(),
                 ItemModelUtils.plainModel(OritechSpaceAge.id("item/mission_card")));

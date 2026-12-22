@@ -117,7 +117,8 @@ public class SpaceSimulation {
         return new SpaceObjectData(object.id, object.type, object.currentPosition.x,
                 object.currentPosition.y, velocity.x, velocity.y, object.radius, object.surfaceGravity,
                 mass, object.currentState, object.name, materials, object.surveyHalfAngle,
-                object instanceof SpaceObjects.Asteroid asteroid ? asteroid.tugId : FlightPlanAction.NO_TARGET);
+                object instanceof SpaceObjects.Asteroid asteroid ? asteroid.tugId : FlightPlanAction.NO_TARGET,
+                object instanceof SpaceObjects.Asteroid asteroid && asteroid.strange);
     }
 
     private static double fragmentClearance(double firstRadius, double secondRadius) {
@@ -147,14 +148,14 @@ public class SpaceSimulation {
             if (asteroid.name.isBlank()) asteroid.name = "Asteroid " + String.format(Locale.ROOT, "%03d", index + 1);
             if (!asteroid.materials.isEmpty()) {
                 asteroid.weight = DenseOres.mass(asteroid.materials);
-                asteroid.radius = AsteroidShape.size(asteroid.materials).radius();
+                asteroid.radius = asteroid.strange ? DeityEgg.RADIUS : AsteroidShape.size(asteroid.materials).radius();
             }
         }
     }
 
     public FlightPlannerSnapshot createFlightPlannerSnapshot(GlobalPos assemblerPosition, UUID rocketId) {
 
-        var objects = createObjectData();
+        var objects = createMapObjectData();
         return new FlightPlannerSnapshot(simulationId, rocketId, objects,
                 flightPlans.getOrDefault(assemblerPosition, FlightPlan.empty()));
     }
@@ -174,16 +175,40 @@ public class SpaceSimulation {
 
     public List<SpaceObjectData> knownObjects(SurveyKnowledge knowledge) {
 
+        return knownObjects(knowledge, false);
+    }
+
+    public List<SpaceObjectData> createMapObjectData() {
+
+        return knownObjects(earthKnowledge, true);
+    }
+
+    private List<SpaceObjectData> knownObjects(SurveyKnowledge knowledge, boolean includeSurveyedRegions) {
+
         var truth = truth();
-        var visible = new ArrayList<>(truth.stream().filter(object -> {
-            if (object.type() == SpaceObjects.ObjectType.ASTEROID) return false;
-            if (object.type() != SpaceObjects.ObjectType.SURVEY_REGION) return true;
-            return truth.stream().anyMatch(candidate -> candidate.type() == SpaceObjects.ObjectType.ASTEROID
-                    && SurveyRules.contains(object, candidate.x(), candidate.y())
-                    && !knowledge.precise(candidate.id()));
-        }).toList());
-        visible.addAll(truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID && knowledge.precise(object.id()))
-                .map(knowledge::contact).toList());
+        var asteroids = truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID).toList();
+        var visible = new ArrayList<SpaceObjectData>();
+        for (var object : truth) {
+            switch (object.type()) {
+                case ASTEROID -> {
+                    if (knowledge.precise(object.id())) visible.add(knowledge.contact(object));
+                }
+                case SURVEY_REGION -> {
+                    var occupied = false;
+                    var unsurveyed = false;
+                    for (var asteroid : asteroids) {
+                        if (!SurveyRules.contains(object, asteroid.x(), asteroid.y())) continue;
+                        occupied = true;
+                        if (knowledge.precise(asteroid.id())) continue;
+                        unsurveyed = true;
+                        break;
+                    }
+                    if (unsurveyed) visible.add(object);
+                    else if (occupied && includeSurveyedRegions) visible.add(object.withDetectionState(SpaceObjects.DetectionState.SURVEYED));
+                }
+                default -> visible.add(object);
+            }
+        }
         visible.sort(Comparator.comparing(SpaceObjectData::type).thenComparing(SpaceObjectData::id));
         return List.copyOf(visible);
     }
@@ -276,7 +301,7 @@ public class SpaceSimulation {
     public UUID applyAsteroidImpact(UUID targetId, AsteroidImpactRules.ImpactPrediction impact) {
 
         var target = truth().stream().filter(object -> object.id().equals(targetId)).findFirst().orElse(null);
-        if (target == null || impact.fragments().isEmpty()) return null;
+        if (target == null || target.strange() || impact.fragments().isEmpty()) return null;
         var infinite = target.type() == SpaceObjects.ObjectType.RESOURCE_BODY;
         if (!infinite && target.type() != SpaceObjects.ObjectType.ASTEROID) return null;
         var destroyed = !infinite && impact.remainingTargetMass() <= 0;
@@ -355,7 +380,7 @@ public class SpaceSimulation {
         recoverAsteroid(level, id, impact, null);
     }
 
-    public void recoverAsteroid(ServerLevel level, UUID id, AsteroidImpactRules.ImpactPrediction impact, Integer rocketTop) {
+    public void recoverAsteroid(ServerLevel level, UUID id, AsteroidImpactRules.ImpactPrediction impact, BlockPos rocketTop) {
 
         if (nonCelestialObjects.removeIf(o -> o.id.equals(id)))
             AsteroidDeliveries.get(level).enqueue(level, impact, false, rocketTop);
@@ -508,7 +533,7 @@ public class SpaceSimulation {
                                   float velocityX, float velocityY, float radius,
                                   float surfaceGravity, float mass,
                                   SpaceObjects.DetectionState detectionState, String name,
-                                  List<SpaceObjects.AsteroidMaterial> materials, float surveyHalfAngle, UUID tugId) {
+                                  List<SpaceObjects.AsteroidMaterial> materials, float surveyHalfAngle, UUID tugId, boolean strange) {
 
         public static final Codec<SpaceObjectData> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(SpaceObjectData::id),
@@ -521,7 +546,8 @@ public class SpaceSimulation {
                 Codec.STRING.fieldOf("name").forGetter(SpaceObjectData::name),
                 SpaceObjects.AsteroidMaterial.CODEC.listOf().fieldOf("materials").forGetter(SpaceObjectData::materials),
                 Codec.FLOAT.optionalFieldOf("survey_half_angle", 0F).forGetter(SpaceObjectData::surveyHalfAngle),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("tug", FlightPlanAction.NO_TARGET).forGetter(SpaceObjectData::tugId)
+                UUIDUtil.STRING_CODEC.optionalFieldOf("tug", FlightPlanAction.NO_TARGET).forGetter(SpaceObjectData::tugId),
+                Codec.BOOL.optionalFieldOf("strange", false).forGetter(SpaceObjectData::strange)
         ).apply(i, SpaceObjectData::new));
 
         public SpaceObjectData(UUID id, SpaceObjects.ObjectType type, float x, float y,
@@ -529,7 +555,7 @@ public class SpaceSimulation {
                                SpaceObjects.DetectionState detectionState, String name, List<SpaceObjects.AsteroidMaterial> materials, float surveyHalfAngle) {
 
             this(id, type, x, y, velocityX, velocityY, radius, surfaceGravity, mass, detectionState, name, materials,
-                    surveyHalfAngle, FlightPlanAction.NO_TARGET);
+                    surveyHalfAngle, FlightPlanAction.NO_TARGET, false);
         }
 
         public SpaceObjectData(UUID id, SpaceObjects.ObjectType type, float x, float y,
@@ -549,7 +575,7 @@ public class SpaceSimulation {
 
             materials = List.copyOf(materials);
             if (type == SpaceObjects.ObjectType.ASTEROID && AsteroidShape.volume(materials) > 0) {
-                radius = AsteroidShape.size(materials).radius();
+                radius = strange ? DeityEgg.RADIUS : AsteroidShape.size(materials).radius();
                 mass = DenseOres.mass(materials);
             }
         }
@@ -557,13 +583,19 @@ public class SpaceSimulation {
         public SpaceObjectData withMotion(double x, double y, double vx, double vy) {
 
             return new SpaceObjectData(id, type, (float) x, (float) y, (float) vx, (float) vy, radius, surfaceGravity, mass,
-                    detectionState, name, materials, surveyHalfAngle, tugId);
+                    detectionState, name, materials, surveyHalfAngle, tugId, strange);
         }
 
         public SpaceObjectData withTug(UUID tug) {
 
             return new SpaceObjectData(id, type, x, y, velocityX, velocityY, radius, surfaceGravity, mass,
-                    detectionState, name, materials, surveyHalfAngle, tug);
+                    detectionState, name, materials, surveyHalfAngle, tug, strange);
+        }
+
+        private SpaceObjectData withDetectionState(SpaceObjects.DetectionState state) {
+
+            return new SpaceObjectData(id, type, x, y, velocityX, velocityY, radius, surfaceGravity, mass,
+                    state, name, materials, surveyHalfAngle, tugId, strange);
         }
 
         public double xAt(double seconds) {

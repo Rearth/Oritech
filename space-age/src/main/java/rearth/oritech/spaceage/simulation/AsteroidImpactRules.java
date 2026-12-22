@@ -59,7 +59,7 @@ public final class AsteroidImpactRules {
             var fragments = relativeSpeed > safeSpeed ? createResourceFragments(target, energy, action, impactorId) : List.<AsteroidFragment>of();
             return new ImpactPrediction(fragments.isEmpty() ? ArrivalOutcome.SAFE_APPROACH : ArrivalOutcome.ASTEROID_FRAGMENTATION,
                     relativeSpeed, kinetic, 0, fragments.isEmpty() ? FragmentationMode.NONE : FragmentationMode.CHIPPING,
-                    fragments, 0, List.of(), landingX, landingZ, explosive);
+                    fragments, 0, List.of(), landingX, landingZ, explosive, false);
         }
 
         if (target.type() == SpaceObjects.ObjectType.ASTEROID) {
@@ -68,7 +68,7 @@ public final class AsteroidImpactRules {
             // Excavating a small piece does not require energizing the entire deposit.
             var minimumChipEnergy = Math.min(SpaceBalance.MIN_CHIPPED_MASS_KILOGRAMS, targetMass * 0.04)
                     * SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM;
-            if (relativeSpeed > safeSpeed && energy >= minimumChipEnergy) {
+            if (!target.strange() && relativeSpeed > safeSpeed && energy >= minimumChipEnergy) {
                 var mode = energyPerKilogram >= SpaceBalance.ASTEROID_BREAKUP_ENERGY_PER_KILOGRAM
                         ? FragmentationMode.CATASTROPHIC : FragmentationMode.CHIPPING;
                 var fragments = createFragments(target, energy, energyPerKilogram, mode);
@@ -76,12 +76,12 @@ public final class AsteroidImpactRules {
                 var remainingMass = mode == FragmentationMode.CATASTROPHIC ? 0
                         : (float) Math.max(0, target.mass() - fragmentedMass);
                 return new ImpactPrediction(ArrivalOutcome.ASTEROID_FRAGMENTATION, relativeSpeed, kinetic, 0,
-                        mode, fragments, remainingMass, List.of(), landingX, landingZ, explosive);
+                        mode, fragments, remainingMass, List.of(), landingX, landingZ, explosive, false);
             }
             return new ImpactPrediction(canConnectAsteroid(relativeSpeed)
                     ? ArrivalOutcome.SAFE_APPROACH : ArrivalOutcome.ROCKET_DESTRUCTION,
                     relativeSpeed, kinetic, 0, FragmentationMode.NONE, List.of(), target.mass(),
-                    List.of(), landingX, landingZ, explosive);
+                    List.of(), landingX, landingZ, explosive, false);
         }
 
         ArrivalOutcome outcome = relativeSpeed <= safeSpeed ? ArrivalOutcome.SAFE_APPROACH
@@ -91,9 +91,9 @@ public final class AsteroidImpactRules {
                 ? Mth.clamp((int) Math.round(3 * Math.cbrt(energy / SpaceBalance.HEAVY_IMPACT_ENERGY)), 3, 48) : 0;
         var recovery = relativeSpeed <= safeSpeed ? 1 : Mth.clamp(0.85 - relativeSpeed / 500, 0.15, 0.8);
         var recovered = attached == null ? List.<SpaceObjects.AsteroidMaterial>of()
-                : scaleMaterials(attached.materials(), recovery);
+                : attached.strange() ? attached.materials() : scaleMaterials(attached.materials(), recovery);
         return new ImpactPrediction(outcome, relativeSpeed, kinetic, craterRadius, FragmentationMode.NONE,
-                List.of(), 0, recovered, landingX, landingZ, explosive);
+                List.of(), 0, recovered, landingX, landingZ, explosive, attached != null && attached.strange());
     }
 
     public static List<SpaceObjects.AsteroidMaterial> scaleMaterials(
@@ -238,13 +238,13 @@ public final class AsteroidImpactRules {
                                    FragmentationMode fragmentationMode, List<AsteroidFragment> fragments,
                                    float remainingTargetMass,
                                    List<SpaceObjects.AsteroidMaterial> recoverableMaterials,
-                                   int landingX, int landingZ, double explosiveEnergyJoules) {
+                                   int landingX, int landingZ, double explosiveEnergyJoules, boolean strange) {
 
         public ImpactPrediction(ArrivalOutcome outcome, double speed, double kinetic, int crater,
                                 FragmentationMode mode, List<AsteroidFragment> fragments, float remaining,
                                 List<SpaceObjects.AsteroidMaterial> materials, int x, int z) {
 
-            this(outcome, speed, kinetic, crater, mode, fragments, remaining, materials, x, z, 0);
+            this(outcome, speed, kinetic, crater, mode, fragments, remaining, materials, x, z, 0, false);
         }
 
         public double totalEnergyJoules() {

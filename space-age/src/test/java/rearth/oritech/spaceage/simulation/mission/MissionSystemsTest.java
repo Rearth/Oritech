@@ -690,7 +690,8 @@ class MissionSystemsTest {
         var id = UUID.randomUUID();
         var segment = new StaticRocketSegment(id, Set.of(
                 new StaticRocketSegment.BlockData(new BlockPos(-5, -2, -7), Blocks.IRON_BLOCK.defaultBlockState()),
-                new StaticRocketSegment.BlockData(new BlockPos(-1, 2, -3), Blocks.IRON_BLOCK.defaultBlockState())), Map.of(), 2, 0);
+                new StaticRocketSegment.BlockData(new BlockPos(-1, 2, -3), Blocks.IRON_BLOCK.defaultBlockState()),
+                new StaticRocketSegment.BlockData(new BlockPos(-4, 2, -6), SpaceAgeBlocks.ASTEROID_ANCHOR.get().defaultBlockState())), Map.of(), 3, 0);
         var craft = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(0, 0, 0, Set.of())));
         var centre = RocketRecovery.footprintCenter(craft);
         assertEquals(-3, centre.getX());
@@ -699,9 +700,10 @@ class MissionSystemsTest {
         assertEquals(100, origin.getX() + centre.getX());
         assertEquals(-200, origin.getZ() + centre.getZ());
         assertEquals(72, origin.getY());
-        assertEquals(74, RocketRecovery.highestBlockY(craft, origin));
+        var anchor = SegmentRef.of(segment);
+        assertEquals(origin.offset(-4, 2, -6), RocketRecovery.asteroidSupport(craft, origin, anchor));
         craft.getDynamicSegments().get(id).reserved.put(new BlockPos(0, 5, 0), Blocks.IRON_BLOCK.defaultBlockState());
-        assertEquals(77, RocketRecovery.highestBlockY(craft, origin), "Reserved physical inputs also determine asteroid clearance");
+        assertEquals(origin.above(5), RocketRecovery.asteroidSupport(craft, origin, anchor), "A higher reserved input supports the deposit");
         assertEquals(new BlockPos(-4, 0, -6), RocketRecovery.center(List.of(new BlockPos(-5, 0, -7), new BlockPos(-2, 0, -4))),
                 "Even footprints use a stable nearest block-grid alignment, including negative coordinates");
     }

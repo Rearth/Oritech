@@ -5,6 +5,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
 
@@ -32,6 +33,17 @@ public final class SpaceAgeRecipes {
         }
     });
     public static final Supplier<RecipeSerializer<RocketPayloadRecipe>> ROCKET_PAYLOAD_SERIALIZER = SERIALIZERS.register("rocket_payload", RocketPayloadRecipe::serializer);
+
+    public static final Supplier<RecipeType<AlienTransformationRecipe>> ALIEN_TRANSFORMATION = TYPES.register("alien_transformation", () -> new RecipeType<>() {
+
+        @Override
+        public String toString() {
+
+            return OritechSpaceAge.id("alien_transformation").toString();
+        }
+    });
+    public static final Supplier<RecipeSerializer<AlienTransformationRecipe>> ALIEN_SERIALIZER =
+            SERIALIZERS.register("alien_transformation", AlienTransformationRecipe::serializer);
 
     private SpaceAgeRecipes() {
     }

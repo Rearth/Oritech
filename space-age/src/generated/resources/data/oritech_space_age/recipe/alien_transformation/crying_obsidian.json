@@ -1,0 +1,5 @@
+{
+  "type": "oritech_space_age:alien_transformation",
+  "input": "minecraft:obsidian",
+  "result": "minecraft:crying_obsidian"
+}

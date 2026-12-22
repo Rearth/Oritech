@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cross",
+  "textures": {
+    "cross": "oritech_space_age:block/stellar_gems"
+  }
+}

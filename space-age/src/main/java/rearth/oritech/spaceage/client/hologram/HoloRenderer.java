@@ -163,6 +163,7 @@ public final class HoloRenderer {
 
     static BlockState block(SpaceObjectData object) {
 
+        if (object.strange()) return SpaceAgeBlocks.STRANGE_ASTEROID.get().defaultBlockState();
         return switch (object.type()) {
             case SUN -> SpaceAgeBlocks.SUN.get().defaultBlockState();
             case EARTH -> SpaceAgeBlocks.EARTH.get().defaultBlockState();

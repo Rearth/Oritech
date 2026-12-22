@@ -97,11 +97,18 @@ class AsteroidDeliveryTest {
     }
 
     @Test
-    void controlledClearanceAndCraterBottomUseDifferentReferences() {
+    void attachedDepositsTouchTheSupportEvenWithAnOffCenterLowPoint() {
 
-        assertEquals(48, AsteroidDeliveries.landingBottom(48, null));
-        assertEquals(103, AsteroidDeliveries.landingBottom(64, 100));
-        assertEquals(120, AsteroidDeliveries.landingBottom(120, 100));
+        var contact = new BlockPos(-9, 100, 25);
+        var materials = List.of(new AsteroidMaterial(Identifier.parse("minecraft:stone"), 50000));
+        for (var limit : List.of(10, 200)) {
+            var job = Job.deposit(contact, materials, limit, true);
+            var saved = Job.CODEC.encodeStart(NbtOps.INSTANCE, job).getOrThrow();
+            var restored = Job.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+            assertTrue(restored.columns().stream().anyMatch(c -> restored.origin.offset(c.x(), c.bottom(), c.z()).equals(contact)));
+            assertTrue(restored.columns().stream().allMatch(c -> restored.origin.getY() + c.bottom() >= contact.getY()));
+            assertEquals(contact, Job.deposit(contact, materials, limit, false).origin);
+        }
     }
 
     @Test

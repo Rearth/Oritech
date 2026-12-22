@@ -156,13 +156,14 @@ public final class AsteroidDefinitions {
     }
 
     public record Field(Layout layout, IntRange asteroidsPerRegion, List<WeightedType> asteroidTypes,
-                        Optional<Grouping> grouping) {
+                        Optional<Grouping> grouping, IntRange strangeAsteroids) {
 
         public static final Codec<Field> CODEC = RecordCodecBuilder.<Field>create(i -> i.group(
                 Layout.CODEC.fieldOf("layout").forGetter(Field::layout),
                 IntRange.CODEC.fieldOf("asteroids_per_region").forGetter(Field::asteroidsPerRegion),
                 WeightedType.CODEC.listOf().fieldOf("asteroid_types").forGetter(Field::asteroidTypes),
-                Grouping.CODEC.optionalFieldOf("grouping").forGetter(Field::grouping)
+                Grouping.CODEC.optionalFieldOf("grouping").forGetter(Field::grouping),
+                IntRange.CODEC.optionalFieldOf("strange_asteroids", new IntRange(0, 0)).forGetter(Field::strangeAsteroids)
         ).apply(i, Field::new)).validate(value -> !value.asteroidTypes.isEmpty() ? DataResult.success(value)
                 : DataResult.error(() -> "Fields need at least one weighted asteroid type"));
 

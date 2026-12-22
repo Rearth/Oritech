@@ -121,7 +121,7 @@ public final class SurveyKnowledge {
         var truth = measured.data;
         return new SpaceSimulation.SpaceObjectData(truth.id(), truth.type(), truth.x(), truth.y(),
                 truth.velocityX(), truth.velocityY(), truth.radius(), truth.surfaceGravity(), truth.mass(),
-                SpaceObjects.DetectionState.PRECISE, truth.name(), truth.materials(), truth.surveyHalfAngle(), truth.tugId());
+                SpaceObjects.DetectionState.PRECISE, truth.name(), truth.materials(), truth.surveyHalfAngle(), truth.tugId(), truth.strange());
     }
 
     public SpaceSimulation.SpaceObjectData contact(UUID target) {

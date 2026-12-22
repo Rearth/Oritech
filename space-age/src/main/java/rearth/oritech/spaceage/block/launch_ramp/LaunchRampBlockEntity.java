@@ -299,7 +299,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         var planOwner = showingSaved && owner != null ? owner : player.getUUID();
         var system = SpaceSimulationSavedData.get(player.level().getServer()).getOrCreate(planOwner);
         var plan = showingSaved ? savedPlan : FlightPlan.empty();
-        return new FlightPlannerSnapshot(system.id(), previewId, system.createObjectData(), plan,
+        return new FlightPlannerSnapshot(system.id(), previewId, system.createMapObjectData(), plan,
                 RocketDocking.targets(MissionSavedData.get(player.level().getServer()), planOwner),
                 orbitSlots(player, previewId));
     }

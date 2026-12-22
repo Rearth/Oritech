@@ -8,11 +8,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.EventHooks;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
 
 final class AlienDeityCombat {
@@ -25,7 +24,7 @@ final class AlienDeityCombat {
     private static final int LOCK = 50;
     private static final int FIRE = 50;
     private static final DustParticleOptions WARNING = new DustParticleOptions(0xFF512B, 1.4f);
-    private static final float HARDNESS = 30;
+    private static final float HARDNESS = 100;
 
     private final AlienDeityEntity mob;
     int slamReady;
@@ -191,10 +190,36 @@ final class AlienDeityCombat {
         }
     }
 
+    // A pierced egg fractures across the height of the creature. Never widen a combat shot.
+    boolean openShell(ServerLevel world, Direction direction) {
+
+        if (!mob.behavior.terrain.canChange(world)) return false;
+        var origin = mob.blockPosition();
+        var from = mob.position().add(0, 1.5, 0);
+        var lining = mob.probe(from, from.add(direction.getUnitVec3().scale(10)));
+        if (lining == null || !world.getBlockState(lining.getBlockPos()).is(Blocks.CALCITE)) return false;
+        var opened = false;
+        for (var y = 0; y < mob.getBbHeight(); y++) {
+            for (var side = -2; side <= 2; side++) {
+                var row = origin.above(y).relative(direction.getClockWise(), side);
+                for (var depth = 1; depth <= 10; depth++) {
+                    var pos = row.relative(direction, depth);
+                    if (!world.hasChunkAt(pos)) break;
+                    var state = world.getBlockState(pos);
+                    if (state.isAir()) continue;
+                    if (!state.is(Blocks.CALCITE) && !state.is(Blocks.OBSIDIAN)) break;
+                    if (!state.canEntityDestroy(world, pos, mob)) break;
+                    opened |= world.destroyBlock(pos, false, mob);
+                }
+            }
+        }
+        return opened;
+    }
+
     // One budget for the entire shot, spent in collision order, including diagonal shots.
     private Vec3 bore(ServerLevel world, Vec3 eye, Vec3 ray) {
 
-        var grief = world.getGameRules().get(GameRules.MOB_GRIEFING) && EventHooks.canEntityGrief(world, mob);
+        var grief = mob.behavior.terrain.canChange(world);
 
         // A tight cage can put its wall between the torso and the eye.
         var inside = mob.probe(mob.center(), eye);

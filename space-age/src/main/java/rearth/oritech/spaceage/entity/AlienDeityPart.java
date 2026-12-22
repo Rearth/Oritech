@@ -12,6 +12,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.entity.PartEntity;
+import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.block.robot_arm.ActionCardItem;
 
 final class AlienDeityPart extends PartEntity<AlienDeityEntity> {
@@ -45,6 +46,15 @@ final class AlienDeityPart extends PartEntity<AlienDeityEntity> {
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
 
+        var stack = player.getItemInHand(hand);
+        var behavior = getParent().behavior;
+        if (stack.is(ItemContent.PROMETHEUM_INGOT.get()) && behavior.restTicks == 0) {
+            if (level() instanceof ServerLevel server) {
+                stack.consume(1, player);
+                behavior.feed(server, player);
+            }
+            return InteractionResult.SUCCESS;
+        }
         return ActionCardItem.target(player, hand, getParent());
     }
 

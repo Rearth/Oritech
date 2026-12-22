@@ -63,7 +63,7 @@ public final class MissionForecast {
                     f.mass(), f.radius(), List.of())).toList();
             return new AsteroidImpactRules.ImpactPrediction(impact.outcome(), impact.relativeSpeedMetersPerSecond(),
                     impact.kineticEnergyJoules(), impact.craterRadiusBlocks(), impact.fragmentationMode(), fragments,
-                    impact.remainingTargetMass(), List.of(), impact.landingX(), impact.landingZ(), impact.explosiveEnergyJoules());
+                    impact.remainingTargetMass(), List.of(), impact.landingX(), impact.landingZ(), impact.explosiveEnergyJoules(), impact.strange());
         }
 
         public List<RocketFlightPathCalculator.CraftPath> paths() {

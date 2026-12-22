@@ -3,6 +3,7 @@ package rearth.oritech.spaceage.simulation.rocket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -60,9 +61,21 @@ public final class RocketStructureScan {
 
     public static void removeBlocks(ServerLevel level, Result result) {
 
-        result.positions().forEach(pos -> {
-            level.removeBlockEntity(pos);
-            level.removeBlock(pos, false);
+        // Clear the whole craft before notifying neighbors so mounted hardware leaves with its support.
+        var removed = new HashMap<BlockPos, BlockState>();
+        var flags = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS;
+        for (var pos : result.positions()) {
+            var oldState = level.getBlockState(pos);
+            var replacement = oldState.getFluidState().createLegacyBlock();
+            if (level.setBlock(pos, replacement, flags)) removed.put(pos, oldState);
+        }
+        removed.forEach((pos, oldState) -> {
+            oldState.affectNeighborsAfterRemoval(level, pos, false);
+            level.updateNeighborsAt(pos, oldState.getBlock());
+            var state = level.getBlockState(pos);
+            oldState.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+            state.updateNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
+            state.updateIndirectNeighbourShapes(level, pos, Block.UPDATE_CLIENTS);
         });
     }
 

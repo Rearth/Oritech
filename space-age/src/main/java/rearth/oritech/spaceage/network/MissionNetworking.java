@@ -176,7 +176,7 @@ public final class MissionNetworking {
                         mission.canDismiss() && !RocketDocking.linked(data, mission.rocket.getRocketId()),
                         mission.route, mission.communication, mission.navigationForecast(recipes))).toList();
         var nodes = data.networkNodes.stream().filter(n -> n.owner().equals(player.getUUID())).toList();
-        return new FleetPayload(entries, system.id(), system.createObjectData(), tick, data.debugSpeed,
+        return new FleetPayload(entries, system.id(), system.createMapObjectData(), tick, data.debugSpeed,
                 SpaceCommunications.network(player.getUUID(), nodes), nodes, stations);
     }
 
@@ -251,7 +251,7 @@ public final class MissionNetworking {
         menu.setPreview(known.rocket());
         var system = SpaceSimulationSavedData.getForPlayer(player);
         PacketDistributor.sendToPlayer(player, new SelectedPayload(known.position(),
-                new SpaceSimulation.FlightPlannerSnapshot(system.id(), known.rocket().getRocketId(), system.createObjectData(), known.plan(),
+                new SpaceSimulation.FlightPlannerSnapshot(system.id(), known.rocket().getRocketId(), system.createMapObjectData(), known.plan(),
                         RocketDocking.targets(data, player.getUUID(), Set.of(payload.selected))),
                 known.rocket(), known.completed(), known.status(), connected));
     }
@@ -279,7 +279,7 @@ public final class MissionNetworking {
             data.setDirty();
             sendFleet(player);
             PacketDistributor.sendToPlayer(player, new SelectedPayload(mission.position,
-                    new SpaceSimulation.FlightPlannerSnapshot(system.id(), mission.rocket.getRocketId(), system.createObjectData(), mission.plan, stations),
+                    new SpaceSimulation.FlightPlannerSnapshot(system.id(), mission.rocket.getRocketId(), system.createMapObjectData(), mission.plan, stations),
                     mission.rocket, List.copyOf(mission.completed), mission.status, true));
         }
     }
@@ -315,7 +315,7 @@ public final class MissionNetworking {
                 return;
             }
             PacketDistributor.sendToPlayer(player, new RocketNetworking.FlightPlannerPayload(menu.blockPos,
-                    new SpaceSimulation.FlightPlannerSnapshot(system.id(), menu.getRocket().getRocketId(), system.createObjectData(), plan,
+                    new SpaceSimulation.FlightPlannerSnapshot(system.id(), menu.getRocket().getRocketId(), system.createMapObjectData(), plan,
                             RocketDocking.targets(MissionSavedData.get(player.level().getServer()), player.getUUID())), true));
         }
     }

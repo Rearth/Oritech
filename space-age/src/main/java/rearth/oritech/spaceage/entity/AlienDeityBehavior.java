@@ -1,6 +1,7 @@
 package rearth.oritech.spaceage.entity;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -14,6 +15,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
@@ -25,8 +27,10 @@ final class AlienDeityBehavior {
     private static final int PROD_TICKS = 140;
     private static final int REACH_TICKS = 55;
     final AlienDeityCombat combat;
+    final AlienDeityTerrain terrain;
     private final AlienDeityEntity mob;
     State state = State.WANDER;
+    int restTicks;
     int friendliness = 50;
     Vec3 gaze;
     Vec3 recoil = Vec3.ZERO;
@@ -40,10 +44,16 @@ final class AlienDeityBehavior {
     private BlockPos fluxite;
     private int anger;
     private int trapped;
+    private Direction exit;
+    private int escapeTicks;
     private LivingEntity subject;
     private Vec3 capture;
     private Vec3 prodTarget;
     private int prod;
+    private float wanderHeading;
+    private int headingTicks;
+    private int nextWaypoint;
+    private Vec3 waypointStart;
     private int curiosity;
     private int glance;
     private int aligned;
@@ -56,6 +66,7 @@ final class AlienDeityBehavior {
 
         this.mob = mob;
         combat = new AlienDeityCombat(mob);
+        terrain = new AlienDeityTerrain(mob);
         curiosity = 300 + mob.getRandom().nextInt(900);
     }
 
@@ -69,6 +80,7 @@ final class AlienDeityBehavior {
     void enter(State next) {
 
         state = next;
+        waypointStart = null;
         if (next == State.CONSUME) capture = subject.position();
         mob.consuming(next == State.CONSUME ? subject.getId() : -1);
         aligned = 0;
@@ -97,8 +109,35 @@ final class AlienDeityBehavior {
         return state == State.HUNT || state == State.SLAM || state == State.BEAM;
     }
 
+    void feed(ServerLevel world, Player player) {
+
+        anger = 0;
+        attacker = null;
+        armTarget = null;
+        obstruction = null;
+        trapped = 0;
+        escapeTicks = 0;
+        friendliness = Math.min(100, friendliness + 20);
+        mob.heal(100);
+        restTicks = mob.getRandom().nextIntBetweenInclusive(1200, 2400);
+        enter(State.RESTING);
+        var from = player.getEyePosition();
+        var eye = mob.eye();
+        var pull = eye.subtract(from);
+        for (int i = 0; i < 16; i++) {
+            var point = from.lerp(eye, i / 16d);
+            world.sendParticles(ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 0, pull.x, pull.y, pull.z, .08);
+        }
+        world.sendParticles(ParticleTypes.HEART, eye.x, eye.y, eye.z, 16, 1.5, 1, 1.5, .04);
+    }
+
     void hit(LivingEntity source, Vec3 origin, boolean eye) {
 
+        if (restTicks > 0) {
+            restTicks = 0;
+            anger = ANGER_TICKS;
+            enter(State.WANDER);
+        }
         var away = origin == null ? mob.forward().scale(-1) : mob.position().subtract(origin).horizontal().normalize();
         impulse = away.scale(mob.restraint.held() ? .12 : .78).add(0, -.14, 0);
         if (source != null && source != mob) {
@@ -130,18 +169,28 @@ final class AlienDeityBehavior {
         gaze = null;
         if (mob.tickCount == 1 || age % 200 == 0) logState();
 
+        if (restTicks > 0) {
+            if (state != State.RESTING) enter(State.RESTING);
+            restTicks--;
+            animate();
+            return;
+        }
+        if (state == State.RESTING) enter(State.WANDER);
         updateAnger(world);
         var held = mob.restraint.held();
         if (mob.tickCount % 100 == 1) environment(world, held);
         updateArmTarget(held);
 
         if (held) {
-            if (state != State.HELD) enter(State.HELD);
+            if (state != State.HELD && state != State.TRANSFORM) enter(State.HELD);
+            transform(world, true);
         } else if (state != State.STUN || age >= 80) {
             chooseActivity(world);
         }
 
-        if (state != State.WANDER && state != State.HUNT && state != State.APPROACH) mob.getNavigation().stop();
+        if (state == State.WANDER || state == State.TEMPTED || state == State.APPROACH) terrain.walk(world);
+        if (state != State.WANDER && state != State.HUNT && state != State.APPROACH && state != State.TEMPTED
+                && state != State.TRANSFORM) mob.getNavigation().stop();
         animate();
     }
 
@@ -171,9 +220,50 @@ final class AlienDeityBehavior {
             return;
         }
 
+        if (escapeTicks > 0) {
+            escapeTicks--;
+            if (state != State.WANDER) enter(State.WANDER);
+            var toward = mob.position().add(exit.getUnitVec3().scale(4));
+            mob.face(toward, 4);
+            mob.getMoveControl().setWantedPosition(toward.x, toward.y, toward.z, 2.5);
+            return;
+        }
         if (fighting() || state == State.HELD || state == State.STUN) enter(State.WANDER);
+        if (anger == 0 && (state == State.TEMPTED || mob.tickCount % 10 == 1) && followPrometheum(world.players())) return;
+        if (state == State.TEMPTED) enter(State.WANDER);
+        if ((state == State.WANDER && trapped == 0 || state == State.TRANSFORM) && transform(world, false)) return;
         if (state == State.WANDER) wander(world);
         else investigate(world);
+    }
+
+    private boolean transform(ServerLevel world, boolean held) {
+
+        if (state != State.TRANSFORM) {
+            if (!terrain.findTarget(world)) return false;
+            enter(State.TRANSFORM);
+        }
+        if (!terrain.investigate(world, held, age)) enter(held ? State.HELD : State.WANDER);
+        return true;
+    }
+
+    boolean followPrometheum(Iterable<? extends Player> players) {
+
+        Player player = null;
+        double nearest = 24 * 24;
+        for (var candidate : players) {
+            var distance = mob.distanceToSqr(candidate);
+            if (distance > nearest || !candidate.isAlive() || candidate.isSpectator()
+                    || !candidate.isHolding(ItemContent.PROMETHEUM_INGOT.get()) || !mob.hasLineOfSight(candidate)) continue;
+            nearest = distance;
+            player = candidate;
+        }
+        if (player == null) return false;
+        if (state != State.TEMPTED) enter(State.TEMPTED);
+        gaze = player.getEyePosition();
+        mob.face(gaze, 3);
+        if (mob.distanceToSqr(player) > 25) pursue(player, 1.8);
+        else mob.getNavigation().stop();
+        return true;
     }
 
     private void fight(ServerLevel world) {
@@ -184,7 +274,12 @@ final class AlienDeityBehavior {
         gaze = aim;
 
         if (state == State.BEAM) {
-            if (combat.beam(world, age, aim)) enter(State.HUNT);
+            var finished = combat.beam(world, age, aim);
+            if (obstruction != null && age == AlienDeityCombat.CHARGE + 1 && combat.openShell(world, exit)) {
+                escapeTicks = 100;
+                anger = 0;
+            }
+            if (finished) enter(State.HUNT);
             gaze = combat.lock;
             if (age == AlienDeityCombat.CHARGE + 1) logState();
             return;
@@ -239,10 +334,31 @@ final class AlienDeityBehavior {
         enter(State.APPROACH);
     }
 
+    private void travelOnHeading() {
+
+        var navigation = mob.getNavigation();
+        var random = mob.getRandom();
+        if (headingTicks-- <= 0) {
+            wanderHeading = random.nextFloat() * Mth.TWO_PI;
+            headingTicks = random.nextIntBetweenInclusive(2400, 4800);
+        }
+        if (!navigation.isDone() || mob.tickCount < nextWaypoint || !mob.onGround()) return;
+
+        // Vary each leg around the original heading so small turns never accumulate into circles.
+        var turn = (random.nextFloat() - .5f) * .45f;
+        if (waypointStart != null && mob.position().subtract(waypointStart).horizontalDistanceSqr() < 9)
+            turn += random.nextBoolean() ? Mth.HALF_PI : -Mth.HALF_PI;
+        waypointStart = mob.position();
+        var target = waypointStart.add(new Vec3(0, 0, 14).yRot(wanderHeading + turn));
+        navigation.moveTo(target.x, target.y, target.z, 1);
+        nextWaypoint = mob.tickCount + 20;
+    }
+
     private void wander(ServerLevel world) {
 
-        if (fluxite != null && mob.tickCount % 40 == 0 && !fluxite.closerToCenterThan(mob.position(), 10))
-            mob.getNavigation().moveTo(fluxite.getX(), fluxite.getY(), fluxite.getZ(), 1);
+        if (fluxite != null && !fluxite.closerToCenterThan(mob.position(), 10)) {
+            if (mob.tickCount % 40 == 0) mob.getNavigation().moveTo(fluxite.getX(), fluxite.getY(), fluxite.getZ(), 1);
+        } else if (trapped == 0) travelOnHeading();
 
         if (--glance <= 0) {
             glance = 120 + mob.getRandom().nextInt(121);
@@ -387,6 +503,7 @@ final class AlienDeityBehavior {
         }
         if (++trapped >= 2) {
             friendliness = Math.max(0, friendliness - 6);
+            exit = Direction.getApproximateNearest(barrier.subtract(mob.position()).horizontal());
             obstruction = barrier;
             anger = 120;
         }
@@ -428,7 +545,7 @@ final class AlienDeityBehavior {
         // Let anger ebb over the same 30 seconds as pursuit. Integrate the phase
         // so slowing down never jumps backwards in the struggle animation.
         var tension = .12f * (1 - friendliness / 100f) + .88f * (anger / (float) ANGER_TICKS);
-        mob.strain(mob.restraint.count() > 0 ? tension : 0);
+        mob.strain(state != State.RESTING && mob.restraint.count() > 0 ? tension : 0);
         var struggle = state == State.HELD ? tension : 0;
         strugglePhase += .09 + .24 * struggle;
 
@@ -440,7 +557,7 @@ final class AlienDeityBehavior {
 
     private void updatePosture(double struggle) {
 
-        var study = state == State.CONSUME || state == State.PROD || state == State.WATCH && !(subject instanceof Player);
+        var study = state == State.TRANSFORM || state == State.CONSUME || state == State.PROD || state == State.WATCH && !(subject instanceof Player);
         float pitch = 0;
         if (gaze != null) {
             var delta = gaze.subtract(mob.center());
@@ -466,16 +583,23 @@ final class AlienDeityBehavior {
 
         var slam = state == State.SLAM;
         var lower = study ? -6 : state == State.STUN ? stunDepth : weight * 1.8f;
+        if (state == State.TEMPTED) {
+            lower = -2.5f;
+            side = (float) Math.sin(age * .055);
+        }
+        if (state == State.RESTING) lower = -8.2f;
         lean = Mth.lerp(slam ? .4f : .18f, lean, pitch + (float) (struggle * .09 * Math.sin(strugglePhase)));
-        roll = Mth.lerp(slam ? .4f : .2f, roll, weight * side * .31f + (float) (struggle * .1 * Math.sin(strugglePhase * 1.7)));
-        crouch = Mth.lerp(slam ? .35f : .12f, crouch, lower + (float) (struggle * .55 * Math.cos(strugglePhase)));
+        roll = Mth.lerp(slam ? .4f : .2f, roll, (state == State.TEMPTED ? .065f : weight * .31f) * side + (float) (struggle * .1 * Math.sin(strugglePhase * 1.7)));
+        crouch = Mth.lerp(slam ? .35f : state == State.RESTING ? .055f : .12f, crouch, lower + (float) (struggle * .55 * Math.cos(strugglePhase)));
     }
 
     private Mood mood() {
 
         return switch (state) {
+            case TEMPTED -> Mood.TEMPTED;
+            case RESTING -> Mood.RESTING;
             case STUN -> Mood.STUNNED;
-            case APPROACH, WATCH, PROD -> Mood.INVESTIGATING;
+            case APPROACH, WATCH, PROD, TRANSFORM -> Mood.INVESTIGATING;
             case CONSUME -> Mood.CONSUMING;
             case BEAM -> mob.firing() ? Mood.FIRING : Mood.CHARGING;
             case HUNT, SLAM -> Mood.ANGRY;
@@ -486,5 +610,5 @@ final class AlienDeityBehavior {
         };
     }
 
-    enum State {WANDER, APPROACH, WATCH, PROD, CONSUME, HUNT, SLAM, BEAM, STUN, HELD}
+    enum State {WANDER, APPROACH, WATCH, PROD, CONSUME, HUNT, SLAM, BEAM, STUN, HELD, TEMPTED, RESTING, TRANSFORM}
 }

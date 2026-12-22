@@ -14,6 +14,7 @@ import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.simulation.SpaceObjects.AsteroidMaterial;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -41,23 +42,30 @@ public final class AsteroidDeliveries extends SavedData {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    static int landingBottom(int surface, Integer rocketTop) {
+    public void enqueue(ServerLevel level, AsteroidImpactRules.ImpactPrediction impact, boolean explode, BlockPos rocketTop) {
 
-        return rocketTop == null ? surface : Math.max(surface, rocketTop + 3);
-    }
-
-    public void enqueue(ServerLevel level, AsteroidImpactRules.ImpactPrediction impact, boolean explode, Integer rocketTop) {
-
-        var x = impact.landingX();
-        var z = impact.landingZ();
-        var y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        if (explode && impact.craterRadiusBlocks() > 0)
-            level.explode(null, x + .5, y, z + .5, Math.min(12, impact.craterRadiusBlocks()), Level.ExplosionInteraction.BLOCK);
-        // This query is deliberately after the explosion. Controlled deliveries instead clear the restored rocket.
-        y = landingBottom(level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), rocketTop);
+        var x = rocketTop == null ? impact.landingX() : rocketTop.getX();
+        var z = rocketTop == null ? impact.landingZ() : rocketTop.getZ();
+        if (explode && impact.craterRadiusBlocks() > 0) {
+            var surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+            level.explode(null, x + .5, surface, z + .5, Math.min(12, impact.craterRadiusBlocks()), Level.ExplosionInteraction.BLOCK);
+        }
+        // Crashes use the post-explosion floor. A recovered rocket supports the payload directly.
+        var y = rocketTop == null ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) : rocketTop.getY() + 1;
+        if (impact.strange()) {
+            var ceiling = level.getMaxY() - DeityEgg.HEIGHT + 1;
+            // A rocket at the build ceiling leaves no room directly above it.
+            if (y > ceiling) {
+                x += 20;
+                y = Math.min(ceiling, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z));
+            }
+            jobs.add(new Job(new BlockPos(x, y, z), 0, List.of(), List.of(), 0, 0, 0, DeityEgg.HEIGHT,
+                    impact.craterRadiusBlocks() > 0 ? Shape.CRACKED_EGG : Shape.EGG));
+            setDirty();
+            return;
+        }
         if (impact.recoverableMaterials().isEmpty()) return;
-        jobs.add(new Job(new BlockPos(x, y, z), AsteroidShape.volume(impact.recoverableMaterials()), impact.recoverableMaterials(),
-                impact.recoverableMaterials(), 0, 0, 0, Math.max(1, level.getMaxY() - y + 1)));
+        jobs.add(Job.deposit(new BlockPos(x, y, z), impact.recoverableMaterials(), Math.max(1, level.getMaxY() - y + 1), rocketTop != null));
         setDirty();
     }
 
@@ -81,6 +89,8 @@ public final class AsteroidDeliveries extends SavedData {
         }
     }
 
+    private enum Shape {DEPOSIT, EGG, CRACKED_EGG}
+
     public static final class Job {
 
         public static final Codec<Job> CODEC = RecordCodecBuilder.create(i -> i.group(
@@ -91,12 +101,14 @@ public final class AsteroidDeliveries extends SavedData {
                 Codec.INT.fieldOf("column").forGetter(job -> job.column),
                 Codec.INT.fieldOf("height").forGetter(job -> job.height),
                 Codec.INT.fieldOf("skipped").forGetter(job -> job.skipped),
-                Codec.INT.fieldOf("height_limit").forGetter(job -> job.heightLimit)
+                Codec.INT.fieldOf("height_limit").forGetter(job -> job.heightLimit),
+                Codec.STRING.xmap(Shape::valueOf, Shape::name).fieldOf("shape").forGetter(job -> job.shape)
         ).apply(i, Job::new));
         final BlockPos origin;
         final long seed;
         final List<AsteroidMaterial> materials;
         final int[] amounts;
+        private final Shape shape;
         private final int volume;
         private final int heightLimit;
         private List<AsteroidShape.Column> columns;
@@ -113,6 +125,13 @@ public final class AsteroidDeliveries extends SavedData {
         Job(BlockPos origin, long seed, List<AsteroidMaterial> materials, List<AsteroidMaterial> remaining,
             int column, int height, int skipped, int heightLimit) {
 
+            this(origin, seed, materials, remaining, column, height, skipped, heightLimit, Shape.DEPOSIT);
+        }
+
+        private Job(BlockPos origin, long seed, List<AsteroidMaterial> materials, List<AsteroidMaterial> remaining,
+                    int column, int height, int skipped, int heightLimit, Shape shape) {
+
+            this.shape = shape;
             this.origin = origin;
             this.seed = seed;
             this.materials = List.copyOf(materials);
@@ -122,6 +141,21 @@ public final class AsteroidDeliveries extends SavedData {
             this.height = height;
             this.skipped = skipped;
             this.heightLimit = heightLimit;
+        }
+
+        static Job deposit(BlockPos bottom, List<AsteroidMaterial> materials, int heightLimit, boolean attached) {
+
+            var volume = AsteroidShape.volume(materials);
+            if (!attached) return new Job(bottom, volume, materials, materials, 0, 0, 0, heightLimit);
+
+            // The lowest point of a bent asteroid can be several blocks off center.
+            var columns = AsteroidShape.columns(volume, volume, heightLimit);
+            var contact = columns.stream().filter(c -> c.bottom() == 0)
+                    .min(Comparator.comparingInt(c -> c.x() * c.x() + c.z() * c.z())).orElseThrow();
+            var origin = bottom.offset(-contact.x(), 0, -contact.z());
+            var job = new Job(origin, volume, materials, materials, 0, 0, 0, heightLimit);
+            job.columns = columns;
+            return job;
         }
 
         List<AsteroidMaterial> remaining() {
@@ -140,6 +174,7 @@ public final class AsteroidDeliveries extends SavedData {
 
         boolean finished() {
 
+            if (shape != Shape.DEPOSIT) return column > DeityEgg.CELLS.size();
             return column >= columns().size();
         }
 
@@ -180,6 +215,13 @@ public final class AsteroidDeliveries extends SavedData {
         boolean step(ServerLevel level) {
 
             if (finished()) return true;
+            if (shape != Shape.DEPOSIT) {
+                // Spawn is the final resumable step, after every shell cell has been visited.
+                var progressed = column == DeityEgg.CELLS.size() ? DeityEgg.hatch(level, origin)
+                        : DeityEgg.CELLS.get(column).place(level, origin, shape == Shape.CRACKED_EGG);
+                if (progressed) column++;
+                return progressed;
+            }
             var pos = position();
             // Chunk queries never synchronously load or generate terrain. Resume when a player loads this column.
             if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos))

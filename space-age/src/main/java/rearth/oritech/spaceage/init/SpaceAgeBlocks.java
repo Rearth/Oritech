@@ -24,6 +24,7 @@ import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
 import rearth.oritech.spaceage.block.basic.RocketPadBlock;
 import rearth.oritech.spaceage.block.basic.StableFarmlandBlock;
+import rearth.oritech.spaceage.block.basic.StellarGemsBlock;
 import rearth.oritech.spaceage.block.beam_aperture.BeamApertureBlock;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlock;
 import rearth.oritech.spaceage.block.hologram.HoloControllerBlock;
@@ -55,6 +56,9 @@ public final class SpaceAgeBlocks {
             () -> machineProperties().lightLevel(state -> 4));
     public static final DeferredBlock<HoloControllerBlock> HOLO_CONTROLLER = BLOCKS.registerBlock("holo_controller",
             HoloControllerBlock::new, () -> machineProperties().noOcclusion().lightLevel(state -> 5));
+    @NoBlockItem
+    public static final DeferredBlock<Block> STRANGE_ASTEROID = BLOCKS.registerSimpleBlock("strange_asteroid",
+            () -> machineProperties().noOcclusion());
     @NoBlockItem
     public static final DeferredBlock<Block> SPACECRAFT_ICON = BLOCKS.registerSimpleBlock("spacecraft_icon",
             () -> machineProperties().noOcclusion());
@@ -173,6 +177,9 @@ public final class SpaceAgeBlocks {
             BLOCKS.registerBlock("antenna", AntennaBlock::new, () -> machineProperties().noOcclusion());
     public static final DeferredBlock<VacuumCrafterBlock> VACUUM_CRAFTER = BLOCKS.registerBlock(
             "vacuum_crafter", VacuumCrafterBlock::new, () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<StellarGemsBlock> STELLAR_GEMS = BLOCKS.registerBlock(
+            "stellar_gems", StellarGemsBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
+                    .requiresCorrectToolForDrops().lightLevel(state -> 7));
     public static final DeferredBlock<TransparentBlock> CRYSTAL_GLASS = BLOCKS.registerBlock(
             "crystal_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(1.5F, 6.0F).noOcclusion());
     public static final DeferredBlock<BeamApertureBlock> BEAM_APERTURE = BLOCKS.registerBlock(

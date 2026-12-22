@@ -1,4 +1,5 @@
 {
+  "strange_asteroids": {"min": 2, "max": 3},
   "layout": {
     "type": "belt",
     "center": {

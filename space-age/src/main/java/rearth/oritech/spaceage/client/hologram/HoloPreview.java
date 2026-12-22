@@ -3,28 +3,28 @@ package rearth.oritech.spaceage.client.hologram;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
-import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.api.screen.UIComponent;
 import rearth.oritech.api.screen.widgets.BlockWidget;
-import rearth.oritech.spaceage.client.starmap.StarMapLineRenderer;
+import rearth.oritech.spaceage.block.hologram.HoloSettings;
+import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Point;
+import rearth.oritech.spaceage.block.hologram.HoloSnapshot;
+import rearth.oritech.spaceage.block.hologram.HoloView.Frame;
+import rearth.oritech.spaceage.block.hologram.HoloView;
+import rearth.oritech.spaceage.client.hologram.HoloObjectGroups.Contact;
+import rearth.oritech.spaceage.client.starmap.RocketStarMapWidget;
+import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.spaceage.client.starmap.StarMapLineRenderer.Line;
+import rearth.oritech.spaceage.client.starmap.StarMapLineRenderer;
+import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.OrbitBand;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.survey.SurveyRules;
-import rearth.oritech.spaceage.block.hologram.HoloSettings;
-import rearth.oritech.spaceage.block.hologram.HoloSnapshot;
-import rearth.oritech.spaceage.block.hologram.HoloSnapshot.Point;
-import rearth.oritech.spaceage.block.hologram.HoloView;
-import rearth.oritech.spaceage.block.hologram.HoloView.Frame;
-import rearth.oritech.spaceage.client.hologram.HoloObjectGroups.Contact;
-import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
-import java.util.ArrayList;
 import java.util.UUID;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -144,7 +144,7 @@ final class HoloPreview extends UIComponent {
             widget.render(graphics, 0, 0, delta);
             graphics.pose().popMatrix();
             if (Math.hypot(mouseX - pos.x(), mouseY - pos.y()) < 8)
-                hovered = object.name().isBlank() ? Component.translatable("screen.oritech_space_age.object." + object.type().name().toLowerCase(Locale.ROOT)) : Component.literal(object.name());
+                hovered = RocketStarMapWidget.objectName(object);
         }
         for (var craft : data.craft()) {
             var contact = contacts.get(craft.id());

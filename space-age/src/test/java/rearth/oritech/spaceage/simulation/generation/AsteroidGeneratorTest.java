@@ -38,6 +38,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AsteroidGeneratorTest {
 
+    @Test
+    void surveyAndTowingPreserveTheUnknownBody() {
+
+        var simulation = new SpaceSimulation(38, AsteroidGenerator.defaults());
+        var truth = simulation.truth();
+        var egg = truth.stream().filter(SpaceSimulation.SpaceObjectData::strange).findFirst().orElseThrow();
+        assertTrue(simulation.createObjectData().stream().noneMatch(SpaceSimulation.SpaceObjectData::strange));
+        var region = truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.SURVEY_REGION
+                && SurveyRules.contains(object, egg.x(), egg.y())).findFirst().orElseThrow();
+        simulation.earthKnowledge.scanRegion(truth, region, 1, region.x(), region.y(), 1);
+        var known = simulation.earthKnowledge.contact(egg);
+        assertTrue(known.strange());
+        var moving = known.withMotion(10, 20, 1, 2).withTug(region.id());
+        assertTrue(moving.strange());
+        assertEquals(egg.mass(), moving.mass());
+        var codec = SpaceSimulation.SpaceObjectData.CODEC;
+        assertEquals(moving, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, moving).getOrThrow()).getOrThrow());
+    }
+
     private static Type type(String block) {
 
         return new Type(new IntRange(50, 50), List.of(new Material(Identifier.parse(block), 1)), 0);
@@ -47,7 +66,7 @@ class AsteroidGeneratorTest {
 
         return new Field(new Layout(LayoutType.CLOUD, new Point(100, 200), 1_000, 0, 1, 1, new Distance(0, 0)),
                 new IntRange(60, 60), List.of(new WeightedType(OritechSpaceAge.id("a"), 1), new WeightedType(OritechSpaceAge.id("b"), 1)),
-                Optional.of(new Grouping(new IntRange(2, 2), 0, selection)));
+                Optional.of(new Grouping(new IntRange(2, 2), 0, selection)), new IntRange(0, 0));
     }
 
     private static Object encode(List<SimulatedObject> objects) {
@@ -66,7 +85,9 @@ class AsteroidGeneratorTest {
 
         var definitions = AsteroidGenerator.defaults();
         var generated = AsteroidGenerator.generate(41, definitions);
-        assertTrue(generated.stream().anyMatch(Asteroid.class::isInstance));
+        var eggs = generated.stream().filter(object -> object instanceof Asteroid asteroid && asteroid.strange).count();
+        assertTrue(eggs >= 5 && eggs <= 7);
+        assertEquals(414 + eggs, generated.stream().filter(Asteroid.class::isInstance).count());
         assertTrue(generated.stream().anyMatch(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION));
         assertEquals(16, generated.stream().filter(object -> object.surveyHalfAngle > 0).count());
         assertEquals(encode(generated), encode(AsteroidGenerator.generate(41, definitions)));
@@ -78,6 +99,7 @@ class AsteroidGeneratorTest {
             if (!(object instanceof Asteroid asteroid)) continue;
             assertTrue(regions.stream().filter(region -> region.sourceField.equals(asteroid.sourceField))
                     .anyMatch(region -> SurveyRules.contains(data(region), asteroid.currentPosition.x, asteroid.currentPosition.y)));
+            if (asteroid.strange) continue;
             var volume = asteroid.materials.stream().mapToInt(SpaceObjects.AsteroidMaterial::amount).sum();
             assertTrue(volume >= 50_000 && volume <= 250_000);
             var filler = asteroid.materials.stream().filter(material -> material.block().getNamespace().equals("minecraft")

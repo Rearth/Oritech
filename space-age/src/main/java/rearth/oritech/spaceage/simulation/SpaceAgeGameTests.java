@@ -89,6 +89,7 @@ import rearth.oritech.spaceage.simulation.survey.EarthScan.Report;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Target;
 import rearth.oritech.spaceage.simulation.survey.SurveyKnowledge;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -125,6 +126,7 @@ public final class SpaceAgeGameTests {
         // Rocket assembly, flight and recovery
         FUNCTIONS.register("assembly", () -> SpaceAgeGameTests::assembly);
         FUNCTIONS.register("assembly_identity", () -> SpaceAgeGameTests::assemblyIdentity);
+        FUNCTIONS.register("launch_attachments", () -> SpaceAgeGameTests::launchAttachments);
         FUNCTIONS.register("recovery", () -> SpaceAgeGameTests::recovery);
         FUNCTIONS.register("visual_reload", () -> SpaceAgeGameTests::visualReload);
         FUNCTIONS.register("rocket_payloads", () -> RocketPayloadGameTests::weather);
@@ -139,6 +141,10 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("space_power", () -> SpacePowerGameTests::power);
 
         // Workshop and display blocks
+        FUNCTIONS.register("alien_wandering", () -> AlienDeityGameTests::wandering);
+        FUNCTIONS.register("alien_feeding", () -> AlienDeityGameTests::feeding);
+        FUNCTIONS.register("alien_terrain", () -> AlienDeityGameTests::terrain);
+        FUNCTIONS.register("alien_delivery", () -> AsteroidGameTests::egg);
         FUNCTIONS.register("alien_combat", () -> AlienDeityGameTests::combat);
         FUNCTIONS.register("alien_spawn_egg", () -> AlienDeityGameTests::spawnEgg);
         FUNCTIONS.register("robot_restraint", () -> RobotGameTests::restraint);
@@ -316,6 +322,38 @@ public final class SpaceAgeGameTests {
         test.assertTrue(landing.getX() + centre.getX() == pad.getX() && landing.getZ() + centre.getZ() == pad.getZ(),
                 "Landing places the craft centre at the selected pad coordinates despite its scan-origin offset");
         test.assertTrue(RocketRecovery.restore(level, preview, landing), "A returning craft fits onto its launch pad");
+        test.succeed();
+    }
+
+    private static void launchAttachments(GameTestHelper test) {
+
+        var level = test.getLevel();
+        var pad = test.absolutePos(new BlockPos(2, 1, 2));
+        var support = pad.above();
+        var scanner = support.east();
+        var antenna = support.above();
+        var scannerState = SpaceAgeBlocks.SPACE_SCANNER.get().defaultBlockState()
+                .setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.EAST);
+        var antennaState = SpaceAgeBlocks.ANTENNA.get().defaultBlockState();
+        level.setBlockAndUpdate(pad, SpaceAgeBlocks.ROCKET_PAD.get().defaultBlockState());
+        level.setBlockAndUpdate(support, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(scanner, scannerState);
+        level.setBlockAndUpdate(antenna, antennaState);
+
+        var scan = RocketStructureScan.scan(level, pad, false);
+        test.assertTrue(scan.rocket() != null && scan.positions().equals(Set.of(support, scanner, antenna)),
+                "The scan captures the support and both attachments");
+        // Remove the support first to reproduce the drop regardless of the scan's set order.
+        var positions = new LinkedHashSet<>(List.of(support, scanner, antenna));
+        RocketStructureScan.removeBlocks(level, new RocketStructureScan.Result(scan.rocket(), positions, scan.issue()));
+
+        test.assertTrue(positions.stream().allMatch(level::isEmptyBlock), "Launch clears the rocket footprint");
+        test.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(support).inflate(3)).isEmpty(),
+                "Launch never drops hardware from the scanned rocket");
+        test.assertTrue(RocketRecovery.restore(level, scan.rocket(), support), "Recovery restores the rocket");
+        test.assertTrue(level.getBlockState(scanner) == scannerState && level.getBlockState(antenna) == antennaState,
+                "The scanner and antenna stay aboard with their mounting states");
         test.succeed();
     }
 

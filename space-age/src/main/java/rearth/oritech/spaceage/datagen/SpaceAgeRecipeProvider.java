@@ -17,6 +17,7 @@ import rearth.oritech.init.TagContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
+import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.BlockIngredient;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe.Effect;
@@ -43,6 +44,16 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
 
     @Override
     protected void buildRecipes() {
+
+        transform("budding_amethyst", Blocks.AMETHYST_BLOCK, Blocks.BUDDING_AMETHYST);
+        transform("crying_obsidian", Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN);
+        transform("end_stone", Blocks.STONE, Blocks.END_STONE);
+        transform("crystal_glass", Blocks.GLASS, SpaceAgeBlocks.CRYSTAL_GLASS.get());
+        transform("diamond_ore", Blocks.COAL_BLOCK, Blocks.DIAMOND_ORE);
+        for (var corn : SpaceAgeItems.CORN) {
+            if (corn != SpaceAgeItems.CORN_ASTRAL)
+                transform(corn.block().getId().getPath(), corn.block().get(), SpaceAgeBlocks.CORN_ASTRAL.get());
+        }
 
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.STABLE_FARMLAND, 4)
                 .pattern("dbd").pattern("cfc").pattern("dbd")
@@ -199,6 +210,12 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .define('t', SpaceAgeBlocks.BASIC_BOOSTER_ROCKET)
                 .unlockedBy("has_basic_booster_rocket", has(SpaceAgeBlocks.BASIC_BOOSTER_ROCKET))
                 .save(output);
+    }
+
+    private void transform(String name, Block input, Block result) {
+
+        output.accept(ResourceKey.create(Registries.RECIPE, OritechSpaceAge.id("alien_transformation/" + name)),
+                new AlienTransformationRecipe(BlockIngredient.of(input), result, 100, 0, 1), null);
     }
 
     private void payloadRecipe(String name, Effect effect, Block first, Block second, int priority) {

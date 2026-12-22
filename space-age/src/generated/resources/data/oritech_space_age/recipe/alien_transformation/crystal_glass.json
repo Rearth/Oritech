@@ -1,0 +1,5 @@
+{
+  "type": "oritech_space_age:alien_transformation",
+  "input": "minecraft:glass",
+  "result": "oritech_space_age:crystal_glass"
+}

@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DataPackRegistryEvent;
 import org.joml.Vector2f;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.simulation.AsteroidShape;
+import rearth.oritech.spaceage.simulation.DeityEgg;
 import rearth.oritech.spaceage.simulation.DenseOres;
 import rearth.oritech.spaceage.simulation.SpaceObjects.Asteroid;
 import rearth.oritech.spaceage.simulation.SpaceObjects.DetectionState;
@@ -125,6 +126,10 @@ public final class AsteroidGenerator {
                 case BELT -> layout.surveySegments();
                 case SCATTERED_CLOUDS -> layout.regionCount();
             };
+            // Separate stream keeps ordinary bodies and survey geometry stable when the egg count changes.
+            var eggs = new Random(id(seed, key, -1, -2).getMostSignificantBits());
+            var amount = field.strangeAsteroids().sample(eggs);
+            var first = eggs.nextInt(count);
             for (var index = 0; index < count; index++) {
                 var region = new SimulatedObject(id(seed, key, index, -1), ObjectType.SURVEY_REGION);
                 region.sourceField = key;
@@ -143,17 +148,29 @@ public final class AsteroidGenerator {
                     region.currentPosition.add((float) (Math.cos(angle) * distance), (float) (Math.sin(angle) * distance));
                 }
                 result.add(region);
-                populate(result, seed, key, index, region, field, definitions, random);
+                var data = new SpaceObjectData(region.id, region.type, region.currentPosition.x, region.currentPosition.y,
+                        0, 0, region.radius, 0, 0, region.currentState, region.name, List.of(), region.surveyHalfAngle);
+                populate(result, seed, key, index, data, field, definitions, random);
+                for (var n = 0; n < amount; n++) {
+                    if ((first + n * count / amount) % count != index) continue;
+                    var point = sample(data, eggs);
+                    var egg = new Asteroid(id(seed, key, index, -2 - n));
+                    egg.sourceField = key;
+                    egg.currentPosition = new Vector2f((float) point.x(), (float) point.y());
+                    egg.strange = true;
+                    egg.materials = DeityEgg.MATERIALS;
+                    egg.weight = DenseOres.mass(egg.materials);
+                    egg.radius = DeityEgg.RADIUS;
+                    result.add(egg);
+                }
             }
         }
         return List.copyOf(result);
     }
 
-    private static void populate(List<SimulatedObject> result, long seed, Identifier key, int index, SimulatedObject region,
+    private static void populate(List<SimulatedObject> result, long seed, Identifier key, int index, SpaceObjectData data,
                                  Field field, Definitions definitions, Random random) {
 
-        var data = new SpaceObjectData(region.id, region.type, region.currentPosition.x, region.currentPosition.y,
-                0, 0, region.radius, 0, 0, region.currentState, region.name, List.of(), region.surveyHalfAngle);
         var amount = field.asteroidsPerRegion().sample(random);
         var grouping = field.grouping().orElse(null);
         var groups = grouping == null ? 1 : grouping.groupsPerRegion().sample(random);

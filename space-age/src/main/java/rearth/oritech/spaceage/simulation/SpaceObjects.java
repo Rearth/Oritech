@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.StringRepresentable;
 import org.joml.Vector2f;
 
@@ -40,7 +41,7 @@ public class SpaceObjects {
 
     public enum DetectionState implements StringRepresentable {
 
-        HIDDEN, PRECISE;
+        HIDDEN, PRECISE, SURVEYED;
 
         public static final Codec<DetectionState> CODEC = StringRepresentable.fromEnum(DetectionState::values);
 
@@ -64,10 +65,9 @@ public class SpaceObjects {
                 Codec.STRING.optionalFieldOf("name", "").forGetter(object -> object.name),
                 Codec.FLOAT.optionalFieldOf("weight", 0F)
                         .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.weight : 0F),
-                Codec.FLOAT.optionalFieldOf("velocity_x", 0F)
-                        .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.velocity.x : 0F),
-                Codec.FLOAT.optionalFieldOf("velocity_y", 0F)
-                        .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.velocity.y : 0F),
+                ExtraCodecs.VECTOR2F.fieldOf("velocity")
+                        .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.velocity : new Vector2f()),
+                Codec.BOOL.optionalFieldOf("strange", false).forGetter(object -> object instanceof Asteroid asteroid && asteroid.strange),
                 AsteroidMaterial.CODEC.listOf().optionalFieldOf("materials", List.of())
                         .forGetter(object -> object instanceof Asteroid asteroid ? asteroid.materials : List.of()),
                 SpaceSimulation.FlightPlanAction.CODEC.optionalFieldOf("landing").forGetter(object -> Optional.ofNullable(object instanceof Asteroid asteroid ? asteroid.landing : null)),
@@ -75,7 +75,7 @@ public class SpaceObjects {
                 Identifier.CODEC.optionalFieldOf("source_field").forGetter(object -> Optional.ofNullable(object.sourceField)),
                 UUIDUtil.STRING_CODEC.optionalFieldOf("tug", SpaceSimulation.FlightPlanAction.NO_TARGET)
                         .forGetter(object -> object instanceof Asteroid asteroid ? asteroid.tugId : SpaceSimulation.FlightPlanAction.NO_TARGET)
-        ).apply(instance, (id, type, x, y, radius, gravity, detection, name, weight, velocityX, velocityY, materials, landing, surveyHalfAngle, sourceField, tug) -> {
+        ).apply(instance, (id, type, x, y, radius, gravity, detection, name, weight, velocity, strange, materials, landing, surveyHalfAngle, sourceField, tug) -> {
             var object = type == ObjectType.ASTEROID ? new Asteroid(id) : new SimulatedObject(id, type);
             object.currentPosition = new Vector2f(x, y);
             object.radius = radius;
@@ -86,9 +86,10 @@ public class SpaceObjects {
             object.sourceField = sourceField.orElse(null);
             if (object instanceof MovableSimulatedObject movable) {
                 movable.weight = weight;
-                movable.velocity = new Vector2f(velocityX, velocityY);
+                movable.velocity = new Vector2f(velocity);
             }
             if (object instanceof Asteroid asteroid) {
+                asteroid.strange = strange;
                 asteroid.materials = List.copyOf(materials);
                 asteroid.landing = landing.orElse(null);
                 asteroid.tugId = tug;
@@ -134,6 +135,7 @@ public class SpaceObjects {
 
     public static class Asteroid extends MovableSimulatedObject {
 
+        public boolean strange;
         public List<AsteroidMaterial> materials = List.of();
         public SpaceSimulation.FlightPlanAction landing;
         public UUID tugId = SpaceSimulation.FlightPlanAction.NO_TARGET;

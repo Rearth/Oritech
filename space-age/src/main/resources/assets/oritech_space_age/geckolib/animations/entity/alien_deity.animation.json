@@ -1,6 +1,15 @@
 {
   "format_version": "1.8.0",
   "animations": {
+    "rest": {
+      "loop": true,
+      "animation_length": 14,
+      "bones": {
+        "mantle": {
+          "rotation": ["0.45 * math.sin(query.anim_time * 25.714)", 0, "0.35 * math.cos(query.anim_time * 25.714)"]
+        }
+      }
+    },
     "idle": {
       "loop": true,
       "animation_length": 8,

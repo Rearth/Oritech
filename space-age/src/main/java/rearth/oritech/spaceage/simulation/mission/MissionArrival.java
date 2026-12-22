@@ -138,7 +138,7 @@ final class MissionArrival {
             state.transfer.path.arrivalPredictions().stream().filter(a -> a.actionId().equals(action.id())).findFirst()
                     .ifPresent(arrival -> system.recoverAsteroid(server.overworld(), p.asteroid(), arrival.impact(),
                             state.status.equals(MissionState.STATUS_RECOVERED)
-                                    ? RocketRecovery.highestBlockY(state.rocket, state.transfer.landing) : null));
+                                    ? RocketRecovery.asteroidSupport(state.rocket, state.transfer.landing, p.anchor()) : null));
         }
         state.complete();
     }

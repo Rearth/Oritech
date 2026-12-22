@@ -50,7 +50,7 @@ public class SpaceAgeBlockTagProvider extends BlockTagsProvider {
             pickaxeTag.add(block);
             var family = DenseOres.family(BuiltInRegistries.BLOCK.getKey(block));
             if (family != null && family.diamondTool) tag(BlockTags.NEEDS_DIAMOND_TOOL).add(block);
-            else if (block != SpaceAgeBlocks.CRYSTAL_GLASS.get()) ironToolTag.add(block);
+            else if (block != SpaceAgeBlocks.CRYSTAL_GLASS.get() && block != SpaceAgeBlocks.STELLAR_GEMS.get()) ironToolTag.add(block);
         });
     }
 }

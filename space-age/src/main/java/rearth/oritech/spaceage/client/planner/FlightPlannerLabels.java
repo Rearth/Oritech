@@ -326,7 +326,8 @@ final class FlightPlannerLabels {
                         String.format(Locale.ROOT, "%.0f", prediction.remainingTargetMass() * 1_000)));
             }
         }
-        if (!prediction.recoverableMaterials().isEmpty()) {
+        if (prediction.strange()) lines.add(Component.literal("???"));
+        else if (!prediction.recoverableMaterials().isEmpty()) {
             lines.add(Component.translatable("screen.oritech_space_age.arrival_recoverable"));
             prediction.recoverableMaterials().forEach(material -> lines.add(Component.translatable(
                     "screen.oritech_space_age.object.material_known", BuiltInRegistries.BLOCK.getValue(material.block()).getName(), material.amount())));

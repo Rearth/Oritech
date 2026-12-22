@@ -1,0 +1,5 @@
+{
+  "type": "oritech_space_age:alien_transformation",
+  "input": "minecraft:amethyst_block",
+  "result": "minecraft:budding_amethyst"
+}

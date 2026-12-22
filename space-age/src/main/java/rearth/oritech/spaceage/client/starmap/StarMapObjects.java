@@ -35,6 +35,9 @@ import java.util.UUID;
 final class StarMapObjects {
 
     static final double CRAFT_NAME_ZOOM = .004;
+    private static final double SURVEY_HIGHLIGHT_FADE_START = .001;
+    private static final double SURVEY_HIGHLIGHT_FADE_END = .004;
+    private static final int SURVEY_HIGHLIGHT_RGB = 0x64BCD6;
     // Reference rings adapt to their screen size so true orbit points remain on the visible ring.
     private static final int MIN_CIRCLE_SEGMENTS = 48;
     private static final int MAX_CIRCLE_SEGMENTS = 512;
@@ -44,6 +47,7 @@ final class StarMapObjects {
     // Each object keeps its 3D block widget so its familiar planet icon can be reused each frame.
     private final List<Entry> objects = new ArrayList<>();
     private final List<FogPatch> fogBridges = new ArrayList<>();
+    private final List<FogPatch> surveyedRegions = new ArrayList<>();
     private final Map<UUID, TuggedObject> tuggedObjects = new HashMap<>();
     private final Map<UUID, SpacecraftIcon.Pose> stationCraft = new HashMap<>();
     private Set<UUID> fleetMarkers = Set.of();
@@ -109,6 +113,7 @@ final class StarMapObjects {
 
     private static BlockState asteroidBlock(SpaceSimulation.SpaceObjectData object) {
 
+        if (object.strange()) return SpaceAgeBlocks.STRANGE_ASTEROID.get().defaultBlockState();
         // Seed the shape by identity so telemetry refreshes and screen switches keep it stable.
         var random = new Random(object.id().getMostSignificantBits() ^ object.id().getLeastSignificantBits());
         var block = switch (random.nextInt(3)) {
@@ -153,7 +158,8 @@ final class StarMapObjects {
     // Icon enlargement never changes physical size; orbit stand-off is defined separately in SurveyRules.
     static double displayRadius(SpaceSimulation.SpaceObjectData object) {
 
-        return SurveyRules.boundingRadius(object) * (object.type() == SpaceObjects.ObjectType.ASTEROID ? 80 : 1);
+        var scale = object.type() == SpaceObjects.ObjectType.ASTEROID ? (object.strange() ? 320 : 80) : 1;
+        return SurveyRules.boundingRadius(object) * scale;
     }
 
     private static float iconSize(Entry object, StarMapCamera camera) {
@@ -163,7 +169,8 @@ final class StarMapObjects {
             case ASTEROID -> 1.3;
             default -> 2;
         };
-        return (float) (displayRadius(object.data) * camera.zoom() * diameterScale);
+        var size = (float) (displayRadius(object.data) * camera.zoom() * diameterScale);
+        return object.data.strange() ? Math.max(6, size) : size;
     }
 
     static double surfaceDiscRadius(SpaceSimulation.SpaceObjectData object) {
@@ -199,7 +206,16 @@ final class StarMapObjects {
     void setSnapshot(SpaceSimulation.FlightPlannerSnapshot snapshot) {
 
         objects.clear();
+        surveyedRegions.clear();
         for (var object : snapshot.mapObjects()) {
+            if (object.type() == SpaceObjects.ObjectType.SURVEY_REGION
+                    && object.detectionState() == SpaceObjects.DetectionState.SURVEYED) {
+                if (SurveyRules.beltSegment(object)) {
+                    for (var point : SurveyRules.fogCenters(object))
+                        surveyedRegions.add(new FogPatch(point.x(), point.y(), object.radius()));
+                } else surveyedRegions.add(new FogPatch(object.x(), object.y(), object.radius()));
+                continue;
+            }
             if (!FleetViewPreferences.showSun() && object.type() == SpaceObjects.ObjectType.CRAFT
                     && snapshot.stations().stream().anyMatch(station -> station.id().equals(object.id())
                     && station.position().target().equals(SpaceSimulation.SUN_ID))
@@ -241,6 +257,17 @@ final class StarMapObjects {
     void renderSurfaceDiscs(GuiGraphicsExtractor graphics, StarMapCamera camera, Viewport viewport) {
 
         var discs = new ArrayList<StarMapObjectRenderer.Disc>();
+        var highlight = Math.clamp((SURVEY_HIGHLIGHT_FADE_END - camera.zoom())
+                / (SURVEY_HIGHLIGHT_FADE_END - SURVEY_HIGHLIGHT_FADE_START), 0, 1);
+        var highlightAlpha = (int) Math.round(78 * highlight);
+        if (highlightAlpha > 0) for (var patch : surveyedRegions) {
+            var center = project(camera, viewport, patch.x(), patch.y());
+            var radius = Math.max(4, patch.radius() * camera.zoom());
+            var radiusY = radius * StarMapCamera.PLANE_TILT;
+            if (intersects(viewport, center.x(), center.y(), radius, radiusY))
+                discs.add(new StarMapObjectRenderer.Disc(center.x(), center.y(), radius, radiusY,
+                        (highlightAlpha << 24) | SURVEY_HIGHLIGHT_RGB, SURVEY_HIGHLIGHT_RGB, circleSegments(radius)));
+        }
         for (var patch : fogBridges) {
             var center = project(camera, viewport, patch.x(), patch.y());
             var radius = patch.radius() * camera.zoom();
@@ -380,6 +407,7 @@ final class StarMapObjects {
         for (var object : objects) {
             var type = object.data.type();
             if (type != SpaceObjects.ObjectType.ASTEROID && type != SpaceObjects.ObjectType.CRAFT) continue;
+            if (object.data.strange()) continue;
             if (fleetMarkers.contains(object.data.id())) continue;
             var position = project(camera, viewport, x(object), y(object));
             if (!intersects(viewport, position.x(), position.y(), 27, 27)) continue;

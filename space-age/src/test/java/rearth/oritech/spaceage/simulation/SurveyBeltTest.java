@@ -65,6 +65,21 @@ class SurveyBeltTest {
     }
 
     @Test
+    void surveyedBeltSegmentRemainsInMapDataWhileItContainsAsteroids() {
+
+        var simulation = new SpaceSimulation();
+        var truth = simulation.truth();
+        var region = truth.stream().filter(SurveyRules::beltSegment).findFirst().orElseThrow();
+        assertTrue(simulation.createMapObjectData().contains(region));
+        simulation.earthKnowledge.scanRegion(truth, region, 0, region.x(), region.y(), 1);
+        var highlight = simulation.createMapObjectData().stream().filter(object -> object.id().equals(region.id()))
+                .findFirst().orElseThrow();
+        assertEquals(DetectionState.SURVEYED, highlight.detectionState());
+        assertEquals(region.surveyHalfAngle(), highlight.surveyHalfAngle());
+        assertFalse(simulation.createObjectData().stream().anyMatch(object -> object.id().equals(region.id())));
+    }
+
+    @Test
     void existingSavedRegionsAreNotRegeneratedFromNewDefinitions() {
 
         var simulation = new SpaceSimulation();

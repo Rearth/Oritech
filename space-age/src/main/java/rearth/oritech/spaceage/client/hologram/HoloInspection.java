@@ -28,6 +28,12 @@ final class HoloInspection {
 
         var lines = new ArrayList<Component>();
         lines.add(name);
+        if (object.strange()) {
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", number(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.unknown_size"));
+            lines.add(Component.translatable("screen.oritech_space_age.object.materials").append(" ???"));
+            return lines;
+        }
         if (object.type() == ObjectType.ASTEROID) {
             if (AsteroidShape.volume(object.materials()) > 0) {
                 var size = AsteroidShape.size(object.materials());

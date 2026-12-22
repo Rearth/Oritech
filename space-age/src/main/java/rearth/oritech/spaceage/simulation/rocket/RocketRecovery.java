@@ -5,10 +5,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
+import rearth.oritech.spaceage.init.SpaceAgeBlocks;
+import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
+import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment.BlockData;
 import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.IntBinaryOperator;
 
@@ -53,9 +57,21 @@ public final class RocketRecovery {
         return true;
     }
 
-    public static int highestBlockY(ActiveRocketData rocket, BlockPos origin) {
+    public static BlockPos asteroidSupport(ActiveRocketData rocket, BlockPos origin, SegmentRef anchor) {
 
-        return origin.getY() + restorationBlocks(rocket).stream().mapToInt(block -> block.relativePos().getY()).max().orElse(0);
+        // A lower anchor would bury the hardware above it. Prefer the attached segment on the top layer.
+        var top = restorationBlocks(rocket).stream().max(Comparator
+                .comparingInt((BlockData block) -> block.relativePos().getY())
+                .thenComparing(block -> block.state().is(SpaceAgeBlocks.ASTEROID_ANCHOR))
+                .thenComparing(BlockData::relativePos)).orElseThrow();
+        for (var segment : rocket.getStaticSegments().values()) {
+            if (!SegmentRef.of(segment).equals(anchor)) continue;
+            for (var block : segment.blocks()) {
+                if (block.relativePos().getY() == top.relativePos().getY() && block.state().is(SpaceAgeBlocks.ASTEROID_ANCHOR))
+                    return origin.offset(block.relativePos());
+            }
+        }
+        return origin.offset(top.relativePos());
     }
 
     public static BlockPos landingPosition(ServerLevel level, ActiveRocketData rocket, int x, int z) {
