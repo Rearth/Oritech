@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DripstoneThickness;
@@ -52,16 +53,17 @@ public abstract class PointedDripstoneBlockMixin {
         return existing instanceof PointedDripstoneBlock ? existing : oritech$growthBlock.orElse(vanilla);
     }
 
-    // Shorten the drip's travel delay too, so scheduled fills can keep up with the extra random ticks.
-    @WrapOperation(
+    // At this point vanilla has found a hanging root, so its fluid source is two blocks above.
+    // Mud keeps its usual drying chance. With a liquid source, check for a cauldron on every random tick.
+    @ModifyExpressionValue(
         method = "maybeTransferFluid",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;scheduleTick(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;I)V")
+        at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/fluids/FluidType$DripstoneDripInfo;chance()F")
     )
-    private static void oritech$accelerateCauldronFill(ServerLevel level, BlockPos pos, Block cauldron, int delay,
-                                                      Operation<Void> original, @Local(argsOnly = true) BlockState state) {
-        if (state.getBlock() instanceof IndustrialDripstoneBlock) {
-            delay = Math.max(1, delay / IndustrialDripstoneBlock.SPEED_MULTIPLIER);
+    private static float oritech$industrialCauldronFillChance(float chance, @Local(argsOnly = true) BlockState state,
+                                                             @Local(argsOnly = true) ServerLevel level, @Local(argsOnly = true) BlockPos pos) {
+        if (state.getBlock() instanceof IndustrialDripstoneBlock && !level.getBlockState(pos.above(2)).is(Blocks.MUD)) {
+            return 1.0F;
         }
-        original.call(level, pos, cauldron, delay);
+        return chance;
     }
 }

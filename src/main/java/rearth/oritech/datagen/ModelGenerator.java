@@ -182,14 +182,14 @@ public class ModelGenerator extends ModelProvider {
     private static void generateIndustrialDripstoneModels(BlockModelGenerators generator) {
         var block = BlockContent.INDUSTRIAL_DRIPSTONE.get();
         var model = ModelLocationUtils.getModelLocation(block);
-        // The upward meshes double as hanging meshes when flipped over.
+        // Flip the upward model for hanging dripstone so each thickness needs only one texture.
         var variants = PropertyDispatch.initial(PointedDripstoneBlock.TIP_DIRECTION, PointedDripstoneBlock.THICKNESS)
                 .generate((direction, thickness) -> {
                     var variant = plainVariant(model.withSuffix("_" + thickness.getSerializedName()));
                     return direction == Direction.DOWN ? variant.with(X_ROT_180) : variant;
                 });
         generator.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
-        generator.registerSimpleItemModel(block, model.withSuffix("_tip"));
+        generator.registerSimpleFlatItemModel(block, "_tip");
     }
 
     private void generateBlockStateModels(BlockModelGenerators generator) {

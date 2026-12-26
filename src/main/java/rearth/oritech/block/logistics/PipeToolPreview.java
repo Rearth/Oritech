@@ -173,11 +173,8 @@ public final class PipeToolPreview {
                         part = new PipePart();
                         if (existing == null) changed = true;
                         else part.extractionPorts.addAll(existing.extractionPorts);
-                        var resolved = networks.resolvePorts(level, node, change);
-                        part.machineRoutes = resolved.machineRoutes();
-                        resolved.directions().forEach(part::set);
+                        networks.resolvePorts(level, node, change).forEach(part::set);
                         if (existing != null) {
-                            changed |= !existing.machineRoutes.equals(part.machineRoutes);
                             for (var direction : Direction.values()) changed |= existing.get(direction) != part.get(direction);
                         }
                     }

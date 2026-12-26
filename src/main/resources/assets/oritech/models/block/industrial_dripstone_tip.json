@@ -1,51 +1,6 @@
 {
-  "parent": "minecraft:block/block",
-  "textures": {"metal": "oritech:block/industrial_dripstone", "particle": "#metal"},
-  "elements": [
-    {
-      "from": [5.0, 0, 5.0],
-      "to": [11.0, 3, 11.0],
-      "faces": {
-        "north": {"uv": [10.5, 0, 13.5, 8], "texture": "#metal"},
-        "east": {"uv": [10.5, 0, 13.5, 8], "texture": "#metal"},
-        "south": {"uv": [10.5, 0, 13.5, 8], "texture": "#metal"},
-        "west": {"uv": [10.5, 0, 13.5, 8], "texture": "#metal"},
-        "down": {"uv": [8, 8, 16, 16], "texture": "#metal"},
-        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
-      }
-    },
-    {
-      "from": [5.5, 3, 5.5],
-      "to": [10.5, 7, 10.5],
-      "faces": {
-        "north": {"uv": [2.75, 0, 5.25, 8], "texture": "#metal"},
-        "east": {"uv": [2.75, 0, 5.25, 8], "texture": "#metal"},
-        "south": {"uv": [2.75, 0, 5.25, 8], "texture": "#metal"},
-        "west": {"uv": [2.75, 0, 5.25, 8], "texture": "#metal"},
-        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
-      }
-    },
-    {
-      "from": [6.0, 7, 6.0],
-      "to": [10.0, 9, 10.0],
-      "faces": {
-        "north": {"uv": [3.0, 8, 5.0, 16], "texture": "#metal"},
-        "east": {"uv": [3.0, 8, 5.0, 16], "texture": "#metal"},
-        "south": {"uv": [3.0, 8, 5.0, 16], "texture": "#metal"},
-        "west": {"uv": [3.0, 8, 5.0, 16], "texture": "#metal"},
-        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
-      }
-    },
-    {
-      "from": [7.0, 9, 7.0],
-      "to": [9.0, 11, 9.0],
-      "faces": {
-        "north": {"uv": [3.5, 8, 4.5, 16], "texture": "#metal"},
-        "east": {"uv": [3.5, 8, 4.5, 16], "texture": "#metal"},
-        "south": {"uv": [3.5, 8, 4.5, 16], "texture": "#metal"},
-        "west": {"uv": [3.5, 8, 4.5, 16], "texture": "#metal"},
-        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
-      }
-    }
-  ]
+  "parent": "minecraft:block/pointed_dripstone",
+  "textures": {
+    "cross": "oritech:block/industrial_dripstone_tip"
+  }
 }

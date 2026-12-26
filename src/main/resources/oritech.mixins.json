@@ -4,8 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "mixins": [
     "LivingEntityInvoker",
-    "PointedDripstoneBlockMixin",
-    "ServerLevelMixin"
+    "PointedDripstoneBlockMixin"
   ],
   "client": [
     "client.AvatarRenderStateMixin",

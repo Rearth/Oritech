@@ -166,16 +166,11 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
 
     // extend model paths across joins so the overlay and moving resources can reach the next section
     List<Vec3> connectionPath(PipeKind kind, PartPosition position, Direction direction, DirectionState state, boolean bridges) {
-        var path = bridges ? PipeCoreShape.connectionPath(parts, kind, position, direction, state)
-            : PipeCoreShape.movementPath(parts, kind, position, direction, state);
+        var path = PipeCoreShape.connectionPath(parts, kind, position, direction, state, bridges);
         if (state == DirectionState.CONNECTED_MACHINE) {
-            var part = getPart(kind, position);
-            var reach = PipeCoreShape.machineReach(part, PartPosition.ToDirection(position), direction);
-            if (reach > 0) {
-                var extended = new ArrayList<>(path);
-                extended.add(path.getLast().relative(direction, reach));
-                return extended;
-            }
+            var extended = new ArrayList<>(path);
+            extended.add(path.getLast().relative(direction, PipeCoreShape.MACHINE_INSERTION));
+            return extended;
         }
 
         if (state != DirectionState.CONNECTED_EDGE) return path;
@@ -412,9 +407,6 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                 if (!entry.getValue().closedPorts.isEmpty()) {
                     storedPart.store("closed_ports", PipePart.CLOSED_PORTS_CODEC, entry.getValue().closedPorts);
                 }
-                if (!entry.getValue().machineRoutes.isEmpty()) {
-                    storedPart.store("machine_routes", PipeMachineRoute.ROUTES_CODEC, entry.getValue().machineRoutes);
-                }
                 if (!entry.getValue().extractionPorts.isEmpty()) {
                     storedPart.store("extraction_ports", EXTRACTION_PORTS_CODEC, List.copyOf(entry.getValue().extractionPorts));
                 }
@@ -454,7 +446,6 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                     var part = new PipePart();
                     part.closedPorts = storedPart.read("closed_ports", PipePart.CLOSED_PORTS_CODEC)
                         .map(Map::copyOf).orElseGet(() -> PipePart.readLegacyClosedPorts(storedPart.getIntOr("disabled_directions", 0)));
-                    part.machineRoutes = storedPart.read("machine_routes", PipeMachineRoute.ROUTES_CODEC).map(Map::copyOf).orElse(Map.of());
                     if (kind.supportsExtraction()) {
                         storedPart.read("extraction_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.extractionPorts::addAll);
                         storedPart.read("motor_ports", EXTRACTION_PORTS_CODEC).ifPresent(part.motorPorts::addAll);
@@ -574,11 +565,6 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
                     changed = true;
                 }
 
-                var machineRoutes = networks.getMachineRoutes(node);
-                if (!part.machineRoutes.equals(machineRoutes)) {
-                    part.machineRoutes = machineRoutes;
-                    changed = true;
-                }
                 for (var direction : Direction.values()) {
                     var state = networks.getDirection(node, direction);
                     if (part.get(direction) != state) {

@@ -62,7 +62,7 @@ public final class PipeNetworks extends SavedData {
 
     private PipeNetworks(List<StoredPart> savedParts) {
         for (var part : savedParts) {
-            parts.put(part.node(), Connections.of(part.node(), part.directions(), part.closedPorts(), part.machineRoutes()));
+            parts.put(part.node(), Connections.of(part.node(), part.directions(), part.closedPorts()));
             indexPosition(part.node().pos());
         }
     }
@@ -97,36 +97,32 @@ public final class PipeNetworks extends SavedData {
     // the direction points out of the ribbon toward its neighbor or machine face
     public record Port(Node node, Direction direction) {}
 
-    private record StoredPart(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
-                              Map<Direction, PipeMachineRoute> machineRoutes) {
+    private record StoredPart(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts) {
         private static final Codec<StoredPart> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Node.CODEC.fieldOf("part").forGetter(StoredPart::node),
             Codec.unboundedMap(Direction.CODEC, DirectionState.CODEC).fieldOf("directions").forGetter(StoredPart::directions),
             PipePart.CLOSED_PORTS_CODEC.optionalFieldOf("closed_ports", Map.of()).forGetter(StoredPart::closedPorts),
-            PipeMachineRoute.ROUTES_CODEC.optionalFieldOf("machine_routes", Map.of()).forGetter(StoredPart::machineRoutes),
             Codec.INT.optionalFieldOf("disabled_directions", 0).forGetter(part -> 0)
-        ).apply(instance, (node, directions, closedPorts, machineRoutes, legacyMask) -> new StoredPart(node, directions,
-            closedPorts.isEmpty() ? PipePart.readLegacyClosedPorts(legacyMask) : closedPorts, machineRoutes)));
+        ).apply(instance, (node, directions, closedPorts, legacyMask) -> new StoredPart(node, directions,
+            closedPorts.isEmpty() ? PipePart.readLegacyClosedPorts(legacyMask) : closedPorts)));
     }
 
-    private record Connections(Map<Direction, DirectionState> directions, Set<Node> targets, Map<Direction, DirectionState> closedPorts,
-                               Map<Direction, PipeMachineRoute> machineRoutes) {
-        private static final Connections EMPTY = new Connections(Map.of(), Set.of(), Map.of(), Map.of());
+    private record Connections(Map<Direction, DirectionState> directions, Set<Node> targets, Map<Direction, DirectionState> closedPorts) {
+        private static final Connections EMPTY = new Connections(Map.of(), Set.of(), Map.of());
 
         // store the neighboring nodes once so a network search does not have to decode the arms again
-        private static Connections of(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts,
-                                      Map<Direction, PipeMachineRoute> machineRoutes) {
+        private static Connections of(Node node, Map<Direction, DirectionState> directions, Map<Direction, DirectionState> closedPorts) {
             if (directions.isEmpty()) return EMPTY.withClosedPorts(closedPorts);
             var targets = new HashSet<Node>();
             directions.forEach((direction, state) -> {
                 var target = connectionTarget(node, direction, state);
                 if (target != null) targets.add(target);
             });
-            return new Connections(Map.copyOf(directions), Set.copyOf(targets), Map.copyOf(closedPorts), Map.copyOf(machineRoutes));
+            return new Connections(Map.copyOf(directions), Set.copyOf(targets), Map.copyOf(closedPorts));
         }
 
         private Connections withClosedPorts(Map<Direction, DirectionState> ports) {
-            return closedPorts.equals(ports) ? this : new Connections(directions, targets, Map.copyOf(ports), machineRoutes);
+            return closedPorts.equals(ports) ? this : new Connections(directions, targets, Map.copyOf(ports));
         }
     }
 
@@ -134,7 +130,7 @@ public final class PipeNetworks extends SavedData {
     private List<StoredPart> storedParts() {
         return parts.entrySet().stream().map(entry -> {
             var connections = entry.getValue();
-            return new StoredPart(entry.getKey(), connections.directions(), connections.closedPorts(), connections.machineRoutes());
+            return new StoredPart(entry.getKey(), connections.directions(), connections.closedPorts());
         }).toList();
     }
 
@@ -175,10 +171,6 @@ public final class PipeNetworks extends SavedData {
 
     Map<Direction, DirectionState> getClosedPorts(Node node) {
         return parts.getOrDefault(node, Connections.EMPTY).closedPorts();
-    }
-
-    Map<Direction, PipeMachineRoute> getMachineRoutes(Node node) {
-        return parts.getOrDefault(node, Connections.EMPTY).machineRoutes();
     }
 
     // limit the debug overlay to loaded chunks even when the network continues past them
@@ -267,31 +259,25 @@ public final class PipeNetworks extends SavedData {
                 var previous = parts.get(node);
                 if (previous == null) continue;
 
-                var resolved = resolvePorts(level, node, TopologyChange.NONE);
-                if (!previous.directions().equals(resolved.directions()) || !previous.machineRoutes().equals(resolved.machineRoutes())) {
-                    transfers.invalidateRoutes(pos);
-                    var updated = Connections.of(node, resolved.directions(), getClosedPorts(node), resolved.machineRoutes());
-                    if (!previous.directions().equals(updated.directions())) {
-                        transfers.invalidate(node);
-                        // a new link can join another network even if its own arms stayed the same
-                        for (var target : updated.targets()) {
-                            if (!previous.targets().contains(target)) transfers.invalidate(target);
-                        }
-                    }
-                    parts.put(node, updated);
-                    setDirty();
+                var directions = resolvePorts(level, node, TopologyChange.NONE);
+                if (previous.directions().equals(directions)) continue;
+
+                transfers.invalidateRoutes(pos);
+                var updated = Connections.of(node, directions, getClosedPorts(node));
+                transfers.invalidate(node);
+                // a new link can join another network even if its own arms stayed the same
+                for (var target : updated.targets()) {
+                    if (!previous.targets().contains(target)) transfers.invalidate(target);
                 }
+                parts.put(node, updated);
+                setDirty();
             }
         }
     }
 
-    record ResolvedPorts(Map<Direction, DirectionState> directions, Map<Direction, PipeMachineRoute> machineRoutes) {}
-
     // use the same connection rules for a real edit and a tool preview
-    ResolvedPorts resolvePorts(ServerLevel level, Node node, TopologyChange change) {
+    Map<Direction, DirectionState> resolvePorts(ServerLevel level, Node node, TopologyChange change) {
         var directions = new EnumMap<Direction, DirectionState>(Direction.class);
-        var machineRoutes = new EnumMap<Direction, PipeMachineRoute>(Direction.class);
-        var surface = PartPosition.ToDirection(node.position());
         for (var direction : DIRECTIONS) {
             var port = new Port(node, direction);
             var state = autoDirection(level, port, change);
@@ -299,24 +285,8 @@ public final class PipeNetworks extends SavedData {
             if (state == DirectionState.NONE || !isOpen(port, state, change)) continue;
 
             directions.put(direction, state);
-            if (state == DirectionState.CONNECTED_MACHINE && surface != null && direction != surface) {
-                var route = resolveMachineRoute(level, port, surface);
-                if (route != null) machineRoutes.put(direction, route);
-            }
         }
-        return new ResolvedPorts(directions, machineRoutes);
-    }
-
-    // find where a side arm meets the machine shape and keep the saved bend if the machine is unloaded
-    private @Nullable PipeMachineRoute resolveMachineRoute(ServerLevel level, Port port, Direction surface) {
-        var target = port.node().pos().relative(port.direction());
-        var chunk = PipeCoreBlock.getLoadedChunk(level, target);
-        if (chunk == null) return getMachineRoutes(port.node()).get(port.direction());
-
-        var state = chunk.getBlockState(target);
-        var shape = state.getCollisionShape(level, target);
-        if (shape.isEmpty()) shape = state.getShape(level, target);
-        return PipeMachineRoute.find(port.node().kind(), surface, port.direction(), shape);
+        return directions;
     }
 
     // find the far arm so a wrench can close or reopen both ends of a link
