@@ -28,20 +28,26 @@ import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsE
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import rearth.oritech.block.entity.augmenter.PlayerAugments;
+import rearth.oritech.block.logistics.PipeToolPreview;
+import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.cablesurfer.ActiveCableRenderer;
 import rearth.oritech.client.cablesurfer.ClientZiplineHandler;
 import rearth.oritech.client.cablesurfer.ZiplineFxHandler;
 import rearth.oritech.client.init.*;
+import rearth.oritech.client.model.PipeCoreModel;
 import rearth.oritech.client.renderers.BlockOutlineRenderer;
 import rearth.oritech.client.renderers.OreFinderRenderer;
 import rearth.oritech.client.renderers.MachineOutlineRenderer;
 import rearth.oritech.client.renderers.PortableTankItemRenderer;
 import rearth.oritech.client.renderers.ResonatorRenderer;
+import rearth.oritech.client.renderers.pipes.PipeMovementRenderer;
+import rearth.oritech.client.renderers.pipes.PipeOutlineRenderer;
 import rearth.oritech.client.ui.AugmentSelectionScreen;
 import rearth.oritech.client.ui.render.PreviewBlockRenderTypes;
 import rearth.oritech.datagen.*;
@@ -85,6 +91,11 @@ public final class OritechClient {
         neoEventBus.addListener(this::onBlockOutlinesRendered);
         neoEventBus.addListener(this::onPlayerLoggingIn);
 
+        neoEventBus.addListener(PipeMovementRenderer::tick);
+        neoEventBus.addListener(PipeMovementRenderer::extract);
+        neoEventBus.addListener(PipeMovementRenderer::submit);
+        neoEventBus.addListener(PipeMovementRenderer::renderEnergy);
+
         // zipline cable rendering uses the split-phase extraction/submission render flow
         neoEventBus.addListener(ActiveCableRenderer::onExtractRenderState);
         neoEventBus.addListener(ActiveCableRenderer::onSubmitGeometry);
@@ -99,8 +110,10 @@ public final class OritechClient {
         neoEventBus.addListener(OreFinderRenderer::onSubmitGeometry);
 
         modEventBus.addListener(this::registerBindings);
+        modEventBus.addListener(this::registerClientPayloadHandlers);
         modEventBus.addListener(this::registerClientExtensions);
         modEventBus.addListener(this::registerSpecialModelRenderers);
+        modEventBus.addListener(this::registerBlockStateModels);
         modEventBus.addListener(this::gatherData);
         modEventBus.addListener(ModScreens::registerScreens);
         modEventBus.addListener(ModRenderers::registerRenderers);
@@ -171,6 +184,10 @@ public final class OritechClient {
         event.register(PortableTankItemRenderer.ID, PortableTankItemRenderer.Unbaked.MAP_CODEC);
     }
 
+    private void registerBlockStateModels(RegisterBlockStateModels event) {
+        PipeCoreModel.register(event);
+    }
+
     private void onPreClientTick(ClientTickEvent.Pre event) {
         var client = Minecraft.getInstance();
         var player = client.player;
@@ -234,6 +251,12 @@ public final class OritechClient {
     private void onPostClientTick(ClientTickEvent.Post event) {
         ClientZiplineHandler.onClientTick();
         ZiplineFxHandler.tick();
+        PipeOutlineRenderer.tick();
+    }
+
+    private void registerClientPayloadHandlers(RegisterClientPayloadHandlersEvent event) {
+        event.register(PipeMovementPayload.TYPE, PipeMovementRenderer::receive);
+        event.register(PipeToolPreview.Outline.TYPE, PipeOutlineRenderer::receivePreview);
     }
 
     private void onMouseClicked(InputEvent.MouseButton.Pre event) {
@@ -249,6 +272,7 @@ public final class OritechClient {
 
     private void onBlockOutlinesRendered(ExtractBlockOutlineRenderStateEvent event) {
         MachineOutlineRenderer.onExtractBlockOutline(event);
+        PipeOutlineRenderer.onExtractBlockOutline(event);
         BlockOutlineRenderer.onOutlineExtract(event);
     }
 }

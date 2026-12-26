@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
 import net.minecraft.world.level.storage.loot.predicates.BonusLevelTableCondition;
@@ -19,6 +20,7 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePrope
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import rearth.oritech.block.logistics.PipeCoreBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.util.NbtBlockLootFunction;
@@ -98,6 +100,13 @@ public class BlockLootGenerator extends BlockLootSubProvider {
         dropOther(BlockContent.ENERGY_PIPE_CONNECTION.get(), BlockContent.ENERGY_PIPE);
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
         dropOther(BlockContent.SUPERCONDUCTOR_CONNECTION.get(), BlockContent.SUPERCONDUCTOR);
+
+        // explosions can destroy the ribbons, but return the installed motors
+        var pipeCore = BlockContent.PIPE_CORE.get();
+        add(pipeCore, LootTable.lootTable().withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+            .add(applyExplosionDecay(pipeCore, DynamicLoot.dynamicEntry(PipeCoreBlock.PARTS_DROP))))
+            .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                .add(DynamicLoot.dynamicEntry(PipeCoreBlock.MOTORS_DROP))));
 
         dropOther(BlockContent.TAINTED_REFINERY.get(), BlockContent.REFINERY);
 

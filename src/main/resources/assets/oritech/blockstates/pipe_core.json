@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "": {
+      "type": "oritech:pipe_core",
+      "texture": "oritech:block/ribbon_pipe"
+    }
+  }
+}

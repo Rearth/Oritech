@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "c": "#c:silicon",
+    "i": "#c:ingots/copper"
+  },
+  "pattern": [
+    "ici",
+    "ici",
+    "ici"
+  ],
+  "result": {
+    "count": 8,
+    "id": "oritech:fluid_pipe_placer"
+  }
+}

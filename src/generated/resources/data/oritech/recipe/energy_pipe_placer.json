@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "e": "#c:ingots/electrum"
+  },
+  "pattern": [
+    "e",
+    "e",
+    "e"
+  ],
+  "result": {
+    "count": 8,
+    "id": "oritech:energy_pipe_placer"
+  }
+}

@@ -12,18 +12,18 @@ public class PipeTransferBackoff {
     private long nextAttemptTick;
     private int retryInterval;
 
-    PipeTransferBackoff(int idleThreshold, int maxInterval, int tickOffset) {
+    public PipeTransferBackoff(int idleThreshold, int maxInterval, int tickOffset) {
         this.idleThreshold = idleThreshold;
         this.maxInterval = maxInterval;
         this.tickOffset = tickOffset;
     }
 
-    boolean shouldAttempt(long gameTime, int normalInterval) {
+    public boolean shouldAttempt(long gameTime, int normalInterval) {
         if (retryInterval > 0) return gameTime >= nextAttemptTick;
         return Math.floorMod(gameTime, normalInterval) == Math.floorMod(tickOffset, normalInterval);
     }
 
-    void recordAttempt(long gameTime, int normalInterval, boolean transferred) {
+    public void recordAttempt(long gameTime, int normalInterval, boolean transferred) {
         if (transferred) {
             reset();
             idleSinceTick = gameTime;
@@ -38,7 +38,7 @@ public class PipeTransferBackoff {
         nextAttemptTick = gameTime + retryInterval;
     }
 
-    void reset() {
+    public void reset() {
         idleSinceTick = -1;
         nextAttemptTick = 0;
         retryInterval = 0;

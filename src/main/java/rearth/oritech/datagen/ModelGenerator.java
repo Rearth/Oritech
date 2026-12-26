@@ -39,9 +39,9 @@ import static net.minecraft.client.data.models.BlockModelGenerators.*;
 
 public class ModelGenerator extends ModelProvider {
 
-    // Blocks whose blockstate + model JSONs are hand-authored under src/main/resources
-    // (BlockBench-exported custom geometry) and therefore excluded from datagen validation.
+    // Blocks with hand-authored blockstates under src/main/resources are excluded from datagen validation.
     private static final Set<Block> HAND_AUTHORED_BLOCKS = Set.of(
+            BlockContent.PIPE_CORE.get(),
             BlockContent.MACHINE_EXTENDER.get(),
             BlockContent.POWER_BANK_ADDON_EXTENDER.get(),
             BlockContent.MACHINE_FRAME.get(),
@@ -116,6 +116,9 @@ public class ModelGenerator extends ModelProvider {
             ItemContent.PORTABLE_ENERGY_STORAGE_ITEM.get(),
             ItemContent.PORTABLE_TANK_ITEM.get(),
             ItemContent.CREATIVE_TANK_ITEM.get(),
+            ItemContent.PIPE_PLACER.get(),
+            ItemContent.FLUID_PIPE_PLACER.get(),
+            ItemContent.ENERGY_PIPE_PLACER.get(),
             BlockContent.SMART_SPLITTER.asItem()
     );
 
@@ -399,10 +402,11 @@ public class ModelGenerator extends ModelProvider {
         );
 
         RegistryReflectionUtil.IterateFields(ItemContent.class, DeferredItem.class, (field, id, item) -> {
-            if (HAND_AUTHORED_ITEM_DEFINITIONS.contains(item.asItem()) || GECKOLIB_ITEM_MODELS.contains(item.asItem()))
+            var value = item.asItem();
+            if (HAND_AUTHORED_ITEM_DEFINITIONS.contains(value) || GECKOLIB_ITEM_MODELS.contains(value))
                 return;
 
-            itemModelGenerator.generateFlatItem(item.asItem(), ModelTemplates.FLAT_ITEM);
+            itemModelGenerator.generateFlatItem(value, ModelTemplates.FLAT_ITEM);
         });
 
         for (var bucketItem : FluidContent.BUCKET_ITEMS.getEntries()) {

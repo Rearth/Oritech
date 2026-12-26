@@ -11,11 +11,15 @@ public class OritechClientConfig {
 
     public static final ModConfigSpec.EnumValue<VisualEffects> visualEffects = CLIENT
             .comment("Oritech visual effects: FULL keeps all effects; REDUCED keeps about a quarter of particles,"
-                    + " removes beam outer layers and centrifuge splashes; NONE disables particles and beams.",
+                    + " removes beam outer layers and centrifuge splashes; NONE disables particles, beams, ribbon pipe contents and contact shadows.",
                     "Client-only: also filters Oritech particles sent by the server.")
             .defineEnum("visualEffects", VisualEffects.FULL);
 
     public static boolean renderBeams() {
+        return renderEffects();
+    }
+
+    public static boolean renderEffects() {
         return visualEffects.get() != VisualEffects.NONE;
     }
 

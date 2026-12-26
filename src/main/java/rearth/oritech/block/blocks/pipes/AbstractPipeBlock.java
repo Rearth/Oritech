@@ -25,6 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.apache.commons.lang3.function.TriFunction;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
+import rearth.oritech.block.logistics.PipeCoreBlock;
 import rearth.oritech.config.OritechStartupConfig;
 
 import java.util.function.Consumer;
@@ -192,8 +193,9 @@ public abstract class AbstractPipeBlock extends Block implements TooltipProvider
      */
     public boolean hasMachineInDirection(Direction direction, Level level, BlockPos ownPos, TriFunction<Level, BlockPos, Direction, Boolean> lookup) {
         var neighborPos = ownPos.offset(direction.getUnitVec3i());
-        var neighborState = level.getBlockState(neighborPos);
-        return !(neighborState.getBlock() instanceof GenericPipeBlock) && lookup.apply(level, neighborPos, direction.getOpposite());
+        var target = level.getBlockState(neighborPos).getBlock();
+        return !(target instanceof GenericPipeBlock) && !(target instanceof PipeCoreBlock)
+            && lookup.apply(level, neighborPos, direction.getOpposite());
     }
 
     /**
@@ -206,8 +208,7 @@ public abstract class AbstractPipeBlock extends Block implements TooltipProvider
      * @return Boolean whether the target is a valid connection target
      */
     public boolean isValidConnectionTarget(Block target, Level level, Direction direction, BlockPos pos) {
-        var lookupFunction = apiValidationFunction();
-        return connectToOwnBlockType(target) || (lookupFunction.apply(level, pos, direction) && isCompatibleTarget(target));
+        return connectToOwnBlockType(target) || isValidInterfaceTarget(target, level, direction, pos);
     }
 
     /**
@@ -220,8 +221,7 @@ public abstract class AbstractPipeBlock extends Block implements TooltipProvider
      * @return Boolean whether the target is a valid interface target
      */
     public boolean isValidInterfaceTarget(Block target, Level level, Direction direction, BlockPos pos) {
-        var lookupFunction = apiValidationFunction();
-        return (lookupFunction.apply(level, pos, direction) && isCompatibleTarget(target));
+        return !(target instanceof PipeCoreBlock) && apiValidationFunction().apply(level, pos, direction) && isCompatibleTarget(target);
     }
 
     /**

@@ -533,6 +533,19 @@ public class RecipeGenerator extends RecipeProvider {
         // fluid pipe
         offerInsulatedCableRecipe(exporter, new ItemStackTemplate(BlockContent.FLUID_PIPE.asItem(), 6), of(TagContent.SILICON), of(cItemTag("ingots/copper")), "fluidpipe");
 
+        // run the ribbon recipes vertically so the standard pipe recipes stay available
+        createRotatedCableRecipe(RecipeCategory.MISC, ItemContent.PIPE_PLACER.get(), 8, of(TagContent.NICKEL_INGOTS), of(ItemTags.PLANKS))
+                .unlockedBy("has_nickel", has(TagContent.NICKEL_INGOTS))
+                .save(exporter);
+        createRotatedCableRecipe(RecipeCategory.MISC, ItemContent.FLUID_PIPE_PLACER.get(), 8, of(TagContent.SILICON), of(cItemTag("ingots/copper")))
+                .unlockedBy("has_silicon", has(TagContent.SILICON))
+                .save(exporter);
+        this.shaped(RecipeCategory.MISC, ItemContent.ENERGY_PIPE_PLACER, 8)
+                .define('e', TagContent.ELECTRUM_INGOTS)
+                .pattern("e").pattern("e").pattern("e")
+                .unlockedBy("has_electrum", has(TagContent.ELECTRUM_INGOTS))
+                .save(exporter);
+
         // framed energy pipe
         offerFramedCableRecipe(exporter, new ItemStackTemplate(BlockContent.FRAMED_ENERGY_PIPE.asItem(), 8), of(BlockContent.ENERGY_PIPE), "energy");
         offerCableFromFrameRecipe(exporter, new ItemStackTemplate(BlockContent.ENERGY_PIPE.asItem(), 1), of(BlockContent.FRAMED_ENERGY_PIPE), "energy");
