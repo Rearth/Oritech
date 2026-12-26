@@ -9,6 +9,7 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.TagContent;
 import rearth.oritech.util.RegistryReflectionUtil;
@@ -26,12 +27,28 @@ public class BlockTagGenerator extends BlockTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider arg) {
         tag(TagContent.GEODE_TARGETS).add(Blocks.BUDDING_AMETHYST);
+        tag(BlockTags.HAPPY_GHAST_AVOIDS).add(BlockContent.INDUSTRIAL_DRIPSTONE.get());
         
         var pickaxeBuilder = this.tag(BlockTags.MINEABLE_WITH_PICKAXE);
         
         RegistryReflectionUtil.IterateFields(BlockContent.class, DeferredBlock.class, ((field, identifier, value) -> {
             var holder = (DeferredBlock<Block>) value;
-            pickaxeBuilder.add(holder.get());
+            var block = holder.get();
+            if (block == BlockContent.STABLE_FARMLAND.get()) {
+                tag(BlockTags.MINEABLE_WITH_SHOVEL).add(block);
+                tag(BlockTags.SUPPORTS_CROPS).add(block);
+                tag(BlockTags.GROWS_CROPS).add(block);
+                tag(BlockTags.SUPPORTS_VEGETATION).add(block);
+                tag(BlockTags.SUPPORTS_BIG_DRIPLEAF).add(block);
+                tag(BlockTags.SUPPORT_OVERRIDE_CACTUS_FLOWER).add(block);
+                tag(Tags.Blocks.VILLAGER_FARMLANDS).add(block);
+                return;
+            }
+            if (block instanceof CornCropBlock) {
+                tag(BlockTags.CROPS).add(block);
+                return;
+            }
+            pickaxeBuilder.add(block);
         }));
         
         pickaxeBuilder.add(BlockContent.ENERGY_PIPE_CONNECTION.get());

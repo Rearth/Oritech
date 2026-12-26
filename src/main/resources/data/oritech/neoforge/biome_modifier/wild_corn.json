@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#oritech:has_wild_corn",
+  "features": "oritech:wild_corn",
+  "step": "vegetal_decoration"
+}

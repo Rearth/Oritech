@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {"metal": "oritech:block/industrial_dripstone", "particle": "#metal"},
+  "elements": [
+    {
+      "from": [3.0, 0, 3.0],
+      "to": [13.0, 3, 13.0],
+      "faces": {
+        "north": {"uv": [9.5, 0, 14.5, 8], "texture": "#metal"},
+        "east": {"uv": [9.5, 0, 14.5, 8], "texture": "#metal"},
+        "south": {"uv": [9.5, 0, 14.5, 8], "texture": "#metal"},
+        "west": {"uv": [9.5, 0, 14.5, 8], "texture": "#metal"},
+        "down": {"uv": [8, 8, 16, 16], "texture": "#metal"},
+        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
+      }
+    },
+    {
+      "from": [4.0, 3, 4.0],
+      "to": [12.0, 13, 12.0],
+      "faces": {
+        "north": {"uv": [2.0, 0, 6.0, 8], "texture": "#metal"},
+        "east": {"uv": [2.0, 0, 6.0, 8], "texture": "#metal"},
+        "south": {"uv": [2.0, 0, 6.0, 8], "texture": "#metal"},
+        "west": {"uv": [2.0, 0, 6.0, 8], "texture": "#metal"}
+      }
+    },
+    {
+      "from": [4.0, 13, 4.0],
+      "to": [12.0, 16, 12.0],
+      "faces": {
+        "north": {"uv": [10.0, 0, 14.0, 8], "texture": "#metal"},
+        "east": {"uv": [10.0, 0, 14.0, 8], "texture": "#metal"},
+        "south": {"uv": [10.0, 0, 14.0, 8], "texture": "#metal"},
+        "west": {"uv": [10.0, 0, 14.0, 8], "texture": "#metal"},
+        "up": {"uv": [8, 8, 16, 16], "texture": "#metal"}
+      }
+    }
+  ]
+}

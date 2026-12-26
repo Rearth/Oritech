@@ -104,6 +104,14 @@ public class ItemGroups {
                 output.accept(blockData.getA());
         }
 
+        if (targetGroup == ItemContent.Groups.COMPONENTS) {
+            for (var corn : ItemContent.CORN) {
+                output.accept(corn.seeds().get());
+                output.accept(corn.ear().get());
+                output.accept(corn.plantMatter().get());
+            }
+        }
+
         // add fluid bucket items
         for (var bucket : FluidContent.BUCKET_ITEMS.getEntries()) {
             if (targetGroup.equals(ItemContent.Groups.COMPONENTS))

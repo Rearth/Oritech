@@ -2,7 +2,6 @@ package rearth.oritech;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import earth.terrarium.athena.api.client.models.FactoryManager;
-import rearth.oritech.client.renderers.models.ColoredConnectedBlockModel;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
@@ -39,13 +38,16 @@ import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.cablesurfer.ActiveCableRenderer;
 import rearth.oritech.client.cablesurfer.ClientZiplineHandler;
 import rearth.oritech.client.cablesurfer.ZiplineFxHandler;
+import rearth.oritech.client.drone.DroneControls;
+import rearth.oritech.client.drone.DroneVehicleRenderer;
 import rearth.oritech.client.init.*;
 import rearth.oritech.client.model.PipeCoreModel;
 import rearth.oritech.client.renderers.BlockOutlineRenderer;
-import rearth.oritech.client.renderers.OreFinderRenderer;
 import rearth.oritech.client.renderers.MachineOutlineRenderer;
+import rearth.oritech.client.renderers.OreFinderRenderer;
 import rearth.oritech.client.renderers.PortableTankItemRenderer;
 import rearth.oritech.client.renderers.ResonatorRenderer;
+import rearth.oritech.client.renderers.models.ColoredConnectedBlockModel;
 import rearth.oritech.client.renderers.pipes.PipeMovementRenderer;
 import rearth.oritech.client.renderers.pipes.PipeOutlineRenderer;
 import rearth.oritech.client.ui.AugmentSelectionScreen;
@@ -84,6 +86,13 @@ public final class OritechClient {
         container.registerConfig(ModConfig.Type.CLIENT, OritechClientConfig.CLIENT_SPEC);
 
         var neoEventBus = NeoForge.EVENT_BUS;
+
+        var droneControls = new DroneControls();
+        neoEventBus.addListener(droneControls::onMovementInput);
+        neoEventBus.addListener(droneControls::onKeyInput);
+        neoEventBus.addListener(droneControls::onMouseInput);
+        neoEventBus.addListener(droneControls::onLogout);
+        neoEventBus.addListener(RenderPlayerEvent.Pre.class, DroneVehicleRenderer::tiltPilot);
 
         neoEventBus.addListener(this::onPreClientTick);
         neoEventBus.addListener(this::onPostClientTick);

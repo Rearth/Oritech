@@ -1,5 +1,6 @@
 package rearth.oritech.datagen;
 
+import com.geckolib.renderer.internal.GeckolibItemSpecialRenderer;
 import com.google.gson.JsonObject;
 import com.mojang.math.Quadrant;
 import net.minecraft.client.data.models.BlockModelGenerators;
@@ -11,6 +12,7 @@ import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.data.models.model.TextureMapping;
+import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.renderer.block.dispatch.Variant;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
 import net.minecraft.core.Direction;
@@ -22,10 +24,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.PointedDripstoneBlock;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
+import net.neoforged.neoforge.common.util.TransformationHelper.TransformOrigin;
 import net.neoforged.neoforge.registries.DeferredItem;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.ItemContent;
@@ -131,6 +137,7 @@ public class ModelGenerator extends ModelProvider {
     protected void registerModels(BlockModelGenerators blockStateModelGenerator, ItemModelGenerators itemModelGenerator) {
         generateBlockStateModels(blockStateModelGenerator);
         generateItemModels(itemModelGenerator);
+        generateCornModels(blockStateModelGenerator, itemModelGenerator);
     }
 
     @Override
@@ -144,8 +151,55 @@ public class ModelGenerator extends ModelProvider {
                 .filter(h -> !GECKOLIB_ITEM_MODELS.contains(h.value()) && !HAND_AUTHORED_ITEM_DEFINITIONS.contains(h.value()));
     }
 
+    private static void generateCornModels(BlockModelGenerators blocks, ItemModelGenerators items) {
+
+        for (var corn : ItemContent.CORN) {
+            var block = corn.block().get();
+            var model = ModelLocationUtils.getModelLocation(block);
+            var variants = PropertyDispatch.initial(CornCropBlock.AGE, CornCropBlock.SECTION, CornCropBlock.ROTATION)
+                    .generate((age, section, rotation) -> {
+                        var height = block.heightAtAge(age);
+                        if (section >= height) return plainVariant(Oritech.id("block/corn_empty"));
+                        var part = section == 0 ? "lower" : section == height - 1 ? "upper" : "middle";
+                        var stageModel = model.withSuffix("_stage" + age + "_" + part);
+                        if (rotation == 1) {
+                            // Blockstate rotations only support right angles, so rotate the inherited geometry.
+                            var diagonal = ExtendedModelTemplateBuilder.builder().parent(stageModel)
+                                    .rootTransforms(transform -> transform.rotation(0, -45, 0, true).origin(TransformOrigin.CENTER))
+                                    .build().create(stageModel.withSuffix("_rot45"), new TextureMapping(), blocks.modelOutput);
+                            return plainVariant(diagonal);
+                        }
+                        var variant = plainVariant(stageModel);
+                        return rotation == 2 ? variant.with(BlockModelGenerators.Y_ROT_90) : variant;
+                    });
+            blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
+            items.generateFlatItem(corn.seeds().get(), ModelTemplates.FLAT_ITEM);
+            items.generateFlatItem(corn.ear().get(), ModelTemplates.FLAT_ITEM);
+            items.generateFlatItem(corn.plantMatter().get(), ModelTemplates.FLAT_ITEM);
+        }
+    }
+
+    private static void generateIndustrialDripstoneModels(BlockModelGenerators generator) {
+        var block = BlockContent.INDUSTRIAL_DRIPSTONE.get();
+        var model = ModelLocationUtils.getModelLocation(block);
+        // The upward meshes double as hanging meshes when flipped over.
+        var variants = PropertyDispatch.initial(PointedDripstoneBlock.TIP_DIRECTION, PointedDripstoneBlock.THICKNESS)
+                .generate((direction, thickness) -> {
+                    var variant = plainVariant(model.withSuffix("_" + thickness.getSerializedName()));
+                    return direction == Direction.DOWN ? variant.with(X_ROT_180) : variant;
+                });
+        generator.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
+        generator.registerSimpleItemModel(block, model.withSuffix("_tip"));
+    }
+
     private void generateBlockStateModels(BlockModelGenerators generator) {
 
+        generateIndustrialDripstoneModels(generator);
+        var farmland = BlockContent.STABLE_FARMLAND.get();
+        var textures = new TextureMapping().put(TextureSlot.DIRT, TextureMapping.getBlockTexture(Blocks.DIRT))
+                .put(TextureSlot.TOP, TextureMapping.getBlockTexture(farmland));
+        ModelTemplates.FARMLAND.create(farmland, textures, generator.modelOutput);
+        createNonTemplateModelBlock(farmland, generator);
         createNonTemplateModelBlock(BlockContent.FLUID_PIPE.get(), generator);
         createNonTemplateModelBlock(BlockContent.ENERGY_PIPE.get(), generator);
         createNonTemplateModelBlock(BlockContent.SUPERCONDUCTOR.get(), generator);
@@ -401,9 +455,13 @@ public class ModelGenerator extends ModelProvider {
                 ItemModelUtils.plainModel(getBlockModelLocation(ItemContent.PORTABLE_ENERGY_STORAGE_ITEM.asItem()))
         );
 
+        itemModelGenerator.itemModelOutput.accept(ItemContent.DRONE_VEHICLE.get(),
+                ItemModelUtils.specialModel(Oritech.id("item/drone_vehicle"), new GeckolibItemSpecialRenderer.Unbaked()));
+
         RegistryReflectionUtil.IterateFields(ItemContent.class, DeferredItem.class, (field, id, item) -> {
             var value = item.asItem();
-            if (HAND_AUTHORED_ITEM_DEFINITIONS.contains(value) || GECKOLIB_ITEM_MODELS.contains(value))
+            if (HAND_AUTHORED_ITEM_DEFINITIONS.contains(value) || GECKOLIB_ITEM_MODELS.contains(value)
+                    || value == ItemContent.DRONE_VEHICLE.get())
                 return;
 
             itemModelGenerator.generateFlatItem(value, ModelTemplates.FLAT_ITEM);

@@ -15,13 +15,17 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
+import net.minecraft.world.level.storage.loot.functions.SetItemCountFunction;
 import net.minecraft.world.level.storage.loot.predicates.BonusLevelTableCondition;
 import net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import net.minecraft.world.level.storage.loot.providers.number.ConstantValue;
+import net.minecraft.world.level.storage.loot.providers.number.UniformGenerator;
 import net.neoforged.neoforge.registries.DeferredBlock;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.block.logistics.PipeCoreBlock;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.ItemContent.CornItems;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.util.NbtBlockLootFunction;
 import rearth.oritech.util.RegistryReflectionUtil;
@@ -77,6 +81,8 @@ public class BlockLootGenerator extends BlockLootSubProvider {
 
     @Override
     public void generate() {
+        ItemContent.CORN.forEach(this::addCorn);
+
         addOreDrop(BlockContent.NICKEL_ORE.get(), ItemContent.RAW_NICKEL.get());
         addOreDrop(BlockContent.DEEPSLATE_NICKEL_ORE.get(), ItemContent.RAW_NICKEL.get());
         addOreDrop(BlockContent.DEEPSLATE_PLATINUM_ORE.get(), ItemContent.RAW_PLATINUM.get());
@@ -135,6 +141,32 @@ public class BlockLootGenerator extends BlockLootSubProvider {
                 this.createLeavesDrops(Blocks.JUNGLE_LEAVES, Blocks.JUNGLE_SAPLING, BlockLootSubProvider.NORMAL_LEAVES_SAPLING_CHANCES)
                         .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
                                 .when(this.doesNotHaveShearsOrSilkTouch()).add(((LootPoolSingletonContainer.Builder) this.applyExplosionCondition(Blocks.JUNGLE_LEAVES, LootItem.lootTableItem(ItemContent.BANANA))).when(BonusLevelTableCondition.bonusLevelFlatChance(impl.getOrThrow(Enchantments.FORTUNE), new float[]{0.005F, 0.0055555557F, 0.00625F, 0.008333334F, 0.025F})))));
+    }
+
+    private void addCorn(CornItems corn) {
+
+        var block = corn.block().get();
+        var ripe = LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                .setProperties(StatePropertiesPredicate.Builder.properties().hasProperty(CornCropBlock.AGE, CornCropBlock.RIPE_AGE));
+        var root = LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                .setProperties(StatePropertiesPredicate.Builder.properties().hasProperty(CornCropBlock.SECTION, 0));
+        var top = LootItemBlockStatePropertyCondition.hasBlockStateProperties(block)
+                .setProperties(StatePropertiesPredicate.Builder.properties().hasProperty(CornCropBlock.SECTION, block.matureHeight() - 1));
+
+        var ears = LootItem.lootTableItem(corn.ear().get());
+        if (corn == ItemContent.CORN_GOLDEN) ears.apply(SetItemCountFunction.setCount(ConstantValue.exactly(3)));
+
+        // The Destroyer can collect the full ripe harvest directly from the top section.
+        add(block, LootTable.lootTable()
+                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(root).when(ripe.invert()).add(LootItem.lootTableItem(corn.seeds().get()))))
+                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(top).when(ripe).add(LootItem.lootTableItem(corn.seeds().get())
+                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(2, 3))))))
+                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(top).when(ripe).add(ears)))
+                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(top).when(ripe).add(LootItem.lootTableItem(corn.plantMatter().get())))));
     }
 
     private void addOreDrop(Block block, Item item) {

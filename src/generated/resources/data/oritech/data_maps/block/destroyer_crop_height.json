@@ -1,0 +1,41 @@
+{
+  "values": {
+    "minecraft:bamboo": {
+      "height": 2
+    },
+    "minecraft:cactus": {
+      "height": 3
+    },
+    "minecraft:sugar_cane": {
+      "height": 3
+    },
+    "oritech:corn_astral": {
+      "height": 3,
+      "state": {
+        "age": "10",
+        "section": "2"
+      }
+    },
+    "oritech:corn_golden": {
+      "height": 3,
+      "state": {
+        "age": "10",
+        "section": "2"
+      }
+    },
+    "oritech:corn_red": {
+      "height": 2,
+      "state": {
+        "age": "10",
+        "section": "1"
+      }
+    },
+    "oritech:corn_tall": {
+      "height": 2,
+      "state": {
+        "age": "10",
+        "section": "1"
+      }
+    }
+  }
+}

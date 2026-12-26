@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:pointed_dripstone",
+    "minecraft:copper_ingot",
+    "oritech:steel_ingot"
+  ],
+  "result": {
+    "id": "oritech:industrial_dripstone"
+  }
+}

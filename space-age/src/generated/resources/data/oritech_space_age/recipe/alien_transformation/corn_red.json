@@ -1,5 +1,5 @@
 {
   "type": "oritech_space_age:alien_transformation",
-  "input": "oritech_space_age:corn_red",
-  "result": "oritech_space_age:corn_astral"
+  "input": "oritech:corn_red",
+  "result": "oritech:corn_astral"
 }

@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "oritech_space_age:item/corn_tall_seeds"
-  }
-}

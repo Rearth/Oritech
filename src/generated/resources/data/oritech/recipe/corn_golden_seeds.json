@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "oritech:corn_tall_seeds",
+    "minecraft:gold_nugget"
+  ],
+  "result": {
+    "id": "oritech:corn_golden_seeds"
+  }
+}

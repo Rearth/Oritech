@@ -9,7 +9,6 @@ import net.minecraft.client.data.models.blockstates.PropertyDispatch;
 import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
-import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.data.models.model.TexturedModel;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
@@ -20,14 +19,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemplateBuilder;
-import net.neoforged.neoforge.common.util.TransformationHelper.TransformOrigin;
 import rearth.oritech.Oritech;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock.Ore;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock;
-import rearth.oritech.spaceage.block.basic.CornCropBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock.Part;
@@ -46,34 +42,6 @@ public class SpaceAgeModelProvider extends ModelProvider {
     public SpaceAgeModelProvider(PackOutput output) {
 
         super(output, OritechSpaceAge.MOD_ID);
-    }
-
-    private static void registerCornModels(BlockModelGenerators blocks, ItemModelGenerators items) {
-
-        for (var corn : SpaceAgeItems.CORN) {
-            var block = corn.block().get();
-            var model = ModelLocationUtils.getModelLocation(block);
-            var variants = PropertyDispatch.initial(CornCropBlock.AGE, CornCropBlock.SECTION, CornCropBlock.ROTATION)
-                    .generate((age, section, rotation) -> {
-                        var height = block.heightAtAge(age);
-                        if (section >= height) return plainVariant(OritechSpaceAge.id("block/assembly_part"));
-                        var part = section == 0 ? "lower" : section == height - 1 ? "upper" : "middle";
-                        var stageModel = model.withSuffix("_stage" + age + "_" + part);
-                        if (rotation == 1) {
-                            // Blockstate rotations only support right angles, so rotate the inherited geometry.
-                            var diagonal = ExtendedModelTemplateBuilder.builder().parent(stageModel)
-                                    .rootTransforms(transform -> transform.rotation(0, -45, 0, true).origin(TransformOrigin.CENTER))
-                                    .build().create(stageModel.withSuffix("_rot45"), new TextureMapping(), blocks.modelOutput);
-                            return plainVariant(diagonal);
-                        }
-                        var variant = plainVariant(stageModel);
-                        return rotation == 2 ? variant.with(BlockModelGenerators.Y_ROT_90) : variant;
-                    });
-            blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
-            items.generateFlatItem(corn.seeds().get(), ModelTemplates.FLAT_ITEM);
-            items.generateFlatItem(corn.ear().get(), ModelTemplates.FLAT_ITEM);
-            items.generateFlatItem(corn.plantMatter().get(), ModelTemplates.FLAT_ITEM);
-        }
     }
 
     private static void registerCelestialModels(BlockModelGenerators blocks) {
@@ -148,8 +116,6 @@ public class SpaceAgeModelProvider extends ModelProvider {
         items.generateFlatItem(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get(), ModelTemplates.FLAT_ITEM);
         items.itemModelOutput.accept(SpaceAgeItems.ACTION_CARD.get(),
                 ItemModelUtils.plainModel(OritechSpaceAge.id("item/action_card")));
-        items.itemModelOutput.accept(SpaceAgeItems.DRONE_VEHICLE.get(),
-                ItemModelUtils.specialModel(OritechSpaceAge.id("item/drone_vehicle"), new GeckolibItemSpecialRenderer.Unbaked()));
     }
 
     private static void registerDisplayModels(BlockModelGenerators blocks, ItemModelGenerators items) {
@@ -259,12 +225,6 @@ public class SpaceAgeModelProvider extends ModelProvider {
         registerStationModels(blockModels, itemModels);
         registerWorkshopModels(blockModels, itemModels);
         registerDisplayModels(blockModels, itemModels);
-        registerCornModels(blockModels, itemModels);
 
-        var farmland = SpaceAgeBlocks.STABLE_FARMLAND.get();
-        var textures = new TextureMapping().put(TextureSlot.DIRT, TextureMapping.getBlockTexture(Blocks.DIRT))
-                .put(TextureSlot.TOP, TextureMapping.getBlockTexture(farmland));
-        ModelTemplates.FARMLAND.create(farmland, textures, blockModels.modelOutput);
-        createCustomModelBlock(blockModels, farmland);
     }
 }

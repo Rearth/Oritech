@@ -7,7 +7,6 @@ import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -19,9 +18,9 @@ import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.BlockIngredient;
-import rearth.oritech.spaceage.recipe.RocketPayloadRecipe;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe.Effect;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe.Requirement;
+import rearth.oritech.spaceage.recipe.RocketPayloadRecipe;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 
@@ -35,13 +34,6 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         super(registries, output);
     }
 
-    private void cornSeedRecipe(SpaceAgeItems.CornItems corn, Item ingredient) {
-
-        var baseSeed = corn == SpaceAgeItems.CORN_TALL ? Items.WHEAT_SEEDS : SpaceAgeItems.CORN_TALL.seeds().get();
-        shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
-                .unlockedBy("has_base_seed", has(baseSeed)).save(output);
-    }
-
     @Override
     protected void buildRecipes() {
 
@@ -50,21 +42,10 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         transform("end_stone", Blocks.STONE, Blocks.END_STONE);
         transform("crystal_glass", Blocks.GLASS, SpaceAgeBlocks.CRYSTAL_GLASS.get());
         transform("diamond_ore", Blocks.COAL_BLOCK, Blocks.DIAMOND_ORE);
-        for (var corn : SpaceAgeItems.CORN) {
-            if (corn != SpaceAgeItems.CORN_ASTRAL)
-                transform(corn.block().getId().getPath(), corn.block().get(), SpaceAgeBlocks.CORN_ASTRAL.get());
+        for (var corn : ItemContent.CORN) {
+            if (corn != ItemContent.CORN_ASTRAL)
+                transform(corn.block().getId().getPath(), corn.block().get(), BlockContent.CORN_ASTRAL.get());
         }
-
-        shaped(RecipeCategory.MISC, SpaceAgeBlocks.STABLE_FARMLAND, 4)
-                .pattern("dbd").pattern("cfc").pattern("dbd")
-                .define('d', Blocks.DIRT).define('b', ItemContent.BIOMASS)
-                .define('c', Items.COPPER_INGOT).define('f', Items.BONE_MEAL)
-                .unlockedBy("has_biomass", has(ItemContent.BIOMASS)).save(output);
-
-        cornSeedRecipe(SpaceAgeItems.CORN_TALL, Items.WHEAT_SEEDS);
-        cornSeedRecipe(SpaceAgeItems.CORN_RED, Items.BEETROOT_SEEDS);
-        cornSeedRecipe(SpaceAgeItems.CORN_GOLDEN, Items.GOLD_NUGGET);
-        cornSeedRecipe(SpaceAgeItems.CORN_ASTRAL, Items.AMETHYST_SHARD);
 
         // Same layout as the Oritech placer and destroyer, built around a placer.
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.ROBOT_ARM)
@@ -76,11 +57,6 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         shaped(RecipeCategory.MISC, SpaceAgeItems.ACTION_CARD)
                 .pattern("pp").pattern("rc").define('p', Items.PAPER).define('r', Items.REDSTONE)
                 .define('c', ItemContent.PROCESSING_UNIT).unlockedBy("has_robot_arm", has(SpaceAgeBlocks.ROBOT_ARM)).save(output);
-        shaped(RecipeCategory.MISC, SpaceAgeItems.DRONE_VEHICLE)
-                .pattern("mpm").pattern("sfs")
-                .define('m', ItemContent.MOTOR).define('p', ItemContent.PROCESSING_UNIT)
-                .define('s', ItemContent.STEEL_INGOT).define('f', BlockContent.MACHINE_FRAME)
-                .unlockedBy("has_motor", has(ItemContent.MOTOR)).save(output);
         shaped(RecipeCategory.MISC, SpaceAgeBlocks.VACUUM_CRAFTER)
                 .pattern("sps").pattern("aca").pattern("sbs")
                 .define('s', ItemContent.STEEL_INGOT).define('p', ItemContent.ADVANCED_COMPUTING_ENGINE)

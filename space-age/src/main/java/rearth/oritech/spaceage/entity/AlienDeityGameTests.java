@@ -21,8 +21,9 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
+import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.ItemContent;
-import rearth.oritech.spaceage.block.basic.CornCropBlock;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
@@ -161,11 +162,11 @@ public final class AlienDeityGameTests {
 
         var world = test.getLevel();
         var terrain = deity.behavior.terrain;
-        var astral = SpaceAgeBlocks.CORN_ASTRAL.get();
-        for (var variant : SpaceAgeItems.CORN) {
+        var astral = BlockContent.CORN_ASTRAL.get();
+        for (var variant : ItemContent.CORN) {
             var corn = variant.block().get();
             if (corn == astral) continue;
-            var soil = corn == SpaceAgeBlocks.CORN_TALL.get() ? Blocks.GRASS_BLOCK : Blocks.FARMLAND;
+            var soil = corn == BlockContent.CORN_TALL.get() ? Blocks.GRASS_BLOCK : Blocks.FARMLAND;
             world.setBlockAndUpdate(root.below(), soil.defaultBlockState());
             for (var age = 0; age <= corn.getMaxAge(); age++) {
                 corn.placeStalk(world, root, corn.getStateForAge(age).setValue(CornCropBlock.ROTATION, 2));
@@ -185,7 +186,7 @@ public final class AlienDeityGameTests {
                     world.setBlock(root.above(section), Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
-        world.setBlockAndUpdate(root, SpaceAgeBlocks.CORN_RED.get().defaultBlockState());
+        world.setBlockAndUpdate(root, BlockContent.CORN_RED.get().defaultBlockState());
         world.setBlockAndUpdate(root.above(2), Blocks.DIRT.defaultBlockState());
         deity.tickCount += 200;
         test.assertTrue(!terrain.findTarget(world), "Skip corn without room for a mature stalk");

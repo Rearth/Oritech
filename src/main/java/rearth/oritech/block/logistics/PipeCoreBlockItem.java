@@ -47,13 +47,13 @@ public class PipeCoreBlockItem extends BlockItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, display, tooltip, flag);
 
-        if (Minecraft.getInstance().hasShiftDown()) {
+        if (Minecraft.getInstance().hasControlDown()) {
             tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.placement").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.sharing").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             var motorTip = kind.supportsExtraction() ? "tooltip.oritech.ribbon_pipe.motor" : "tooltip.oritech.ribbon_pipe.motor_compatibility";
             tooltip.accept(Component.translatable(motorTip).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         } else {
-            tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.more_info").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            tooltip.accept(Component.translatable("tooltip.oritech.item_extra_info").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }
     }
 

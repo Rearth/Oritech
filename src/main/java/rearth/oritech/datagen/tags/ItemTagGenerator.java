@@ -145,6 +145,11 @@ public class ItemTagGenerator extends ItemTagsProvider {
         
         tag(cItemTag("bananas")).add(ItemContent.BANANA.get());
         tag(cItemTag("foods/fruit")).add(ItemContent.BANANA.get());
+        for (var corn : ItemContent.CORN) {
+            tag(Tags.Items.SEEDS).add(corn.seeds().get());
+            tag(TagContent.BIOMATTER).add(corn.plantMatter().get());
+        }
+
         tag(Tags.Items.CROPS).add(BlockContent.SOUL_FLOWERS.asItem());
         tag(cItemTag("crops/soul_flower")).add(BlockContent.SOUL_FLOWERS.asItem());
         

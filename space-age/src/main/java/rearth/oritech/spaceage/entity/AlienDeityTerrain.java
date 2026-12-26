@@ -10,11 +10,11 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.EventHooks;
-import rearth.oritech.spaceage.block.basic.CornCropBlock;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeRecipes;
-import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.AlienTransformationRecipe.Input;
+import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 
 final class AlienDeityTerrain {
 

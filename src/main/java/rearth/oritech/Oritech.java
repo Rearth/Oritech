@@ -16,12 +16,12 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
-import net.neoforged.neoforge.event.server.ServerStartedEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkTicketLevelUpdatedEvent;
+import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -47,6 +47,8 @@ import rearth.oritech.block.logistics.payload.PipeMovementPayload;
 import rearth.oritech.client.init.ModScreens;
 import rearth.oritech.config.OritechConfig;
 import rearth.oritech.config.OritechStartupConfig;
+import rearth.oritech.gametest.CornGameTests;
+import rearth.oritech.gametest.IndustrialDripstoneGameTests;
 import rearth.oritech.init.*;
 import rearth.oritech.init.datamap.DataMapContent;
 import rearth.oritech.init.datapack.AugmentContent;
@@ -58,8 +60,8 @@ import rearth.oritech.item.tools.harvesting.PromethiumAxeItem;
 import rearth.oritech.item.tools.harvesting.PromethiumPickaxeItem;
 import rearth.oritech.item.tools.util.ArmorEventHandler;
 import rearth.oritech.util.LaserMachinePlayer;
-import rearth.oritech.util.ServerZiplineHandler;
 import rearth.oritech.util.ResonatorSearch;
+import rearth.oritech.util.ServerZiplineHandler;
 
 @Mod(Oritech.MOD_ID)
 public final class Oritech {
@@ -119,6 +121,10 @@ public final class Oritech {
         EntitiesContent.ENTITY_TYPES.register(modEventBus);
         ComponentContent.COMPONENTS.register(modEventBus);
         FeatureContent.FEATURES.register(modEventBus);
+        CornGameTests.FUNCTIONS.register(modEventBus);
+        modEventBus.addListener(CornGameTests::register);
+        IndustrialDripstoneGameTests.FUNCTIONS.register(modEventBus);
+        modEventBus.addListener(IndustrialDripstoneGameTests::register);
         ModScreens.MENUS.register(modEventBus);
         AttachmentContent.ATTACHMENT_TYPES.register(modEventBus);
         RecipeContent.RECIPE_SERIALIZERS.register(modEventBus);

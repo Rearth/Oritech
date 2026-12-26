@@ -1,16 +1,21 @@
 package rearth.oritech.init;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.food.Foods;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCoreBlockItem;
 import rearth.oritech.item.SchrodingersSafeItem;
 import rearth.oritech.item.other.*;
+import rearth.oritech.item.other.DroneVehicleItem;
 import rearth.oritech.item.tools.LaserTargetDesignator;
 import rearth.oritech.item.tools.ResonatorItem;
 import rearth.oritech.item.tools.WeedKiller;
@@ -21,11 +26,22 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.util.List;
 
 @SuppressWarnings("NullableProblems")
 public class ItemContent {
 
     public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Oritech.MOD_ID);
+
+    @ItemGroupTarget(Groups.EQUIPMENT)
+    public static final DeferredItem<DroneVehicleItem> DRONE_VEHICLE =
+            ITEMS.registerItem("drone_vehicle", DroneVehicleItem::new, () -> new Item.Properties().stacksTo(1));
+
+    public static final CornItems CORN_TALL = registerCorn(BlockContent.CORN_TALL, 3);
+    public static final CornItems CORN_RED = registerCorn(BlockContent.CORN_RED, 3);
+    public static final CornItems CORN_GOLDEN = registerCorn(BlockContent.CORN_GOLDEN, 4);
+    public static final CornItems CORN_ASTRAL = registerCorn(BlockContent.CORN_ASTRAL, 2);
+    public static final List<CornItems> CORN = List.of(CORN_TALL, CORN_RED, CORN_GOLDEN, CORN_ASTRAL);
 
     @ItemGroupTarget(Groups.COMPONENTS)
     @Compostable(0.65F)
@@ -203,5 +219,18 @@ public class ItemContent {
     @Target({ElementType.FIELD})
     public @interface Compostable {
         float value();
+    }
+
+    private static CornItems registerCorn(DeferredBlock<CornCropBlock> block, int nutrition) {
+
+        var name = block.getId().getPath();
+        var seeds = ITEMS.registerItem(name + "_seeds", properties -> new BlockItem(block.get(), properties));
+        var ear = ITEMS.registerSimpleItem(name + "_ear",
+                properties -> properties.food(new FoodProperties.Builder().nutrition(nutrition).saturationModifier(0.3F).build()));
+        return new CornItems(block, seeds, ear, ITEMS.registerSimpleItem(name + "_plant_matter"));
+    }
+
+    public record CornItems(DeferredBlock<CornCropBlock> block, DeferredItem<BlockItem> seeds,
+                            DeferredItem<Item> ear, DeferredItem<Item> plantMatter) {
     }
 }

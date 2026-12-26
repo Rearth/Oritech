@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.properties.BlockSetType;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -27,6 +28,8 @@ import rearth.oritech.block.blocks.augmenter.CyberneticAugmentationCenterBlock;
 import rearth.oritech.block.blocks.decorative.*;
 import rearth.oritech.block.blocks.generators.*;
 import rearth.oritech.block.blocks.interaction.*;
+import rearth.oritech.block.blocks.interaction.CornCropBlock;
+import rearth.oritech.block.blocks.interaction.StableFarmlandBlock;
 import rearth.oritech.block.blocks.pipes.energy.*;
 import rearth.oritech.block.blocks.pipes.fluid.FluidPipeBlock;
 import rearth.oritech.block.blocks.pipes.fluid.FluidPipeConnectionBlock;
@@ -59,6 +62,22 @@ public class BlockContent {
 
     // hints for item groups
     public static final List<Pair<DeferredItem<BlockItem>, ItemContent.Groups>> BLOCK_GROUPS = new ArrayList<>();
+
+    public static final DeferredBlock<IndustrialDripstoneBlock> INDUSTRIAL_DRIPSTONE = BLOCKS.registerBlock(
+            "industrial_dripstone", IndustrialDripstoneBlock::new,
+            () -> BlockBehaviour.Properties.ofFullCopy(Blocks.POINTED_DRIPSTONE).mapColor(MapColor.COLOR_ORANGE));
+
+    public static final DeferredBlock<StableFarmlandBlock> STABLE_FARMLAND = BLOCKS.registerBlock(
+            "stable_farmland", StableFarmlandBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.FARMLAND));
+
+    @NoBlockItem
+    public static final DeferredBlock<CornCropBlock> CORN_TALL = registerCorn("corn_tall", 2);
+    @NoBlockItem
+    public static final DeferredBlock<CornCropBlock> CORN_RED = registerCorn("corn_red", 2);
+    @NoBlockItem
+    public static final DeferredBlock<CornCropBlock> CORN_GOLDEN = registerCorn("corn_golden", 3);
+    @NoBlockItem
+    public static final DeferredBlock<CornCropBlock> CORN_ASTRAL = registerCorn("corn_astral", 3);
 
     public static final DeferredBlock<Block> SPAWNER_CAGE = BLOCKS.registerBlock("spawner_cage", SpawnerCageBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()); // sample 1
 
@@ -567,6 +586,13 @@ public class BlockContent {
                     }
                 }
         );
+    }
+
+    private static DeferredBlock<CornCropBlock> registerCorn(String name, int height) {
+
+        return BLOCKS.registerBlock(name, properties -> new CornCropBlock(height, properties),
+                () -> BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).noCollision().noOcclusion()
+                        .randomTicks().instabreak().sound(SoundType.CROP).pushReaction(PushReaction.DESTROY));
     }
 
     @Retention(RetentionPolicy.RUNTIME)

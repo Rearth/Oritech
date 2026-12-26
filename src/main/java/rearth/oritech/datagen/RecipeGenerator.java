@@ -61,6 +61,7 @@ public class RecipeGenerator extends RecipeProvider {
         addFuels(exporter);
         addFluidProcessing(exporter);
         addBiomass(exporter);
+        addFarming();
         addEquipment(exporter);
         addMachines(exporter);
         addComponents(exporter);
@@ -351,7 +352,38 @@ public class RecipeGenerator extends RecipeProvider {
         new AssemblerRecipeBuilder(this.registries).input(TagContent.BIOMASS).input(TagContent.BIOMASS).input(TagContent.BIOMASS).input(ItemTags.PLANKS).result(ItemContent.SOLID_BIOFUEL).timeMultiplier(0.8f).export(exporter, "solidbiofuel");
     }
 
+    private void addFarming() {
+
+        shapeless(RecipeCategory.MISC, BlockContent.INDUSTRIAL_DRIPSTONE)
+                .requires(Items.POINTED_DRIPSTONE).requires(Items.COPPER_INGOT).requires(ItemContent.STEEL_INGOT)
+                .unlockedBy("has_pointed_dripstone", has(Items.POINTED_DRIPSTONE)).save(output);
+
+        shaped(RecipeCategory.MISC, BlockContent.STABLE_FARMLAND, 4)
+                .pattern("dbd").pattern("cfc").pattern("dbd")
+                .define('d', Blocks.DIRT).define('b', ItemContent.BIOMASS)
+                .define('c', Items.COPPER_INGOT).define('f', Items.BONE_MEAL)
+                .unlockedBy("has_biomass", has(ItemContent.BIOMASS)).save(output);
+
+        cornSeedRecipe(ItemContent.CORN_TALL, Items.WHEAT_SEEDS);
+        cornSeedRecipe(ItemContent.CORN_RED, Items.BEETROOT_SEEDS);
+        cornSeedRecipe(ItemContent.CORN_GOLDEN, Items.GOLD_NUGGET);
+        cornSeedRecipe(ItemContent.CORN_ASTRAL, Items.AMETHYST_SHARD);
+    }
+
+    private void cornSeedRecipe(ItemContent.CornItems corn, Item ingredient) {
+
+        var baseSeed = corn == ItemContent.CORN_TALL ? Items.WHEAT_SEEDS : ItemContent.CORN_TALL.seeds().get();
+        shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
+                .unlockedBy("has_base_seed", has(baseSeed)).save(output);
+    }
+
     private void addEquipment(RecipeOutput exporter) {
+
+        shaped(RecipeCategory.MISC, ItemContent.DRONE_VEHICLE)
+                .pattern("mpm").pattern("sfs")
+                .define('m', ItemContent.MOTOR).define('p', ItemContent.PROCESSING_UNIT)
+                .define('s', ItemContent.STEEL_INGOT).define('f', BlockContent.MACHINE_FRAME)
+                .unlockedBy("has_motor", has(ItemContent.MOTOR)).save(output);
         offerDrillRecipe(exporter, ToolsContent.HAND_DRILL.get(), of(TagContent.STEEL_INGOTS), of(ItemContent.MOTOR), of(ItemContent.ENDERIC_COMPOUND), of(ItemContent.ADAMANT_INGOT), "handdrill");
         offerChainsawRecipe(exporter, ToolsContent.CHAINSAW.get(), of(TagContent.STEEL_INGOTS), of(ItemContent.MOTOR), of(ItemContent.ENDERIC_COMPOUND), of(ItemContent.ADAMANT_INGOT), "chainsaw");
         offerAxeRecipe(exporter, ToolsContent.PROMETHIUM_AXE.get(), of(ItemContent.PROMETHEUM_INGOT), of(BlockContent.DESTROYER.asItem()), "promaxe");

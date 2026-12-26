@@ -2,10 +2,8 @@ package rearth.oritech.spaceage.init;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -15,7 +13,6 @@ import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlock;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock;
-import rearth.oritech.spaceage.block.basic.CornCropBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.GlobeBlock;
 import rearth.oritech.spaceage.block.basic.NavigationComputerBlock;
@@ -23,7 +20,6 @@ import rearth.oritech.spaceage.block.basic.PlanetBlock;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
 import rearth.oritech.spaceage.block.basic.RocketPadBlock;
-import rearth.oritech.spaceage.block.basic.StableFarmlandBlock;
 import rearth.oritech.spaceage.block.basic.StellarGemsBlock;
 import rearth.oritech.spaceage.block.beam_aperture.BeamApertureBlock;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlock;
@@ -41,17 +37,6 @@ public final class SpaceAgeBlocks {
 
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(OritechSpaceAge.MOD_ID);
 
-    public static final DeferredBlock<StableFarmlandBlock> STABLE_FARMLAND = BLOCKS.registerBlock(
-            "stable_farmland", StableFarmlandBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.FARMLAND));
-
-    @NoBlockItem
-    public static final DeferredBlock<CornCropBlock> CORN_TALL = registerCorn("corn_tall", 2);
-    @NoBlockItem
-    public static final DeferredBlock<CornCropBlock> CORN_RED = registerCorn("corn_red", 2);
-    @NoBlockItem
-    public static final DeferredBlock<CornCropBlock> CORN_GOLDEN = registerCorn("corn_golden", 3);
-    @NoBlockItem
-    public static final DeferredBlock<CornCropBlock> CORN_ASTRAL = registerCorn("corn_astral", 3);
     public static final DeferredBlock<Block> HOLO_SCREEN = BLOCKS.registerSimpleBlock("holo_screen",
             () -> machineProperties().lightLevel(state -> 4));
     public static final DeferredBlock<HoloControllerBlock> HOLO_CONTROLLER = BLOCKS.registerBlock("holo_controller",
@@ -194,13 +179,6 @@ public final class SpaceAgeBlocks {
             "launch_ramp", LaunchRampBlock::new, () -> machineProperties().noOcclusion());
 
     private SpaceAgeBlocks() {
-    }
-
-    private static DeferredBlock<CornCropBlock> registerCorn(String name, int height) {
-
-        return BLOCKS.registerBlock(name, properties -> new CornCropBlock(height, properties),
-                () -> BlockBehaviour.Properties.of().mapColor(MapColor.PLANT).noCollision().noOcclusion()
-                        .randomTicks().instabreak().sound(SoundType.CROP).pushReaction(PushReaction.DESTROY));
     }
 
     private static BlockBehaviour.Properties assemblyProperties() {

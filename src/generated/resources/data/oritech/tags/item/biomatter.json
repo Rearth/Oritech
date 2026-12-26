@@ -1,5 +1,9 @@
 {
   "values": [
+    "oritech:corn_tall_plant_matter",
+    "oritech:corn_red_plant_matter",
+    "oritech:corn_golden_plant_matter",
+    "oritech:corn_astral_plant_matter",
     {
       "id": "#minecraft:villager_plantable_seeds",
       "required": false

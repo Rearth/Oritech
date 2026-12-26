@@ -17,7 +17,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
@@ -26,6 +25,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -40,19 +40,17 @@ import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
-import rearth.oritech.spaceage.block.basic.CornGameTests;
-import rearth.oritech.spaceage.block.basic.CornCropBlock;
-import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
+import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.block.cubesat.CubeSatGameTests;
 import rearth.oritech.spaceage.block.hologram.HoloGameTests;
 import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
 import rearth.oritech.spaceage.block.mission_control.MissionControlMenu;
 import rearth.oritech.spaceage.block.robot_arm.RobotGameTests;
-import rearth.oritech.spaceage.entity.AlienDeityGameTests;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyGameTests;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
+import rearth.oritech.spaceage.entity.AlienDeityGameTests;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.init.SpaceAgeRecipes;
@@ -84,9 +82,9 @@ import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 import rearth.oritech.spaceage.simulation.rocket.RocketStructureScan;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.VacuumProcessing;
-import rearth.oritech.spaceage.simulation.survey.EarthScan;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Report;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Target;
+import rearth.oritech.spaceage.simulation.survey.EarthScan;
 import rearth.oritech.spaceage.simulation.survey.SurveyKnowledge;
 
 import java.util.LinkedHashSet;
@@ -114,9 +112,6 @@ public final class SpaceAgeGameTests {
     static {
         // Datapack content and asteroid worlds
         FUNCTIONS.register("content", () -> SpaceAgeGameTests::content);
-        FUNCTIONS.register("stable_farmland", () -> SpaceAgeGameTests::stableFarmland);
-        FUNCTIONS.register("corn_worldgen", () -> CornGameTests::worldgen);
-        FUNCTIONS.register("corn_growth_and_harvest", () -> CornGameTests::growthAndHarvest);
         FUNCTIONS.register("asteroid_generation", () -> AsteroidGameTests::generation);
         FUNCTIONS.register("asteroid_motion", () -> AsteroidMotionGameTests::motion);
         FUNCTIONS.register("dense_mining", () -> AsteroidGameTests::denseMining);
@@ -175,35 +170,6 @@ public final class SpaceAgeGameTests {
     }
 
     // Datapack content
-
-    private static void stableFarmland(GameTestHelper test) {
-
-        var level = test.getLevel();
-        var soil = new BlockPos(2, 1, 2);
-        var pos = test.absolutePos(soil);
-        var plant = soil.above();
-        var farmland = SpaceAgeBlocks.STABLE_FARMLAND.get();
-        test.setBlock(soil, farmland);
-        var state = level.getBlockState(pos);
-        test.assertTrue(state.isRandomlyTicking(), "Stable farmland needs random ticks");
-        for (var tick = 0; tick < 10; tick++) level.getBlockState(pos).randomTick(level, pos, level.getRandom());
-        test.assertBlockPresent(farmland, soil);
-        test.assertBlockProperty(soil, BlockStateProperties.MOISTURE, 7);
-
-        test.setBlock(plant, Blocks.WHEAT);
-        test.assertTrue(level.getBlockState(pos.above()).canSurvive(level, pos.above()), "Wheat must grow on stable farmland");
-        state.randomTick(level, pos, level.getRandom());
-        test.assertBlockProperty(plant, BlockStateProperties.AGE_7, 1);
-
-        var corn = SpaceAgeBlocks.CORN_GOLDEN.get();
-        test.setBlock(plant, corn.defaultBlockState().setValue(CornCropBlock.ROTATION, 1));
-        for (var tick = 0; tick <= CornCropBlock.RIPE_AGE; tick++) state.randomTick(level, pos, level.getRandom());
-        for (var section = 0; section < corn.matureHeight(); section++) {
-            test.assertBlockProperty(plant.above(section), CornCropBlock.AGE, CornCropBlock.RIPE_AGE);
-            test.assertBlockProperty(plant.above(section), CornCropBlock.ROTATION, 1);
-        }
-        test.succeed();
-    }
 
     private static void content(GameTestHelper test) {
 

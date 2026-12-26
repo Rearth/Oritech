@@ -2,6 +2,7 @@ package rearth.oritech.client.init;
 
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import rearth.oritech.Oritech;
+import rearth.oritech.client.drone.DroneVehicleRenderer;
 import rearth.oritech.client.renderers.PortalEntityRenderer;
 import rearth.oritech.client.renderers.blocks.*;
 import rearth.oritech.init.BlockEntitiesContent;
@@ -12,6 +13,7 @@ public class ModRenderers {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
 
         event.registerEntityRenderer(EntitiesContent.PORTAL_ENTITY.get(), PortalEntityRenderer::new);
+        event.registerEntityRenderer(EntitiesContent.DRONE_VEHICLE.get(), DroneVehicleRenderer::new);
 
         // processing
         event.registerBlockEntityRenderer(BlockEntitiesContent.PULVERIZER.get(), ctx -> new MachineRenderer<>(ctx, "models/pulverizer"));
