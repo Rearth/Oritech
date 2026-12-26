@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_pointed_dripstone": {
+    "has_hydraulic_press": {
       "conditions": {
         "items": [
           {
-            "items": "minecraft:pointed_dripstone"
+            "items": "oritech:hydraulic_press"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "oritech:industrial_dripstone"
+        "recipe": "oritech:crafting/hydraulic_press"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_pointed_dripstone"
+      "has_hydraulic_press"
     ]
   ],
   "rewards": {
     "recipes": [
-      "oritech:industrial_dripstone"
+      "oritech:crafting/hydraulic_press"
     ]
   }
 }

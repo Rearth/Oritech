@@ -18,11 +18,11 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.function.Consumer;
 
-public final class IndustrialDripstoneBlock extends PointedDripstoneBlock implements TooltipProvider {
+public final class ProductiveDripstoneBlock extends PointedDripstoneBlock implements TooltipProvider {
 
-    public static final MapCodec<PointedDripstoneBlock> CODEC = simpleCodec(IndustrialDripstoneBlock::new);
+    public static final MapCodec<PointedDripstoneBlock> CODEC = simpleCodec(ProductiveDripstoneBlock::new);
 
-    public IndustrialDripstoneBlock(Properties properties) {
+    public ProductiveDripstoneBlock(Properties properties) {
         super(properties);
     }
 
@@ -34,7 +34,7 @@ public final class IndustrialDripstoneBlock extends PointedDripstoneBlock implem
     @Override
     public void addToTooltip(Item.TooltipContext tooltipContext, Consumer<Component> consumer, TooltipFlag tooltipFlag, DataComponentGetter dataComponentGetter) {
         if (Minecraft.getInstance().hasControlDown()) {
-            consumer.accept(Component.translatable("tooltip.oritech.industrial_dripstone").withStyle(ChatFormatting.GRAY));
+            consumer.accept(Component.translatable("tooltip.oritech.productive_dripstone").withStyle(ChatFormatting.GRAY));
         } else {
             consumer.accept(Component.translatable("tooltip.oritech.item_extra_info").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         }

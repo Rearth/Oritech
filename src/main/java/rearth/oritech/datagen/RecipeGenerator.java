@@ -16,12 +16,16 @@ import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStackTemplate;
 import rearth.oritech.Oritech;
 import rearth.oritech.datagen.builders.*;
 import rearth.oritech.datagen.builders.util.MetalProcessingChainBuilder;
 import rearth.oritech.init.*;
+import rearth.oritech.init.recipes.OritechRecipe;
+import rearth.oritech.init.recipes.RecipeContent;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static rearth.oritech.datagen.builders.util.RecipeHelpers.*;
@@ -354,7 +358,7 @@ public class RecipeGenerator extends RecipeProvider {
 
     private void addFarming() {
 
-        shapeless(RecipeCategory.MISC, BlockContent.INDUSTRIAL_DRIPSTONE)
+        shapeless(RecipeCategory.MISC, BlockContent.PRODUCTIVE_DRIPSTONE)
                 .requires(Items.POINTED_DRIPSTONE).requires(Items.COPPER_INGOT).requires(ItemContent.STEEL_INGOT)
                 .unlockedBy("has_pointed_dripstone", has(Items.POINTED_DRIPSTONE)).save(output);
 
@@ -368,6 +372,11 @@ public class RecipeGenerator extends RecipeProvider {
         cornSeedRecipe(ItemContent.CORN_RED, Items.BEETROOT_SEEDS);
         cornSeedRecipe(ItemContent.CORN_GOLDEN, Items.GOLD_NUGGET);
         cornSeedRecipe(ItemContent.CORN_ASTRAL, Items.AMETHYST_SHARD);
+        output.accept(recipeKey("squeezing/astral_corn"),
+                new OritechRecipe(List.of(Ingredient.of(ItemContent.CORN_ASTRAL.ear())),
+                        List.of(new ItemStackTemplate(ItemContent.STARCH.get())), Optional.empty(),
+                        List.of(new FluidStackTemplate(FluidContent.STILL_STRANGE_MATTER.get(), 10)),
+                        30, RecipeContent.SQUEEZING.get()), null);
     }
 
     private void cornSeedRecipe(ItemContent.CornItems corn, Item ingredient) {
@@ -498,6 +507,7 @@ public class RecipeGenerator extends RecipeProvider {
         offerGeneratorRecipe(exporter, BlockContent.REFINERY_CHAMBER_MODULE.asItem(), of(BlockContent.PORTABLE_TANK.asItem()), of(TagContent.SILICON), of(BlockContent.INDUSTRIAL_SUPPORT_BEAM), of(cItemTag("ingots/copper")), "refinerymodulealt");
         // industrial_chiller
         offerGeneratorRecipe(exporter, BlockContent.INDUSTRIAL_CHILLER.asItem(), of(Blocks.CAULDRON.asItem()), of(Blocks.ICE.asItem()), of(ItemContent.MOTOR), of(cItemTag("ingots/iron")), "industrial_chiller");
+        offerEarlyGeneratorRecipe(exporter, BlockContent.HYDRAULIC_PRESS.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MOTOR), of(Items.PISTON), of(TagContent.STEEL_INGOTS), "hydraulic_press", "scs", " b ", "fff");
         // centrifuge
         offerFurnaceRecipe(exporter, BlockContent.CENTRIFUGE.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.PROCESSING_UNIT), of(ItemContent.MOTOR), of(TagContent.STEEL_INGOTS), of(Items.GLASS_BOTTLE), "centrifuge");
         offerFurnaceRecipe(exporter, BlockContent.CENTRIFUGE.asItem(), of(ItemContent.MOTOR), of(cItemTag("storage_blocks/iron")), of(cItemTag("ingots/copper")), of(ItemContent.MOTOR), of(Items.GLASS_BOTTLE), "centrifugealt");

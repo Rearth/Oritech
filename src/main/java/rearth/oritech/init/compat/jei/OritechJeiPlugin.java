@@ -23,11 +23,13 @@ import rearth.oritech.block.entity.processing.AssemblerBlockEntity;
 import rearth.oritech.block.entity.processing.CentrifugeBlockEntity;
 import rearth.oritech.block.entity.processing.IndustrialChillerBlockEntity;
 import rearth.oritech.block.entity.processing.FoundryBlockEntity;
+import rearth.oritech.block.entity.processing.HydraulicPressBlockEntity;
 import rearth.oritech.block.entity.processing.FragmentForgeBlockEntity;
 import rearth.oritech.block.entity.processing.PulverizerBlockEntity;
 import rearth.oritech.block.entity.processing.RefineryBlockEntity;
 import rearth.oritech.client.ui.ItemFilterScreen;
 import rearth.oritech.client.ui.CentrifugeScreenHandler;
+import rearth.oritech.client.ui.HydraulicPressScreenHandler;
 import rearth.oritech.client.ui.OritechMachineScreen;
 import rearth.oritech.client.ui.OritechScreenHandler;
 import rearth.oritech.client.ui.CyberneticAugmentationCenterScreen;
@@ -78,6 +80,8 @@ public final class OritechJeiPlugin implements IModPlugin {
                 CentrifugeBlockEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.CENTRIFUGE_FLUID, BlockContent.CENTRIFUGE.get(),
                 CentrifugeBlockEntity.class);
+        registerMachineCategory(registration, OritechJeiRecipeTypes.SQUEEZING, BlockContent.HYDRAULIC_PRESS.get(),
+                HydraulicPressBlockEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.BIO_GENERATOR, BlockContent.BIO_GENERATOR.get(),
                 BioGeneratorEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.FUEL_GENERATOR, BlockContent.FUEL_GENERATOR.get(),
@@ -124,6 +128,7 @@ public final class OritechJeiPlugin implements IModPlugin {
         registerRecipes(registration, OritechJeiRecipeTypes.INDUSTRIAL_CHILLER, RecipeContent.INDUSTRIAL_CHILLER);
         registerRecipes(registration, OritechJeiRecipeTypes.CENTRIFUGE, RecipeContent.CENTRIFUGE);
         registerRecipes(registration, OritechJeiRecipeTypes.CENTRIFUGE_FLUID, RecipeContent.CENTRIFUGE_FLUID);
+        registerRecipes(registration, OritechJeiRecipeTypes.SQUEEZING, RecipeContent.SQUEEZING);
         registerRecipes(registration, OritechJeiRecipeTypes.ATOMIC_FORGE, RecipeContent.ATOMIC_FORGE);
 
         registerRecipes(registration, OritechJeiRecipeTypes.BIO_GENERATOR, RecipeContent.BIO_GENERATOR);
@@ -182,6 +187,9 @@ public final class OritechJeiPlugin implements IModPlugin {
                 CentrifugeScreenHandler.class, ModScreens.CENTRIFUGE_SCREEN.get(),
                 OritechJeiRecipeTypes.CENTRIFUGE_FLUID, 0, 1, 3, 36);
         registration.addRecipeTransferHandler(
+                HydraulicPressScreenHandler.class, ModScreens.HYDRAULIC_PRESS_SCREEN.get(),
+                OritechJeiRecipeTypes.SQUEEZING, 0, 1, 2, 36);
+        registration.addRecipeTransferHandler(
                 UpgradableOritechScreenHandler.class, ModScreens.POWERED_FURNACE_SCREEN.get(),
                 RecipeTypes.SMELTING, 0, 1, 2, 36);
     }
@@ -197,6 +205,7 @@ public final class OritechJeiPlugin implements IModPlugin {
         registerCraftingStations(registration, OritechJeiRecipeTypes.INDUSTRIAL_CHILLER, BlockContent.INDUSTRIAL_CHILLER.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.CENTRIFUGE, BlockContent.CENTRIFUGE.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.CENTRIFUGE_FLUID, BlockContent.CENTRIFUGE.get());
+        registerCraftingStations(registration, OritechJeiRecipeTypes.SQUEEZING, BlockContent.HYDRAULIC_PRESS.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.ATOMIC_FORGE,
                 BlockContent.ATOMIC_FORGE.get(), BlockContent.ENDERIC_LASER.get());
 

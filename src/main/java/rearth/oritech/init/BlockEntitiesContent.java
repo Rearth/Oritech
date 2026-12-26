@@ -66,6 +66,11 @@ public class BlockEntitiesContent {
     @AssignSidedFluid
     public static final Supplier<BlockEntityType<IndustrialChillerBlockEntity>> INDUSTRIAL_CHILLER = BLOCK_ENTITY_TYPES.register("industrial_chiller", () -> new BlockEntityType<>(IndustrialChillerBlockEntity::new, BlockContent.INDUSTRIAL_CHILLER.get()));
 
+    @AssignSidedInventory
+    @AssignSidedEnergy
+    @AssignSidedFluid
+    public static final Supplier<BlockEntityType<HydraulicPressBlockEntity>> HYDRAULIC_PRESS = BLOCK_ENTITY_TYPES.register("hydraulic_press", () -> new BlockEntityType<>(HydraulicPressBlockEntity::new, BlockContent.HYDRAULIC_PRESS.get()));
+
     @AssignSidedFluid
     @AssignSidedInventory
     @AssignSidedEnergy

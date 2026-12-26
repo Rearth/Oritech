@@ -179,22 +179,22 @@ public class ModelGenerator extends ModelProvider {
         }
     }
 
-    private static void generateIndustrialDripstoneModels(BlockModelGenerators generator) {
-        var block = BlockContent.INDUSTRIAL_DRIPSTONE.get();
+    private static void generateProductiveDripstoneModels(BlockModelGenerators generator) {
+        var block = BlockContent.PRODUCTIVE_DRIPSTONE.get();
         var model = ModelLocationUtils.getModelLocation(block);
-        // Flip the upward model for hanging dripstone so each thickness needs only one texture.
+        // The stage models are upright, so flip them for hanging dripstone.
         var variants = PropertyDispatch.initial(PointedDripstoneBlock.TIP_DIRECTION, PointedDripstoneBlock.THICKNESS)
                 .generate((direction, thickness) -> {
                     var variant = plainVariant(model.withSuffix("_" + thickness.getSerializedName()));
                     return direction == Direction.DOWN ? variant.with(X_ROT_180) : variant;
                 });
         generator.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
-        generator.registerSimpleFlatItemModel(block, "_tip");
+        generator.registerSimpleItemModel(block, model.withSuffix("_tip"));
     }
 
     private void generateBlockStateModels(BlockModelGenerators generator) {
 
-        generateIndustrialDripstoneModels(generator);
+        generateProductiveDripstoneModels(generator);
         var farmland = BlockContent.STABLE_FARMLAND.get();
         var textures = new TextureMapping().put(TextureSlot.DIRT, TextureMapping.getBlockTexture(Blocks.DIRT))
                 .put(TextureSlot.TOP, TextureMapping.getBlockTexture(farmland));
@@ -277,6 +277,7 @@ public class ModelGenerator extends ModelProvider {
         createNonTemplateModelBlock(BlockContent.TAINTED_REFINERY.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.REFINERY_CHAMBER_MODULE.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.INDUSTRIAL_CHILLER.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
+        createNonTemplateModelBlock(BlockContent.HYDRAULIC_PRESS.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.CENTRIFUGE.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.ATOMIC_FORGE.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.POWERED_FURNACE.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);

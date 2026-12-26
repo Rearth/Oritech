@@ -1,0 +1,11 @@
+{
+  "type": "oritech:squeezing",
+  "fluidOutput": {
+    "amount": 10,
+    "id": "oritech:still_strange_matter"
+  },
+  "input": "oritech:corn_astral_ear",
+  "result": {
+    "id": "oritech:starch"
+  }
+}

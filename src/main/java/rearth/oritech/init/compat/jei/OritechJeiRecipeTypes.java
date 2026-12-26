@@ -14,6 +14,7 @@ final class OritechJeiRecipeTypes {
     static final IRecipeHolderType<OritechRecipe> FOUNDRY = create("foundry");
     static final IRecipeHolderType<OritechRecipe> CENTRIFUGE = create("centrifuge");
     static final IRecipeHolderType<OritechRecipe> CENTRIFUGE_FLUID = create("centrifuge_fluid");
+    static final IRecipeHolderType<OritechRecipe> SQUEEZING = create("squeezing");
     static final IRecipeHolderType<OritechRecipe> ATOMIC_FORGE = create("atomic_forge");
     static final IRecipeHolderType<OritechRecipe> BIO_GENERATOR = create("bio_generator");
     static final IRecipeHolderType<OritechRecipe> FUEL_GENERATOR = create("fuel_generator");

@@ -136,6 +136,7 @@ public class ItemContent {
     public static final DeferredItem<Item> MOTOR = ITEMS.registerItem("motor", props -> new CustomTooltipItem(props, "tooltip.oritech.motor.ribbon_upgrade"));
     public static final DeferredItem<Item> BASIC_BATTERY = ITEMS.registerSimpleItem("basic_battery");
     public static final DeferredItem<Item> RAW_SILICON = ITEMS.registerSimpleItem("raw_silicon");
+    public static final DeferredItem<Item> STARCH = ITEMS.registerSimpleItem("starch");
     public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");
     public static final DeferredItem<Item> RAW_BIOPOLYMER = ITEMS.registerSimpleItem("raw_biopolymer");
     public static final DeferredItem<Item> POLYMER_RESIN = ITEMS.registerSimpleItem("polymer_resin");

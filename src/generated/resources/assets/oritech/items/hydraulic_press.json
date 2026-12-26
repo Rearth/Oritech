@@ -1,0 +1,9 @@
+{
+  "model": {
+    "type": "minecraft:special",
+    "base": "oritech:item/hydraulic_press",
+    "model": {
+      "type": "geckolib:geckolib"
+    }
+  }
+}

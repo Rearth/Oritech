@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "#oritech:plating",
+    "c": "minecraft:piston",
+    "f": "#c:ingots/steel",
+    "s": "oritech:motor"
+  },
+  "pattern": [
+    "scs",
+    " b ",
+    "fff"
+  ],
+  "result": {
+    "id": "oritech:hydraulic_press"
+  }
+}

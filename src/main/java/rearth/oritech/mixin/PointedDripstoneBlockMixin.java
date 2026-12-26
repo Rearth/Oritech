@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.state.properties.DripstoneThickness;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import rearth.oritech.block.blocks.interaction.IndustrialDripstoneBlock;
+import rearth.oritech.block.blocks.interaction.ProductiveDripstoneBlock;
 
 @Mixin(PointedDripstoneBlock.class)
 public abstract class PointedDripstoneBlockMixin {
@@ -33,8 +33,8 @@ public abstract class PointedDripstoneBlockMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/BlockState;is(Ljava/lang/Object;)Z"),
         require = 6
     )
-    private static boolean oritech$recognizeIndustrialDripstone(BlockState state, Object block, Operation<Boolean> original) {
-        return state.getBlock() instanceof IndustrialDripstoneBlock || original.call(state, block);
+    private static boolean oritech$recognizeProductiveDripstone(BlockState state, Object block, Operation<Boolean> original) {
+        return state.getBlock() instanceof ProductiveDripstoneBlock || original.call(state, block);
     }
 
     // Vanilla creates both hanging and rising segments from this call. Keep their source material available to the placement helper.
@@ -59,9 +59,9 @@ public abstract class PointedDripstoneBlockMixin {
         method = "maybeTransferFluid",
         at = @At(value = "INVOKE", target = "Lnet/neoforged/neoforge/fluids/FluidType$DripstoneDripInfo;chance()F")
     )
-    private static float oritech$industrialCauldronFillChance(float chance, @Local(argsOnly = true) BlockState state,
-                                                             @Local(argsOnly = true) ServerLevel level, @Local(argsOnly = true) BlockPos pos) {
-        if (state.getBlock() instanceof IndustrialDripstoneBlock && !level.getBlockState(pos.above(2)).is(Blocks.MUD)) {
+    private static float oritech$productiveCauldronFillChance(float chance, @Local(argsOnly = true) BlockState state,
+                                                              @Local(argsOnly = true) ServerLevel level, @Local(argsOnly = true) BlockPos pos) {
+        if (state.getBlock() instanceof ProductiveDripstoneBlock && !level.getBlockState(pos.above(2)).is(Blocks.MUD)) {
             return 1.0F;
         }
         return chance;

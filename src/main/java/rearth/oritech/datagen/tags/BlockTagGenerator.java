@@ -27,7 +27,7 @@ public class BlockTagGenerator extends BlockTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider arg) {
         tag(TagContent.GEODE_TARGETS).add(Blocks.BUDDING_AMETHYST);
-        tag(BlockTags.HAPPY_GHAST_AVOIDS).add(BlockContent.INDUSTRIAL_DRIPSTONE.get());
+        tag(BlockTags.HAPPY_GHAST_AVOIDS).add(BlockContent.PRODUCTIVE_DRIPSTONE.get());
         
         var pickaxeBuilder = this.tag(BlockTags.MINEABLE_WITH_PICKAXE);
         

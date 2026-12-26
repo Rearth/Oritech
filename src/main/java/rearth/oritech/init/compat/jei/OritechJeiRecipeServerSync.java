@@ -27,6 +27,7 @@ public final class OritechJeiRecipeServerSync {
                 RecipeContent.FOUNDRY.get(),
                 RecipeContent.CENTRIFUGE.get(),
                 RecipeContent.CENTRIFUGE_FLUID.get(),
+                RecipeContent.SQUEEZING.get(),
                 RecipeContent.ATOMIC_FORGE.get(),
                 RecipeContent.BIO_GENERATOR.get(),
                 RecipeContent.FUEL_GENERATOR.get(),

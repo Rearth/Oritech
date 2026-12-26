@@ -55,6 +55,7 @@ public class ModScreens {
     public static final Supplier<MenuType<TaintedRefineryScreenHandler>> TAINTED_REFINERY_SCREEN = MENUS.register("tainted_refinery_screen", () -> IMenuTypeExtension.create(TaintedRefineryScreenHandler::new));
 
     public static final Supplier<MenuType<DroneScreenHandler>> DRONE_SCREEN = MENUS.register("drone_screen", () -> IMenuTypeExtension.create(DroneScreenHandler::new));
+    public static final Supplier<MenuType<HydraulicPressScreenHandler>> HYDRAULIC_PRESS_SCREEN = MENUS.register("hydraulic_press_screen", () -> IMenuTypeExtension.create(HydraulicPressScreenHandler::new));
     public static final Supplier<MenuType<CentrifugeScreenHandler>> CENTRIFUGE_SCREEN = MENUS.register("centrifuge_screen", () -> IMenuTypeExtension.create(CentrifugeScreenHandler::new));
     public static final Supplier<MenuType<InventoryProxyScreenHandler>> INVENTORY_PROXY_SCREEN = MENUS.register("inventory_proxy_screen", () -> IMenuTypeExtension.create(InventoryProxyScreenHandler::new));
 
@@ -91,6 +92,7 @@ public class ModScreens {
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(PLACER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(FERTILIZER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(LASER_SCREEN.get(), UpgradableOritechScreen::new);
+        event.register(HYDRAULIC_PRESS_SCREEN.get(), HydraulicPressScreen::new);
         event.register(CENTRIFUGE_SCREEN.get(), CentrifugeScreen::new);
         event.register(ADDON_SPLICER_SCREEN.get(), AddonSplicerScreen::new);
 

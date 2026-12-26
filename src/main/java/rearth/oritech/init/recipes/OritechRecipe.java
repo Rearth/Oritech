@@ -1,8 +1,10 @@
 package rearth.oritech.init.recipes;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.util.ExtraCodecs;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.crafting.*;
@@ -32,6 +34,20 @@ public record OritechRecipe(List<Ingredient> itemInputs, List<ItemStackTemplate>
                 Codec.INT.optionalFieldOf("time", 60).forGetter(OritechRecipe::time)
         ).apply(instance, (itemInputs, itemResults, fluidInput, fluidOutputs, time) ->
                 new OritechRecipe(itemInputs, itemResults, fluidInput, fluidOutputs, time, recipeType)));
+        return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
+    }
+
+    public static RecipeSerializer<OritechRecipe> CreateSqueezingSerializer(RecipeType<OritechRecipe> recipeType) {
+        var codec = RecordCodecBuilder.<OritechRecipe>mapCodec(instance -> instance.group(
+                Ingredient.CODEC.fieldOf("input").forGetter(recipe -> recipe.itemInputs().getFirst()),
+                ItemStackTemplate.CODEC.optionalFieldOf("result").forGetter(recipe -> recipe.itemResults().stream().findFirst()),
+                FluidStackTemplate.CODEC.optionalFieldOf("fluidOutput").forGetter(recipe -> recipe.fluidOutputs().stream().findFirst()),
+                ExtraCodecs.POSITIVE_INT.optionalFieldOf("time", 30).forGetter(OritechRecipe::time)
+        ).apply(instance, (input, result, fluid, time) ->
+                new OritechRecipe(List.of(input), result.stream().toList(), Optional.empty(), fluid.stream().toList(), time, recipeType)))
+                .validate(recipe -> recipe.itemResults().isEmpty() && recipe.fluidOutputs().isEmpty()
+                        ? DataResult.error(() -> "Squeezing requires an item or fluid output")
+                        : DataResult.success(recipe));
         return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
     }
 

@@ -1,6 +1,6 @@
 {
   "values": [
-    "oritech:industrial_dripstone",
+    "oritech:productive_dripstone",
     "oritech:spawner_cage",
     "oritech:machine_frame",
     "oritech:pipe_core",
@@ -48,6 +48,7 @@
     "oritech:foundry",
     "oritech:industrial_chiller",
     "oritech:centrifuge",
+    "oritech:hydraulic_press",
     "oritech:atomic_forge",
     "oritech:refinery",
     "oritech:tainted_refinery",

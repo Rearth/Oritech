@@ -358,6 +358,7 @@ public class OritechConfig {
         public final BasicMachineConfig foundryData;
         public final BasicMachineConfig industrial_chillerData;
         public final BasicMachineConfig fragmentForgeData;
+        public final HydraulicPressConfig hydraulicPressData;
         public final FurnaceConfig furnaceData;
         public final BasicMachineConfig pulverizerData;
         public final BasicMachineConfig refineryData;
@@ -371,6 +372,7 @@ public class OritechConfig {
             foundryData = new BasicMachineConfig(b, "foundryData", 50_000, 128 * 8, 0, 128);
             industrial_chillerData = new BasicMachineConfig(b, "industrial_chillerData", 50_000, 32 * 8, 0, 32);
             fragmentForgeData = new BasicMachineConfig(b, "fragmentForgeData", 50_000, 256 * 8, 0, 256);
+            hydraulicPressData = new HydraulicPressConfig(b);
             furnaceData = new FurnaceConfig(b);
             pulverizerData = new BasicMachineConfig(b, "pulverizerData", 25_000, 32 * 8, 0, 32);
             refineryData = new BasicMachineConfig(b, "refineryData", 50_000, 64 * 8, 0, 64);
@@ -552,6 +554,19 @@ public class OritechConfig {
             maxEnergyInsertion = b.defineInRange("maxEnergyInsertion", 64L * 8, 0L, Long.MAX_VALUE);
             energyPerTick = b.defineInRange("energyPerTick", 64, 0, Integer.MAX_VALUE);
             tankSizeInBuckets = b.comment("Fluid tank size in buckets").defineInRange("tankSizeInBuckets", 16L, 0L, Long.MAX_VALUE);
+            b.pop();
+        }
+    }
+
+    public static class HydraulicPressConfig extends BasicMachineConfig {
+        public static final int DEFAULT_CYCLE_TICKS = 50;
+        public final ModConfigSpec.IntValue cycleTicks;
+
+        HydraulicPressConfig(ModConfigSpec.Builder b) {
+            super(b, "hydraulicPressData", 25_000, 32 * 8, 0, 32);
+            b.push("hydraulicPressData");
+            cycleTicks = b.comment("Base duration of crafting-grid compaction in ticks before speed upgrades. Squeezing uses its recipe time.")
+                    .defineInRange("cycleTicks", DEFAULT_CYCLE_TICKS, 1, Integer.MAX_VALUE);
             b.pop();
         }
     }

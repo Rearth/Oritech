@@ -11,11 +11,11 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "oritech:industrial_dripstone"
+          "name": "oritech:productive_dripstone"
         }
       ],
       "rolls": 1.0
     }
   ],
-  "random_sequence": "oritech:blocks/industrial_dripstone"
+  "random_sequence": "oritech:blocks/productive_dripstone"
 }

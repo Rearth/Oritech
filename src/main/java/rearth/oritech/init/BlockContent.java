@@ -63,8 +63,8 @@ public class BlockContent {
     // hints for item groups
     public static final List<Pair<DeferredItem<BlockItem>, ItemContent.Groups>> BLOCK_GROUPS = new ArrayList<>();
 
-    public static final DeferredBlock<IndustrialDripstoneBlock> INDUSTRIAL_DRIPSTONE = BLOCKS.registerBlock(
-            "industrial_dripstone", IndustrialDripstoneBlock::new,
+    public static final DeferredBlock<ProductiveDripstoneBlock> PRODUCTIVE_DRIPSTONE = BLOCKS.registerBlock(
+            "productive_dripstone", ProductiveDripstoneBlock::new,
             () -> BlockBehaviour.Properties.ofFullCopy(Blocks.POINTED_DRIPSTONE).mapColor(MapColor.COLOR_ORANGE));
 
     public static final DeferredBlock<StableFarmlandBlock> STABLE_FARMLAND = BLOCKS.registerBlock(
@@ -164,6 +164,8 @@ public class BlockContent {
     public static final DeferredBlock<Block> INDUSTRIAL_CHILLER = BLOCKS.registerBlock("industrial_chiller", IndustrialChillerBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)
     public static final DeferredBlock<Block> CENTRIFUGE = BLOCKS.registerBlock("centrifuge", CentrifugeBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+    @UseGeoBlockItem(scale = 0.7f)
+    public static final DeferredBlock<Block> HYDRAULIC_PRESS = BLOCKS.registerBlock("hydraulic_press", HydraulicPressBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.3f, defaultColor = ColorableMachine.ColorVariant.INDUSTRIAL)
     @ItemRarity(Rarity.RARE)
     public static final DeferredBlock<Block> ATOMIC_FORGE = BLOCKS.registerBlock("atomic_forge", AtomicForgeBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
