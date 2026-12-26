@@ -392,6 +392,7 @@
   "message.oritech.geode_resonator.empty": "No resonance detected in nearby loaded chunks.",
   "message.oritech.geode_resonator.found": "Amethyst resonance: %s blocks away (%s horizontal), Y %s",
   "tooltip.oritech.industrial_chiller": "Działa dwa razy szybciej (i wydajniej) w zimnych biomach.",
+  "tooltip.oritech.industrial_dripstone": "Fills cauldrons faster than pointed dripstone.",
   "tooltip.oritech.motor.ribbon_upgrade": "Right-click an active item or fluid ribbon extractor to boost transfer.",
   "tooltip.oritech.enderic_railgun.1": "Left mouse fires a continous beam that can transfer energy, mine blocks, damage",
   "tooltip.oritech.enderic_railgun.2": "entities and transform mined items similar to an enderic laser.",
