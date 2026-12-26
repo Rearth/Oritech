@@ -392,6 +392,7 @@
   "message.oritech.geode_resonator.empty": "Nenhuma ressonância detectada nos chunks carregados próximos.",
   "message.oritech.geode_resonator.found": "Ressonância de ametista: a %s blocos (%s na horizontal), Y %s",
   "tooltip.oritech.industrial_chiller": "Funciona com o dobro da velocidade (e eficiência) em biomas frios.",
+  "tooltip.oritech.industrial_dripstone": "Fills cauldrons faster than pointed dripstone.",
   "tooltip.oritech.motor.ribbon_upgrade": "Right-click an active item or fluid ribbon extractor to boost transfer.",
   "tooltip.oritech.enderic_railgun.1": "O botão esquerdo do mouse dispara um feixe contínuo que pode transferir energia, minerar blocos, causar dano a",
   "tooltip.oritech.enderic_railgun.2": "entidades e transformar itens minerados de forma semelhante a um laser endérico.",
