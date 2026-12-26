@@ -225,9 +225,12 @@ public abstract class GenericPipeBlock extends AbstractPipeBlock implements Wren
                 
                 // Update network data if the state was changed
                 if (!neighborState.equals(updatedState) || pipeBlock instanceof GenericPipeDuctBlock) {
-                    boolean interfaceBlock = updatedState.is(getConnectionBlock().getBlock());
-                    if (neighborToggled)
-                        GenericPipeInterfaceEntity.addNode(world, neighborPos, interfaceBlock, updatedState, getNetworkData(world));
+                    if (neighborToggled) {
+                        // The neighbor may be a different variant or use a different registry.
+                        boolean isInterface = updatedState.getBlock() instanceof GenericPipeConnectionBlock;
+                        var neighborData = pipeBlock.getNetworkData(world);
+                        GenericPipeInterfaceEntity.addNode(world, neighborPos, isInterface, updatedState, neighborData);
+                    }
                 }
             }
         }

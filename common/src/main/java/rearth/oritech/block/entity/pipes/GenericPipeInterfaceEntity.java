@@ -16,6 +16,8 @@ import org.jetbrains.annotations.Nullable;
 import rearth.oritech.Oritech;
 import rearth.oritech.block.blocks.pipes.AbstractPipeBlock;
 import rearth.oritech.block.blocks.pipes.GenericPipeBlock;
+import rearth.oritech.block.blocks.pipes.GenericPipeConnectionBlock;
+import rearth.oritech.block.blocks.pipes.GenericPipeDuctBlock;
 import rearth.oritech.block.entity.interaction.PipeBoosterBlockEntity;
 
 import java.util.*;
@@ -31,6 +33,10 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
     public BlockPos connectedBooster = BlockPos.ZERO;
 
     private PipeBoosterBlockEntity cachedBooster;
+    private long nextRepairTick;
+
+    // Each rebuild creates a new target set, which invalidates the transfer caches.
+    protected Set<Tuple<BlockPos, Direction>> cachedNetwork;
 
     public GenericPipeInterfaceEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -76,11 +82,21 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
     public static void addNode(Level world, BlockPos pos, boolean isInterface, BlockState newState, PipeNetworkData data) {
         Oritech.LOGGER.debug("registering/updating node: " + pos);
 
+        registerNode(world, pos, isInterface, newState, data);
+        updateFromNode(world, pos, data);
+    }
+
+    private static void registerNode(Level world, BlockPos pos, boolean isInterface, BlockState newState, PipeNetworkData data) {
         data.pipes.add(pos);
         var connectedMachines = new HashSet<BlockPos>(6);
         var block = (AbstractPipeBlock) newState.getBlock();
+
         for (var neighbor : Direction.values()) {
             var neighborPos = pos.relative(neighbor);
+            if (!world.hasChunkAt(neighborPos)) {
+                continue;
+            }
+
             var neighborMap = data.machinePipeNeighbors.getOrDefault(neighborPos, new HashSet<>());
             if (block.hasMachineInDirection(neighbor, world, pos, block.apiValidationFunction())) {
                 if (block.isConnectingInDirection(newState, neighbor, pos, world, false))
@@ -100,8 +116,6 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
         } else {
             data.machineInterfaces.remove(pos);
         }
-
-        updateFromNode(world, pos, data);
     }
 
     public static void removeNode(Level world, BlockPos pos, boolean wasInterface, BlockState oldState, PipeNetworkData data) {
@@ -114,8 +128,7 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
 
         removeStaleMachinePipeNeighbors(pos, data);
 
-        data.pipeNetworks.remove(oldNetwork);
-        data.pipeNetworkInterfaces.remove(oldNetwork);
+        data.removeNetwork(oldNetwork);
         data.pipeNetworkLinks.remove(pos);
 
         // re-calculate old network, is either shorter or split into multiple ones (starting from ones this block was connected to)
@@ -137,29 +150,30 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
 
         var searchInstance = new FloodFillSearch(pos, data.pipes, world);
         var foundNetwork = new HashSet<>(searchInstance.complete());
-        var foundMachines = findConnectedMachines(foundNetwork, data);
 
-        Oritech.LOGGER.debug("Nodes:    " + foundNetwork.size() + " | " + foundNetwork);
-        Oritech.LOGGER.debug("Machines: " + foundMachines.size() + " | " + foundMachines.stream().map(elem -> elem.getA() + ":" + elem.getB()).toList());
+        if (!foundNetwork.isEmpty()) {
+            replaceNetwork(foundNetwork, data);
+        }
+    }
 
-        var netID = foundNetwork.hashCode();
-        data.pipeNetworks.put(netID, foundNetwork);
-        data.pipeNetworkInterfaces.put(netID, foundMachines);
+    private static int replaceNetwork(Set<BlockPos> nodes, PipeNetworkData data) {
+        int id = data.allocateNetworkId();
 
-        // these networks will be replaced, since these nodes now belong to the new network
-        var networksToRemove = new HashSet<Integer>();
+        // A rebuild can merge or split old networks. Drop their cached targets and links
+        // so an interface outside the rebuilt component can rediscover its own network.
+        for (var node : nodes) {
+            var previousId = data.pipeNetworkLinks.get(node);
+            if (previousId != null) {
+                data.removeNetwork(previousId);
+            }
 
-        for (var node : foundNetwork) {
-            networksToRemove.add(data.pipeNetworkLinks.getOrDefault(node, -1));
-            data.pipeNetworkLinks.put(node, netID);
+            data.pipeNetworkLinks.put(node, id);
         }
 
-        networksToRemove.stream().filter(i -> i != -1 && i != netID).forEach(i -> {
-            data.pipeNetworks.remove(i);
-            data.pipeNetworkInterfaces.remove(i);
-        });
-
+        data.pipeNetworks.put(id, nodes);
+        data.pipeNetworkInterfaces.put(id, findConnectedMachines(nodes, data));
         data.setDirty();
+        return id;
     }
 
     private static Set<Tuple<BlockPos, Direction>> findConnectedMachines(Set<BlockPos> network, PipeNetworkData data) {
@@ -179,11 +193,103 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
         return res;
     }
 
-    public static Set<Tuple<BlockPos, Direction>> findNetworkTargets(BlockPos from, PipeNetworkData data) {
-        var connectedNetwork = data.pipeNetworkLinks.getOrDefault(from, -1);
-        if (connectedNetwork == -1) return new HashSet<>();
+    @Nullable
+    protected Set<Tuple<BlockPos, Direction>> resolveNetworkTargets(Level world, BlockPos from, PipeNetworkData data) {
+        var networkId = data.pipeNetworkLinks.get(from);
 
-        return data.pipeNetworkInterfaces.get(connectedNetwork);
+        // A valid source link can still hide a missing segment or destination registration.
+        if (!data.verifiedNetworks.contains(networkId) && world.getGameTime() >= nextRepairTick) {
+            repairNetwork(world, from, data);
+        }
+
+        return findNetworkTargets(from, data);
+    }
+
+    private void repairNetwork(Level world, BlockPos start, PipeNetworkData data) {
+        var nodes = discoverNetwork(world, start);
+        if (nodes == null) {
+            // Keep the saved data when discovery is incomplete. Back off before retrying.
+            nextRepairTick = world.getGameTime() + 100;
+            return;
+        }
+
+        // Register every pipe and machine before calculating the shared target set.
+        for (var pos : nodes) {
+            var state = world.getBlockState(pos);
+            boolean isInterface = state.getBlock() instanceof GenericPipeConnectionBlock;
+            registerNode(world, pos, isInterface, state, data);
+        }
+
+        int networkId = replaceNetwork(nodes, data);
+        data.verifiedNetworks.add(networkId);
+    }
+
+    /**
+     * Walks the actual pipe blocks so recovery can find positions missing from saved data.
+     * Returns null if the whole component cannot be read within the chunk and size limits.
+     */
+    @Nullable
+    private static Set<BlockPos> discoverNetwork(Level world, BlockPos start) {
+        var nodes = new HashSet<BlockPos>();
+        var pending = new ArrayDeque<BlockPos>();
+        nodes.add(start);
+        pending.add(start);
+
+        while (!pending.isEmpty()) {
+            var pos = pending.remove();
+            var state = world.getBlockState(pos);
+            if (!(state.getBlock() instanceof AbstractPipeBlock pipe)) {
+                return null;
+            }
+
+            for (var direction : Direction.values()) {
+                var neighbor = pos.relative(direction);
+                if (nodes.contains(neighbor)) {
+                    continue;
+                }
+
+                // Ducts read the neighboring state when checking an outgoing connection.
+                if (pipe instanceof GenericPipeDuctBlock && !world.hasChunkAt(neighbor)) {
+                    return null;
+                }
+
+                if (!pipe.isConnectingInDirection(state, direction, pos, world, false)) {
+                    continue;
+                }
+
+                // A connected side may lead to more pipes in an unloaded chunk.
+                if (!world.hasChunkAt(neighbor)) {
+                    return null;
+                }
+
+                var neighborState = world.getBlockState(neighbor);
+                if (!connectsBack(world, pipe, neighbor, neighborState, direction.getOpposite())) {
+                    continue;
+                }
+
+                if (nodes.size() >= MAX_SEARCH_COUNT) {
+                    return null;
+                }
+
+                nodes.add(neighbor);
+                pending.add(neighbor);
+            }
+        }
+
+        return nodes;
+    }
+
+    private static boolean connectsBack(Level world, AbstractPipeBlock pipe, BlockPos neighbor,
+                                        BlockState neighborState, Direction returnDirection) {
+        // Both sides must be enabled and belong to the same network type.
+        return neighborState.getBlock() instanceof AbstractPipeBlock other
+            && pipe.getPipeTypeName().equals(other.getPipeTypeName())
+            && other.isConnectingInDirection(neighborState, returnDirection, neighbor, world, false);
+    }
+
+    public static Set<Tuple<BlockPos, Direction>> findNetworkTargets(BlockPos from, PipeNetworkData data) {
+        var id = data.pipeNetworkLinks.get(from);
+        return id == null ? Collections.emptySet() : data.pipeNetworkInterfaces.get(id);
     }
 
     /**
@@ -288,6 +394,50 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
 
         public final HashMap<BlockPos, Set<Direction>> machinePipeNeighbors = new HashMap<>(); // List of neighboring pipes per machine, and the direction they are in. Missing direction means no connection
 
+        // Runtime only. After a reload, each network is checked on first use.
+        private final Set<Integer> verifiedNetworks = new HashSet<>();
+        private int nextNetworkId;
+
+        private int allocateNetworkId() {
+            // Skip the missing-network sentinel and IDs already loaded from disk.
+            while (nextNetworkId == -1
+                || pipeNetworks.containsKey(nextNetworkId)
+                || pipeNetworkInterfaces.containsKey(nextNetworkId)) {
+                nextNetworkId++;
+            }
+
+            return nextNetworkId++;
+        }
+
+        private void removeNetwork(int id) {
+            var previous = pipeNetworks.remove(id);
+            if (previous != null) {
+                for (var node : previous) {
+                    pipeNetworkLinks.remove(node, id);
+                }
+            }
+
+            pipeNetworkInterfaces.remove(id);
+            verifiedNetworks.remove(id);
+        }
+
+        // Old hash IDs could point several disconnected components at one target list.
+        // Discard all links sharing a corrupt ID before any of them can transfer.
+        private void discardInvalidNetworks() {
+            var invalidIds = new HashSet<Integer>();
+
+            pipeNetworkLinks.forEach((pos, id) -> {
+                var nodes = pipeNetworks.get(id);
+                if (id == -1 || nodes == null || !nodes.contains(pos) || !pipeNetworkInterfaces.containsKey(id)) {
+                    invalidIds.add(id);
+                }
+            });
+
+            // Clear aliases too, including positions absent from the saved node set.
+            pipeNetworkLinks.values().removeAll(invalidIds);
+            invalidIds.forEach(this::removeNetwork);
+        }
+
         @Override
         public int hashCode() {
             int result = pipeNetworkLinks.hashCode();
@@ -378,6 +528,7 @@ public abstract class GenericPipeInterfaceEntity extends BlockEntity implements 
                 }
             }
 
+            result.discardInvalidNetworks();
             result.setDirty();
 
             return result;

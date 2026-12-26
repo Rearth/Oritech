@@ -16,7 +16,6 @@ import rearth.oritech.api.item.ItemApi;
 import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.block.blocks.pipes.AbstractPipeBlock;
 import rearth.oritech.block.blocks.pipes.ExtractablePipeConnectionBlock;
-import rearth.oritech.block.blocks.pipes.item.ItemPipeBlock;
 import rearth.oritech.block.blocks.pipes.item.ItemPipeConnectionBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.BlockEntitiesContent;
@@ -59,10 +58,9 @@ public class ItemPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
         // find first itemstack from connected invs (that can be extracted)
         // try to move it to one of the destinations
         
-        var data = ItemPipeBlock.ITEM_PIPE_DATA.getOrDefault(world.dimension().location(), new PipeNetworkData());
-        var targets = findNetworkTargets(pos, data);
+        var data = block.getNetworkData(world);
+        var targets = resolveNetworkTargets(world, pos, data);
         if (targets == null) {
-            System.err.println("Yeah your pipe network likely is too long. At: " + this.getBlockPos());
             return;
         }
 
@@ -148,8 +146,7 @@ public class ItemPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
     }
 
     private void refreshTargetCaches(Level world, BlockPos pos, Set<Tuple<BlockPos, Direction>> targets) {
-        var netHash = targets.hashCode();
-        if (netHash == filteredTargetsNetHash && filteredTargetItemStorages != null) {
+        if (targets == cachedNetwork) {
             return;
         }
 
@@ -167,7 +164,7 @@ public class ItemPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
                                        .sorted(Comparator.comparingInt(target -> target.pos().distManhattan(pos)))
                                        .toList();
 
-        filteredTargetsNetHash = netHash;
+        cachedNetwork = targets;
         cachedTransferPaths.clear();
     }
     

@@ -7,7 +7,6 @@ import rearth.oritech.init.OritechConfig;
 import rearth.oritech.Oritech;
 import rearth.oritech.api.fluid.FluidApi;
 import rearth.oritech.block.blocks.pipes.ExtractablePipeConnectionBlock;
-import rearth.oritech.block.blocks.pipes.fluid.FluidPipeBlock;
 import rearth.oritech.block.blocks.pipes.fluid.FluidPipeConnectionBlock;
 import rearth.oritech.init.BlockEntitiesContent;
 
@@ -45,7 +44,14 @@ public class FluidPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
         if (world.getGameTime() % TRANSFER_PERIOD != 0 && !boosted)
             return;
         
-        var data = FluidPipeBlock.FLUID_PIPE_DATA.getOrDefault(world.dimension().location(), new PipeNetworkData());
+        var data = block.getNetworkData(world);
+
+        // Recovery can restore missing source registrations before extraction.
+        var targets = resolveNetworkTargets(world, pos, data);
+        if (targets == null) {
+            return;
+        }
+
         var transferAmount = boosted ? MAX_TRANSFER_RATE * 100 : MAX_TRANSFER_RATE;
         
         // try to get fluid to transfer
@@ -89,13 +95,6 @@ public class FluidPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
         // insert until no more fluid to output is available
         if (stackToMove.isEmpty() || takenFrom == null) return;
         
-        var targets = findNetworkTargets(pos, data);
-        
-        if (targets == null) {
-            System.err.println("Yeah your pipe network likely is too long. At: " + this.getBlockPos());
-            return;
-        }
-
         refreshTargetCaches(world, targets);
         
         Collections.shuffle(filteredFluidTargetsCached);
@@ -132,8 +131,7 @@ public class FluidPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
     }
 
     private void refreshTargetCaches(Level world, Set<Tuple<BlockPos, Direction>> targets) {
-        var netHash = targets.hashCode();
-        if (netHash == filteredTargetsNetHash && filteredFluidTargetsCached != null) {
+        if (targets == cachedNetwork) {
             return;
         }
 
@@ -150,6 +148,6 @@ public class FluidPipeInterfaceEntity extends ExtractablePipeInterfaceEntity {
                                        .map(target -> new CachedTarget<>(target.getA(), target.getB(), FluidApi.BLOCK.createCache(world, target.getA(), target.getB())))
                                        .collect(Collectors.toList());
 
-        filteredTargetsNetHash = netHash;
+        cachedNetwork = targets;
     }
 }

@@ -9,8 +9,6 @@ import rearth.oritech.api.lookup.BlockLookupCache;
 public abstract class ExtractablePipeInterfaceEntity extends GenericPipeInterfaceEntity {
 	protected record CachedTarget<T>(BlockPos pos, Direction side, BlockLookupCache<T> lookup) {}
 
-	protected int filteredTargetsNetHash;
-
 	public ExtractablePipeInterfaceEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
 		super(type, pos, state);
 	}
@@ -21,6 +19,6 @@ public abstract class ExtractablePipeInterfaceEntity extends GenericPipeInterfac
 	 * Used when extraction is toggled
 	 */
 	public void invalidateTargetCache() {
-		filteredTargetsNetHash = 0;
+		cachedNetwork = null;
 	}
 }

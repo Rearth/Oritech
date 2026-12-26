@@ -8,6 +8,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import oshi.util.tuples.Pair;
@@ -128,31 +130,51 @@ public final class Oritech {
         return res;
     }
     
+    public static String networkDataId(String type, ResourceLocation dimension) {
+        // Each dimension has its own data directory. Keep existing flat filenames unchanged.
+        return type + "_" + dimension.getNamespace() + "_" + dimension.getPath().replace('/', '_');
+    }
+
+    private static <T extends SavedData> T loadNetwork(
+        DimensionDataStorage storage, SavedData.Factory<T> factory, String type, ResourceLocation dimension
+    ) {
+        var id = networkDataId(type, dimension);
+        var existing = storage.get(factory, id);
+        if (existing != null) {
+            return existing;
+        }
+
+        // Older versions used the raw dimension path. A slash could put the file
+        // in a subdirectory, so look there before creating a new registry.
+        if (dimension.getPath().contains("/")) {
+            var legacyId = type + "_" + dimension.getNamespace() + "_" + dimension.getPath();
+            var legacy = storage.get(factory, legacyId);
+            if (legacy != null) {
+                // Only the new key should save the object and clear its dirty flag.
+                storage.set(legacyId, null);
+                storage.set(id, legacy);
+                legacy.setDirty();
+
+                return legacy;
+            }
+        }
+
+        return storage.computeIfAbsent(factory, id);
+    }
+
     private static void onServerStarted(MinecraftServer minecraftServer) {
         minecraftServer.getAllLevels().forEach(world -> {
-            if (world.isClientSide) return;
-            
-            var regKey = world.dimension().location();
-            
-            var dataId = "energy_" + regKey.getNamespace() + "_" + regKey.getPath();
-            var result = world.getDataStorage().computeIfAbsent(GenericPipeInterfaceEntity.PipeNetworkData.TYPE, dataId);
-            EnergyPipeBlock.ENERGY_PIPE_DATA.put(regKey, result);
-            
-            var fluidDataId = "fluid_" + regKey.getNamespace() + "_" + regKey.getPath();
-            var fluidResult = world.getDataStorage().computeIfAbsent(GenericPipeInterfaceEntity.PipeNetworkData.TYPE, fluidDataId);
-            FluidPipeBlock.FLUID_PIPE_DATA.put(regKey, fluidResult);
-            
-            var itemDataId = "item_" + regKey.getNamespace() + "_" + regKey.getPath();
-            var itemResult = world.getDataStorage().computeIfAbsent(GenericPipeInterfaceEntity.PipeNetworkData.TYPE, itemDataId);
-            ItemPipeBlock.ITEM_PIPE_DATA.put(regKey, itemResult);
-            
-            var superConductorDataId = "superconductor_" + regKey.getNamespace() + "_" + regKey.getPath();
-            var superConductorResult = world.getDataStorage().computeIfAbsent(GenericPipeInterfaceEntity.PipeNetworkData.TYPE, superConductorDataId);
-            SuperConductorBlock.SUPERCONDUCTOR_DATA.put(regKey, superConductorResult);
-            
-            var powerPoleId = "pole_" + regKey.getNamespace() + "_" + regKey.getPath();
-            var powerPoleResult = world.getDataStorage().computeIfAbsent(PowerPoleEntity.PoleNetworkData.TYPE, powerPoleId);
-            PowerPoleEntity.POLE_NETWORK_DATA.put(regKey, powerPoleResult);
+            var dimension = world.dimension().location();
+            var storage = world.getDataStorage();
+            var pipeDataFactory = GenericPipeInterfaceEntity.PipeNetworkData.TYPE;
+
+            EnergyPipeBlock.ENERGY_PIPE_DATA.put(dimension, loadNetwork(storage, pipeDataFactory, "energy", dimension));
+            FluidPipeBlock.FLUID_PIPE_DATA.put(dimension, loadNetwork(storage, pipeDataFactory, "fluid", dimension));
+            ItemPipeBlock.ITEM_PIPE_DATA.put(dimension, loadNetwork(storage, pipeDataFactory, "item", dimension));
+            SuperConductorBlock.SUPERCONDUCTOR_DATA.put(dimension, loadNetwork(storage, pipeDataFactory, "superconductor", dimension));
+
+            var poleData = loadNetwork(storage, PowerPoleEntity.PoleNetworkData.TYPE, "pole", dimension);
+            PowerPoleEntity.POLE_NETWORK_DATA.put(dimension, poleData);
         });
     }
 }

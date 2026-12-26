@@ -4,8 +4,7 @@ import rearth.oritech.init.OritechConfig;
 import rearth.oritech.Oritech;
 import rearth.oritech.api.energy.EnergyApi;
 import rearth.oritech.api.energy.containers.SimpleEnergyStorage;
-import rearth.oritech.block.blocks.pipes.energy.EnergyPipeBlock;
-import rearth.oritech.block.blocks.pipes.energy.SuperConductorBlock;
+import rearth.oritech.block.blocks.pipes.GenericPipeConnectionBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.BlockEntitiesContent;
 import java.util.ArrayList;
@@ -22,15 +21,14 @@ import net.minecraft.world.level.block.state.BlockState;
 public class EnergyPipeInterfaceEntity extends GenericPipeInterfaceEntity implements EnergyApi.BlockProvider {
     
     private final SimpleEnergyStorage energyStorage;
-    private final boolean isSuperConductor;
     
     private List<ExtractablePipeInterfaceEntity.CachedTarget<EnergyApi.EnergyStorage>> cachedTargets = new ArrayList<>();
-    private int cacheHash;
     
     public EnergyPipeInterfaceEntity(BlockPos pos, BlockState state) {
         super(BlockEntitiesContent.ENERGY_PIPE_ENTITY, pos, state);
         
-        isSuperConductor = state.getBlock().equals(BlockContent.SUPERCONDUCTOR_CONNECTION) || state.getBlock().equals(BlockContent.FRAMED_SUPERCONDUCTOR_CONNECTION);
+        boolean isSuperConductor = state.getBlock().equals(BlockContent.SUPERCONDUCTOR_CONNECTION)
+            || state.getBlock().equals(BlockContent.FRAMED_SUPERCONDUCTOR_CONNECTION);
         
         if (isSuperConductor) {
             energyStorage = new SimpleEnergyStorage(OritechConfig.superConductorTransferRate.get(), OritechConfig.superConductorTransferRate.get(), OritechConfig.superConductorTransferRate.get());
@@ -66,20 +64,24 @@ public class EnergyPipeInterfaceEntity extends GenericPipeInterfaceEntity implem
         
         if (world.isClientSide || energyStorage.getAmount() <= 0) return;
         
-        var dataSource = isSuperConductor ? SuperConductorBlock.SUPERCONDUCTOR_DATA : EnergyPipeBlock.ENERGY_PIPE_DATA;
-        
-        var data = dataSource.getOrDefault(world.dimension().location(), new PipeNetworkData());
-        var targets = findNetworkTargets(pos, data);
-        
-        if (targets == null) return;    // this should never happen
-        
-        var targetHash = targets.hashCode();
+        var block = (GenericPipeConnectionBlock) state.getBlock();
+        var data = block.getNetworkData(world);
+        var targets = resolveNetworkTargets(world, pos, data);
+        if (targets == null) {
+            return;
+        }
 
-        if (this.cacheHash != targetHash) {
-            this.cachedTargets = targets.stream()
-                                   .map(target -> new ExtractablePipeInterfaceEntity.CachedTarget<>(target.getA(), target.getB(), EnergyApi.BLOCK.createCache(world, target.getA(), target.getB())))
-                                   .collect(Collectors.toList());
-            this.cacheHash = targetHash;
+        if (cachedNetwork != targets) {
+            cachedTargets = targets.stream()
+                .map(target -> {
+                    var targetPos = target.getA();
+                    var side = target.getB();
+                    var lookup = EnergyApi.BLOCK.createCache(world, targetPos, side);
+                    return new ExtractablePipeInterfaceEntity.CachedTarget<>(targetPos, side, lookup);
+                })
+                .collect(Collectors.toList());
+
+            cachedNetwork = targets;
         }
         
         Collections.shuffle(this.cachedTargets);

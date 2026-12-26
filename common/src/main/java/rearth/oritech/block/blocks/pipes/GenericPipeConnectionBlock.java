@@ -33,8 +33,10 @@ public abstract class GenericPipeConnectionBlock extends GenericPipeBlock implem
         if (oldState.getBlock().equals(state.getBlock())) return;
         GenericPipeInterfaceEntity.addNode(world, pos, true, state, getNetworkData(world));
         
-        var regKey = world.dimension().location();
-        var dataId = getPipeTypeName() + "_" + regKey.getNamespace() + "_" + regKey.getPath();
+        var dimension = world.dimension().location();
+        var dataId = Oritech.networkDataId(getPipeTypeName(), dimension);
+
+
         Oritech.LOGGER.debug("saving for: " + dataId);
         ((ServerLevel) world).getDataStorage().set(dataId, getNetworkData(world));
     }

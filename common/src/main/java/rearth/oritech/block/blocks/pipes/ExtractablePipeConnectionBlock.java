@@ -70,8 +70,10 @@ public abstract class ExtractablePipeConnectionBlock extends GenericPipeConnecti
      */
     protected void invalidateTargetCache(Level world, BlockPos pos) {
         var data = getNetworkData(world);
-        var network = data.pipeNetworkLinks.getOrDefault(pos, null);
-        if (network != null) {
+        var network = data.pipeNetworkLinks.get(pos);
+
+        // A saved link can point to a network that still needs to be rebuilt.
+        if (network != null && data.pipeNetworkInterfaces.containsKey(network)) {
             var checked = new HashSet<BlockPos>();
             
             // Invalidate all pipe connection nodes in the network
