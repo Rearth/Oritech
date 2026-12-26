@@ -66,6 +66,11 @@ public class ArcaneGeneratorEntity extends MultiblockGeneratorBlockEntity {
     }
 
     @Override
+    public ColorVariant getDefaultColor() {
+        return ColorVariant.SCULK;
+    }
+
+    @Override
     protected void workTick() {
 
         if (level.getGameTime() < deploymentEndsAt) return;
