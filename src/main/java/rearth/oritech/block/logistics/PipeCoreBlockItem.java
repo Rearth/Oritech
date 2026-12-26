@@ -1,6 +1,9 @@
 package rearth.oritech.block.logistics;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -9,6 +12,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
@@ -26,6 +31,7 @@ import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeNetworks.Node;
 
 import java.util.Map;
+import java.util.function.Consumer;
 
 // this class is used to place items on either new blocks or update existing ones
 public class PipeCoreBlockItem extends BlockItem {
@@ -35,6 +41,20 @@ public class PipeCoreBlockItem extends BlockItem {
     public PipeCoreBlockItem(Block block, PipeKind kind, Properties properties) {
         super(block, properties);
         this.kind = kind;
+    }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, TooltipDisplay display, Consumer<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, display, tooltip, flag);
+
+        if (Minecraft.getInstance().hasShiftDown()) {
+            tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.placement").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.sharing").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+            var motorTip = kind.supportsExtraction() ? "tooltip.oritech.ribbon_pipe.motor" : "tooltip.oritech.ribbon_pipe.motor_compatibility";
+            tooltip.accept(Component.translatable(motorTip).withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        } else {
+            tooltip.accept(Component.translatable("tooltip.oritech.ribbon_pipe.more_info").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
     }
 
     @Override
