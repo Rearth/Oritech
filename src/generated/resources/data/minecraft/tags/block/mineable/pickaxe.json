@@ -53,6 +53,7 @@
     "oritech:bio_generator",
     "oritech:lava_generator",
     "oritech:fuel_generator",
+    "oritech:arcane_generator",
     "oritech:basic_generator",
     "oritech:steam_engine",
     "oritech:big_solar_panel",

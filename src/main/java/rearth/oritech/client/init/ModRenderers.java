@@ -32,6 +32,7 @@ public class ModRenderers {
         event.registerBlockEntityRenderer(BlockEntitiesContent.BIO_GENERATOR.get(), ctx -> new MachineRenderer<>(ctx, "models/bio_generator"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.BASIC_GENERATOR.get(), ctx -> new MachineRenderer<>(ctx, "models/basic_generator", false));
         event.registerBlockEntityRenderer(BlockEntitiesContent.FUEL_GENERATOR.get(), ctx -> new MachineRenderer<>(ctx, "models/fuel_generator"));
+        event.registerBlockEntityRenderer(BlockEntitiesContent.ARCANE_GENERATOR.get(), ArcaneGeneratorRenderer::new);
         event.registerBlockEntityRenderer(BlockEntitiesContent.LAVA_GENERATOR.get(), ctx -> new MachineRenderer<>(ctx, "models/lava_generator"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.STEAM_ENGINE.get(), ctx -> new MachineRenderer<>(ctx, "models/steam_engine"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.BIG_SOLAR.get(), ctx -> new SolarPanelRenderer<>(ctx, "models/big_solar_panel"));

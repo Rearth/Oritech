@@ -33,6 +33,7 @@ public class ModScreens {
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> SCHRODINGERS_SAFE_SCREEN = MENUS.register("schrodingers_safe_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> POWERED_FURNACE_SCREEN = MENUS.register("powered_furnace_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> BIO_GENERATOR_SCREEN = MENUS.register("bio_generator_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
+    public static final Supplier<MenuType<UpgradableOritechScreenHandler>> ARCANE_GENERATOR_SCREEN = MENUS.register("arcane_generator_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> BASIC_GENERATOR_SCREEN = MENUS.register("basic_generator_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> LAVA_GENERATOR_SCREEN = MENUS.register("lava_generator_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> FUEL_GENERATOR_SCREEN = MENUS.register("fuel_generator_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
@@ -79,6 +80,7 @@ public class ModScreens {
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(INDUSTRIAL_CHILLER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(POWERED_FURNACE_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(BIO_GENERATOR_SCREEN.get(), UpgradableOritechScreen::new);
+        event.register(ARCANE_GENERATOR_SCREEN.get(), ArcaneGeneratorScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(LAVA_GENERATOR_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(FUEL_GENERATOR_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(BASIC_GENERATOR_SCREEN.get(), UpgradableOritechScreen::new);

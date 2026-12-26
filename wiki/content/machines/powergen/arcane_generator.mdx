@@ -1,0 +1,31 @@
+---
+id: oritech:arcane_generator
+type: block
+title: Arcane Generator
+custom:
+    RF Capacity: "1,000,000"
+    Cores required: "11"
+    RF/t: "256 - 1024"
+
+---
+The Arcane Generator turns souls stored in nearby [Arcane Catalysts](@oritech:arcane_catalyst) into energy. It draws souls directly from the catalysts.
+
+## Soul consumption and output
+
+At the start of each cycle, every participating catalyst (within range of 16 blocks) spends one soul. The four closest catalysts with souls each add 256 RF/t.
+Every additional catalyst adds 128 RF/t. A catalyst that runs out of souls drops out of the next cycle, and the others keep generating.
+
+| Catalysts in use | Base output | Souls per six-second cycle |
+|-----------------|-------------|----------------------------|
+| 0               | 0 RF/t      | 0                          |
+| 1               | 256 RF/t    | 1                          |
+| 2               | 512 RF/t    | 2                          |
+| 3               | 768 RF/t    | 3                          |
+| 4               | 1,024 RF/t  | 4                          |
+| 5               | 1,152 RF/t  | 5                          |
+
+## Addons
+
+The two addon slots are just behind the left and right bottom corners. A [Speed Addon](@oritech:machine_speed_addon)
+delivers energy faster and shortens the cycle. An [Efficiency Addon](@oritech:machine_efficiency_addon) stretches each cycle to get more energy per soul.
+A [Steam Boiler Addon](@oritech:steam_boiler_addon) lets the generator produce steam using water supplied to the addon.

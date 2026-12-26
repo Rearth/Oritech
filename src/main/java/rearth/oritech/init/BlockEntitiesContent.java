@@ -98,6 +98,9 @@ public class BlockEntitiesContent {
     @AssignSidedEnergy
     public static final Supplier<BlockEntityType<FuelGeneratorEntity>> FUEL_GENERATOR = BLOCK_ENTITY_TYPES.register("fuel_generator", () -> new BlockEntityType<>(FuelGeneratorEntity::new, BlockContent.FUEL_GENERATOR.get()));
 
+    @AssignSidedEnergy
+    public static final Supplier<BlockEntityType<ArcaneGeneratorEntity>> ARCANE_GENERATOR = BLOCK_ENTITY_TYPES.register("arcane_generator", () -> new BlockEntityType<>(ArcaneGeneratorEntity::new, BlockContent.ARCANE_GENERATOR.get()));
+
     @AssignSidedInventory
     @AssignSidedEnergy
     public static final Supplier<BlockEntityType<BasicGeneratorEntity>> BASIC_GENERATOR = BLOCK_ENTITY_TYPES.register("basic_generator", () -> new BlockEntityType<>(BasicGeneratorEntity::new, BlockContent.BASIC_GENERATOR.get()));

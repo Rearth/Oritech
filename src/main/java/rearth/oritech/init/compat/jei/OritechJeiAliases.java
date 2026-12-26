@@ -49,7 +49,7 @@ final class OritechJeiAliases {
 
         add(registration, "power_generator",
                 BlockContent.BIO_GENERATOR.get(), BlockContent.LAVA_GENERATOR.get(),
-                BlockContent.FUEL_GENERATOR.get(), BlockContent.BASIC_GENERATOR.get(),
+                BlockContent.FUEL_GENERATOR.get(), BlockContent.ARCANE_GENERATOR.get(), BlockContent.BASIC_GENERATOR.get(),
                 BlockContent.STEAM_ENGINE.get(), BlockContent.BIG_SOLAR_PANEL.get(),
                 BlockContent.NUCLEAR_REACTOR_CONTROLLER.get());
         add(registration, "battery",

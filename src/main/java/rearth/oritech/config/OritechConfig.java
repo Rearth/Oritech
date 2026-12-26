@@ -413,6 +413,7 @@ public class OritechConfig {
         public final BasicMachineConfig bioGeneratorData;
         public final BasicMachineConfig lavaGeneratorData;
         public final BasicMachineConfig fuelGeneratorData;
+        public final ArcaneGeneratorConfig arcaneGeneratorData;
         public final SteamEngineConfig steamEngineData;
         public final BasicMachineConfig solarGeneratorData;
 
@@ -424,8 +425,25 @@ public class OritechConfig {
             bioGeneratorData = new BasicMachineConfig(b, "bioGeneratorData", 250_000, 0, 128 * 8, 128);
             lavaGeneratorData = new BasicMachineConfig(b, "lavaGeneratorData", 250_000, 0, 128 * 8, 128);
             fuelGeneratorData = new BasicMachineConfig(b, "fuelGeneratorData", 1_000_000, 0, 512 * 8, 512);
+            arcaneGeneratorData = new ArcaneGeneratorConfig(b);
             steamEngineData = new SteamEngineConfig(b);
             solarGeneratorData = new BasicMachineConfig(b, "solarGeneratorData", 250_000, 0, 64 * 8, 64);
+            b.pop();
+        }
+    }
+
+    public static class ArcaneGeneratorConfig {
+        public final ModConfigSpec.LongValue energyCapacity;
+        public final ModConfigSpec.LongValue maxEnergyExtraction;
+        public final ModConfigSpec.IntValue arcaneGeneratorRfPerChannel;
+        public final ModConfigSpec.IntValue arcaneGeneratorRfPerExtraChannel;
+
+        ArcaneGeneratorConfig(ModConfigSpec.Builder b) {
+            b.push("arcaneGeneratorData");
+            energyCapacity = b.defineInRange("energyCapacity", 1_000_000L, 0L, Long.MAX_VALUE);
+            maxEnergyExtraction = b.defineInRange("maxEnergyExtraction", 8_192L, 0L, Long.MAX_VALUE);
+            arcaneGeneratorRfPerChannel = b.defineInRange("arcaneGeneratorRfPerChannel", 256, 1, Integer.MAX_VALUE);
+            arcaneGeneratorRfPerExtraChannel = b.defineInRange("arcaneGeneratorRfPerExtraChannel", 128, 1, Integer.MAX_VALUE);
             b.pop();
         }
     }

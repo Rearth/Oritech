@@ -227,6 +227,7 @@ public class ModelGenerator extends ModelProvider {
         createNonTemplateModelBlock(BlockContent.ENDERIC_LASER.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.BIO_GENERATOR.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.FUEL_GENERATOR.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
+        createNonTemplateModelBlock(BlockContent.ARCANE_GENERATOR.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.BASIC_GENERATOR.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.LAVA_GENERATOR.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.BIG_SOLAR_PANEL.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);

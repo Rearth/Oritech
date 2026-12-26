@@ -575,6 +575,7 @@ public class RecipeGenerator extends RecipeProvider {
         offerFurnaceRecipe(exporter, BlockContent.ARCANE_CATALYST.asItem(), of(Items.ENCHANTING_TABLE), of(ItemContent.ADAMANT_INGOT), of(cItemTag("obsidians/normal")), of(ItemContent.SUPER_AI_CHIP), of(ItemContent.FLUXITE), "catalyst_alt");
         // stabilized_enchanter
         offerGeneratorRecipe(exporter, BlockContent.STABILIZED_ENCHANTER.asItem(), of(ItemContent.DURATIUM_INGOT), of(ItemContent.ENERGITE_INGOT), of(BlockContent.ARCANE_CATALYST.asItem()), of(Items.BOOK), "stabilized_enchanter");
+        offerGeneratorRecipe(exporter, BlockContent.ARCANE_GENERATOR.asItem(), of(BlockContent.BASIC_GENERATOR), of(ItemContent.ENDERIC_LENS), of(BlockContent.ARCANE_CATALYST), of(ItemContent.ADAMANT_INGOT), "arcane_generator");
         // spawner
         offerTankRecipe(exporter, BlockContent.SPAWNER_CONTROLLER.asItem(), of(BlockContent.SPAWNER_CAGE), of(Blocks.RESPAWN_ANCHOR), of(BlockContent.ARCANE_CATALYST), "spawner");
         // spawner cage

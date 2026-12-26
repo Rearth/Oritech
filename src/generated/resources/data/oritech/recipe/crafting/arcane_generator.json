@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "b": "oritech:basic_generator",
+    "c": "oritech:arcane_catalyst",
+    "f": "oritech:adamant_ingot",
+    "s": "oritech:enderic_lens"
+  },
+  "pattern": [
+    "fff",
+    "fcf",
+    "sbs"
+  ],
+  "result": {
+    "id": "oritech:arcane_generator"
+  }
+}

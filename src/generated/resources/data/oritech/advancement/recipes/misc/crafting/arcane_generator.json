@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_arcane_generator": {
+      "conditions": {
+        "items": [
+          {
+            "items": "oritech:arcane_generator"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "oritech:crafting/arcane_generator"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_arcane_generator"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "oritech:crafting/arcane_generator"
+    ]
+  }
+}

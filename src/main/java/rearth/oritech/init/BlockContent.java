@@ -161,6 +161,8 @@ public class BlockContent {
     public static final DeferredBlock<Block> LAVA_GENERATOR = BLOCKS.registerBlock("lava_generator", LavaGeneratorBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.3f)
     public static final DeferredBlock<Block> FUEL_GENERATOR = BLOCKS.registerBlock("fuel_generator", FuelGeneratorBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+    @UseGeoBlockItem(scale = 0.3f)
+    public static final DeferredBlock<Block> ARCANE_GENERATOR = BLOCKS.registerBlock("arcane_generator", ArcaneGeneratorBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)
     public static final DeferredBlock<Block> BASIC_GENERATOR = BLOCKS.registerBlock("basic_generator", BasicGeneratorBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)

@@ -144,10 +144,13 @@ public abstract class UpgradableGeneratorBlockEntity extends UpgradableMachineBl
     }
 
     // gives energy in this case
-    @SuppressWarnings("lossy-conversions")
     protected boolean produceEnergy(Transaction transaction) {
-        var produced = (int) calculateEnergyUsage();
 
+        return produceEnergy(transaction, (int) calculateEnergyUsage());
+    }
+
+    @SuppressWarnings("lossy-conversions")
+    protected boolean produceEnergy(Transaction transaction, int produced) {
 
         if (isProducingSteam) {
             // yes this will void excess steam. Generators will only stop producing when the RF storage is full, not the steam storage
@@ -251,20 +254,22 @@ public abstract class UpgradableGeneratorBlockEntity extends UpgradableMachineBl
         }
 
         var available = energyStorage.getAmountAsLong();
+        var perTargetLimit = (int) Math.min(energyStorage.maxExtract, Integer.MAX_VALUE);
 
         try (var transaction = Transaction.openRoot()) {
             for (var target : cachedOutputTargets) {
                 var candidate = target.getCapability();
                 if (candidate != null) {
-                    moved += candidate.insert((int) Math.min(available, energyStorage.maxExtract), transaction);
-                    available -= moved;
+                    var inserted = candidate.insert((int) Math.min(available, perTargetLimit), transaction);
+                    moved += inserted;
+                    available -= inserted;
                 }
 
                 if (available <= 0) break;
             }
 
             if (moved > 0) {
-                energyStorage.internalExtract((int) moved, transaction);
+                energyStorage.internalExtract(moved, transaction);
                 transaction.commit();
                 this.setChanged();
             }

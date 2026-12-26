@@ -300,6 +300,13 @@ public class ArcaneCatalystBlockEntity extends BaseSoulCollectionEntity
         return false;
     }
 
+    public void consumeGeneratorSoul() {
+
+        collectedSouls--;
+        networkDirty = true;
+        setChanged();
+    }
+
     @Override
     public void onSoulIncoming(Vec3 source) {
         var distance = (float) source.distanceTo(worldPosition.getCenter());
