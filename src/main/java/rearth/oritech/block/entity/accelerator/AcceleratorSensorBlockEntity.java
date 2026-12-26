@@ -13,7 +13,8 @@ public class AcceleratorSensorBlockEntity extends BlockEntity implements BlockEn
     private float measuredSpeed;
     private long measuredTime;
 
-    private boolean dirty = false;
+    // Comparators save their output, so refresh it on the first tick after loading.
+    private boolean dirty = true;
 
     public AcceleratorSensorBlockEntity(BlockPos pos, BlockState state) {
         super(BlockEntitiesContent.ACCELERATOR_SENSOR_BLOCK.get(), pos, state);
