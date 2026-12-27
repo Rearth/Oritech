@@ -1,0 +1,60 @@
+---
+title: Introduction
+icon: oritech:area/reactor
+---
+
+<Callout variant="warning">
+    Bienvenue dans le monde des réacteurs nucléaires, où exploiter la puissance de l'atome est aussi passionnant que périlleux.
+    N'oublie pas qu'un grand pouvoir implique de grandes responsabilités et peut avoir des conséquences explosives.
+    Veille à respecter tous les protocoles de sécurité afin d'éviter de transformer ton laboratoire en cratère radioactif.
+</Callout>
+
+## Vue d'ensemble
+
+Les réacteurs Oritech sont un excellent moyen de produire de grandes quantités d'énergie.
+
+Ils consomment des pastilles d'uranium ou de plutonium et produisent des RF en fonction du nombre de Reactor Rods et de Reactor Neutron Reflectors placés à proximité des barres.
+
+Il est toutefois essentiel de les refroidir suffisamment.
+
+<center>
+<ModAsset location="oritech:area/reactor" width={1000} />
+</center>
+
+La combustion du combustible dans le réacteur produit de la chaleur. Plusieurs composants permettent de la gérer :
+
+- Les Reactor Heat Pipes récupèrent la chaleur des barres et la répartissent le long des conduites.
+- Les Reactor Heat Vents récupèrent une partie de la chaleur du composant voisin le plus chaud, par exemple une barre de combustible ou une conduite thermique, puis l'évacuent hors du réacteur.
+- Les Reactor Heat Absorbers absorbent une quantité fixe de chaleur provenant de tous les composants voisins. Ils nécessitent toutefois un approvisionnement régulier en objets réfrigérants pour fonctionner.
+
+Le réacteur peut accumuler une certaine quantité de chaleur. Idéalement, un réacteur correctement refroidi ne doit produire aucune chaleur résiduelle qui s'échappe de son système.
+
+Cependant, certains composants, comme les Reactor Heat Vents, sont plus efficaces lorsque la température ambiante est élevée. Si la chaleur produite est trop importante pour être évacuée, les barres de combustible peuvent surchauffer et provoquer une fusion du cœur.
+
+Si une barre dépasse 2000 °C pendant une durée prolongée, elle déclenche une fusion du réacteur. Des sirènes d'alerte se déclenchent avant que le réacteur n'atteigne cette température.
+
+Selon la taille du réacteur et le nombre de barres, l'explosion provoquée par la fusion sera plus ou moins importante.
+
+<Callout variant="info">
+    Pour les apprentis scientifiques d'Oritech Inc. qui souhaitent tester de nouvelles conceptions et variantes de réacteurs en toute sécurité, une option de configuration appelée **Safe Reactors** permet au réacteur d'entrer en phase de refroidissement au lieu d'exploser en cas de surchauffe.
+</Callout>
+
+<center>
+<ModAsset location="oritech:area/reactor_interior_sample" width={500} />
+</center>
+
+Le réacteur doit être constitué de parois rectangulaires, dont les arêtes sont formées de Reactor Walls. La taille maximale d'un réacteur est de 64 blocs dans chaque direction.
+
+Un Nuclear Reactor Controller doit être placé quelque part sur les parois. Des Reactor Energy Ports peuvent également être installés sur les parois latérales.
+
+Tous les autres composants, à l'exception des ports, doivent être placés à l'intérieur du réacteur.
+
+Le réacteur peut avoir n'importe quelle hauteur, mais son intérieur doit être identique sur l'axe vertical. Cela signifie que tu peux concevoir ton réacteur en deux dimensions, puis le reproduire verticalement à la hauteur souhaitée.
+
+Un réacteur qui fonctionne avec une hauteur intérieure de 1 fonctionnera de manière similaire avec une hauteur de 10. En revanche, la production d'énergie ainsi que la consommation de liquide de refroidissement et de combustible seront multipliées en conséquence.
+
+Voici à quoi peut ressembler une pile de composants :
+
+<center>
+<ModAsset location="oritech:area/port_show" width={500} />
+</center>
