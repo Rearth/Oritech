@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_energite": {
+    "has_flux_gate": {
       "conditions": {
         "items": [
           {
-            "items": "oritech:energite_ingot"
+            "items": "oritech:flux_gate"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_energite"
+      "has_flux_gate"
     ]
   ],
   "rewards": {

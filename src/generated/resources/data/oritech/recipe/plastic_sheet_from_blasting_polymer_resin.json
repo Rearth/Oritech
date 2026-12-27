@@ -1,7 +1,7 @@
 {
   "type": "minecraft:blasting",
   "category": "misc",
-  "cookingtime": 10,
+  "cookingtime": 200,
   "experience": 0.5,
   "group": "plastic_manual_blast",
   "ingredient": "oritech:polymer_resin",

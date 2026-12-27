@@ -59,6 +59,7 @@ public final class ExhaustParticle extends SingleQuadParticle {
         var name = switch (kind) {
             case SMOKE, HOT_SMOKE -> "smoke";
             case EMBER -> "spark";
+            case EXOTIC -> "exotic_spark";
             case ION -> "ion_spark";
         };
         return Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES)
@@ -70,6 +71,11 @@ public final class ExhaustParticle extends SingleQuadParticle {
 
         super.tick();
         var progress = Math.min(1, age / (float) lifetime);
+        if (kind == Kind.EXOTIC) {
+            oRoll = roll;
+            roll += .22f;
+            setColor(1 - .45f * progress, 1 - .8f * progress, 1);
+        }
         alpha = (kind.isSmoke() ? .65f : 1) * (1 - progress) * Math.min(1, age / 3f);
     }
 
@@ -110,7 +116,7 @@ public final class ExhaustParticle extends SingleQuadParticle {
     }
 
     enum Kind {
-        SMOKE, HOT_SMOKE, EMBER, ION;
+        SMOKE, HOT_SMOKE, EMBER, ION, EXOTIC;
 
         boolean isSmoke() {
 

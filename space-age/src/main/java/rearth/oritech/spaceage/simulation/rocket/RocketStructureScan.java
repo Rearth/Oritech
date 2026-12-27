@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
+import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
@@ -181,7 +182,9 @@ public final class RocketStructureScan {
                 var input = holder.value().fluidInput().get();
                 input.ingredient().fluids().forEach(fluid -> yields.merge(FluidResource.of(fluid), holder.value().time() / (double) input.amount(), Math::max));
             });
-            var storageScan = new RocketStorageScan(yields);
+            var strangeMatter = FluidResource.of(FluidContent.STILL_STRANGE_MATTER.get());
+            yields.remove(strangeMatter);
+            var storageScan = new RocketStorageScan(yields, strangeMatter);
             for (var segment : segments.values())
                 scannedSegments.put(segment.id, scanSegmentContent(segment, transaction, storageScan));
         }
@@ -245,6 +248,7 @@ public final class RocketStructureScan {
 
         long detectedRF = 0;
         long detectedFuel = 0;
+        long strangeMatter = 0;
         long rfCapacity = 0;
         long fuelCapacity = 0;
         var fuelWeight = 0d;
@@ -253,9 +257,10 @@ public final class RocketStructureScan {
         for (var blockData : segment.blocks) {
             var worldPos = blockData.pos();
             var worldState = blockData.state();
-            var budget = segment.freight.contains(worldPos) ? new RocketStorageScan.Budget(0, 0, 0, 0, 0) : storageScan.probe(
+            var budget = segment.freight.contains(worldPos) ? new RocketStorageScan.Budget(0, 0, 0, 0, 0, 0) : storageScan.probe(
                     level.getCapability(Capabilities.Fluid.BLOCK, worldPos, worldState, null, null),
                     level.getCapability(Capabilities.Energy.BLOCK, worldPos, worldState, null, null), transaction);
+            strangeMatter += budget.strangeMatter();
             detectedFuel += budget.fuel();
             detectedRF += budget.rf();
             fuelCapacity += budget.fuelCapacity();
@@ -274,7 +279,7 @@ public final class RocketStructureScan {
         }
 
         return new ScannedSegmentData(detectedFuel, detectedRF,
-                fuelWeight, staticWeight, detectedEngines, fuelCapacity, rfCapacity);
+                fuelWeight, staticWeight, detectedEngines, fuelCapacity, rfCapacity, strangeMatter);
     }
 
     // creates the actual ActiveRocketData, along with its segment data instances
@@ -315,6 +320,7 @@ public final class RocketStructureScan {
                     scannedData.availableRF,
                     scannedData.currentFuelWeight,
                     segment.connectedSegments.keySet(), Map.of(), scannedData.fuelCapacity, scannedData.rfCapacity);
+            resources.loadStrangeMatter(scannedData.strangeMatter);
             dynamicSegments.put(segment.id, resources);
             for (var block : segment.blocks) {
                 var entity = level.getBlockEntity(block.pos);
@@ -455,7 +461,7 @@ public final class RocketStructureScan {
     }
 
     private record ScannedSegmentData(long availableFuelBurnTimeTicks, long availableRF, double currentFuelWeight,
-                                      long staticWeight, int engineCount, long fuelCapacity, long rfCapacity) {
+                                      long staticWeight, int engineCount, long fuelCapacity, long rfCapacity, long strangeMatter) {
 
     }
 

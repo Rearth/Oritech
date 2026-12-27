@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
+import rearth.oritech.spaceage.simulation.flight.FlightResourceRate;
+import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment.BlockData;
+import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionAddon;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionAddonType;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathState.Segment;
@@ -20,6 +23,46 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RocketResourceAccountingTest {
+
+    @Test
+    void exoticBurnsSurviveForecastCopiesAndReloadWithoutSpendingChemicalFuel() {
+
+        var id = UUID.randomUUID();
+        var segment = new StaticRocketSegment(id, Set.of(
+                new BlockData(BlockPos.ZERO, SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get().defaultBlockState())), Map.of(), 40, 1, 0, 100);
+        var hardware = RocketHardware.of(segment);
+        var resources = new DynamicRocketSegment(100, 0, 2, Set.of());
+        assertEquals(0, new Segment(segment, resources).thrust(false));
+        resources.loadStrangeMatter(100);
+        var preview = new Segment(segment, resources);
+        assertEquals(hardware.exoticThrust(), preview.thrust(true));
+        preview.consume(.25);
+        assertEquals(100, resources.strangeMatter);
+        new FlightResourceRate(0, 0, hardware.exoticCost(1)).apply(resources, .25);
+        var saved = DynamicRocketSegment.CODEC.encodeStart(JsonOps.INSTANCE, resources.copyResources()).getOrThrow();
+        var loaded = DynamicRocketSegment.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        assertEquals(99.75, loaded.strangeMatter);
+        assertEquals(preview.physical.strangeMatter, loaded.strangeMatter);
+        assertEquals(100, loaded.initialStrangeMatter);
+        assertTrue(PhysicalCrafting.passive(SpaceAgeBlocks.STELLAR_CORE.get().defaultBlockState()));
+        assertFalse(PhysicalCrafting.passive(SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get().defaultBlockState()));
+        hardware.burn(loaded, 120);
+        assertEquals(0, loaded.strangeMatter);
+        assertEquals(100, loaded.fuel());
+        assertEquals(2, loaded.totalFuelWeight());
+    }
+
+    @Test
+    void mixedStagesStopAtTheFirstLowPropellant() {
+
+        var hardware = new RocketHardware(1, 0, 0, 0, 1, 1);
+        var budget = new StationServiceRules.Budget(hardware, 100_000, 0, 100_000, 0, 10, 10);
+        var low = new ActionAddon(new UUID(1, 1), ActionAddonType.LOW_FUEL, 25);
+        var estimate = StationServiceRules.estimate(List.of(budget), .1, low);
+        assertEquals(75, estimate.seconds(), 1e-6);
+        assertEquals(2, hardware.chemical());
+        assertEquals(4 * SpaceBalance.CHEMICAL_FUEL_PER_SECOND, hardware.fuelCost(1));
+    }
 
     @Test
     void portableBatteriesGiveIonCraftUsefulVacuumEndurance() {

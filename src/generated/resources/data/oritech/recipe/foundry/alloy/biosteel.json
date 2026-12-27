@@ -1,7 +1,10 @@
 {
   "type": "oritech:foundry",
   "itemInputs": [
-    "oritech:raw_biopolymer",
+    [
+      "oritech:husk_fibre",
+      "oritech:polymer_resin"
+    ],
     "#c:ingots/iron"
   ],
   "itemResults": [

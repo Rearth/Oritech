@@ -1,0 +1,13 @@
+{
+  "type": "oritech:fragment_forge",
+  "itemInputs": [
+    "oritech_space_age:void_regolith"
+  ],
+  "itemResults": [
+    {
+      "count": 8,
+      "id": "oritech:enderic_compound"
+    }
+  ],
+  "time": 30
+}

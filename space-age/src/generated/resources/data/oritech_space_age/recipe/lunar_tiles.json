@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "building",
+  "key": {
+    "r": "oritech_space_age:lunar_regolith"
+  },
+  "pattern": [
+    "rr",
+    "rr"
+  ],
+  "result": {
+    "count": 4,
+    "id": "oritech_space_age:lunar_tiles"
+  }
+}

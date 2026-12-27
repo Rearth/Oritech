@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_moon_dust": {
+      "conditions": {
+        "items": [
+          {
+            "items": "oritech_space_age:moon_dust"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "oritech_space_age:moon_dust_block"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_moon_dust"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "oritech_space_age:moon_dust_block"
+    ]
+  }
+}

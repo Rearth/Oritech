@@ -69,6 +69,7 @@ final class MissionNavigation {
                 var rate = next.resourceRates().get(SegmentRef.of(entry.getValue()));
                 var resources = state.rocket.getDynamicSegments().get(entry.getKey());
                 return rate != null && (resources.fuel() + 1e-6 < rate.fuel() * duration
+                        || resources.strangeMatter + 1e-6 < rate.strangeMatter() * duration
                         || resources.rf() + 1e-6 < rate.rf() * duration);
             });
             if (insufficient) {

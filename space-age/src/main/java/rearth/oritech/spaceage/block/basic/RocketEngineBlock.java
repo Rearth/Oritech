@@ -36,6 +36,8 @@ public class RocketEngineBlock extends AssemblyBlock {
 
     public enum Type {
         BASIC,
+        ELITE,
+        EXOTIC,
         ION
     }
 
@@ -53,11 +55,16 @@ public class RocketEngineBlock extends AssemblyBlock {
         }
     }
 
-    public static final class Elite extends RocketEngineBlock implements ThrusterBlockEntity.Provider {
+    public static class Elite extends RocketEngineBlock implements ThrusterBlockEntity.Provider {
 
         public Elite(Properties properties) {
 
-            super(Type.BASIC, properties);
+            this(Type.ELITE, properties);
+        }
+
+        private Elite(Type type, Properties properties) {
+
+            super(type, properties);
         }
 
         @Override
@@ -79,18 +86,11 @@ public class RocketEngineBlock extends AssemblyBlock {
         }
     }
 
-    // The prototype has the same exterior as an elite engine but no propulsion hardware yet.
-    public static final class Exotic extends AssemblyBlock implements ThrusterBlockEntity.Provider {
+    public static final class Exotic extends Elite {
 
         public Exotic(Properties properties) {
 
-            super(properties);
-        }
-
-        @Override
-        protected Footprint footprint() {
-
-            return LARGE_ENGINE;
+            super(Type.EXOTIC, properties);
         }
     }
 }

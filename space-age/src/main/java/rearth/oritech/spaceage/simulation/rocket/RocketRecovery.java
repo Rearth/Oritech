@@ -2,6 +2,7 @@ package rearth.oritech.spaceage.simulation.rocket;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlockEntity;
@@ -41,7 +42,9 @@ public final class RocketRecovery {
         }
         for (var block : blocks) {
             var pos = origin.offset(block.relativePos());
-            level.setBlock(pos, block.state(), 3);
+            // Gems can be placed before their supports during reassembly.
+            var fragile = block.state().is(SpaceAgeBlocks.STELLAR_GEMS);
+            level.setBlock(pos, block.state(), fragile ? Block.UPDATE_ALL | Block.UPDATE_KNOWN_SHAPE : Block.UPDATE_ALL);
         }
         // Generic block entities are freshly placed. Only controller names and undeployed cube-sats are explicitly restored.
         rocket.getDynamicSegments().values().forEach(resources -> {

@@ -6,7 +6,7 @@
   "materials": [
     {
       "block": "oritech_space_age:superdense_ancient_debris_ore",
-      "weight": 25
+      "weight": 15
     },
     {
       "block": "minecraft:crying_obsidian",
@@ -15,6 +15,10 @@
     {
       "block": "minecraft:glowstone",
       "weight": 30
+    },
+    {
+      "block": "oritech_space_age:void_regolith",
+      "weight": 10
     },
     {
       "block": "minecraft:stone",

@@ -44,7 +44,7 @@ public final class StationServiceRules {
             var structure = entry.getValue();
             var resources = rocket.getDynamicSegments().get(entry.getKey());
             return new Budget(RocketHardware.of(structure), resources.fuel(), resources.rf(),
-                    structure.initialFuel(), structure.initialRF());
+                    structure.initialFuel(), structure.initialRF(), resources.strangeMatter, resources.initialStrangeMatter);
         }).toList();
     }
 
@@ -52,7 +52,7 @@ public final class StationServiceRules {
 
         return craft.segments.values().stream().map(segment -> new Budget(segment.hardware,
                 segment.physical.fuel(), segment.rf(),
-                segment.initialFuelTicks, segment.initialRF)).toList();
+                segment.initialFuelTicks, segment.initialRF, segment.physical.strangeMatter, segment.physical.initialStrangeMatter)).toList();
     }
 
     public static Estimate solarEstimate(List<Budget> budgets, double solar, double services, ActionAddon condition) {
@@ -165,6 +165,11 @@ public final class StationServiceRules {
         var end = StationKeepingEnd.FUEL;
         for (var budget : budgets) {
             var hardware = budget.hardware;
+            var exoticRate = hardware.exoticCost(correctionRate);
+            if (exoticRate > 0 && budget.strangeMatter / exoticRate > propulsionSeconds) {
+                propulsionSeconds = budget.strangeMatter / exoticRate;
+                end = StationKeepingEnd.FUEL;
+            }
             var fuelRate = hardware.fuelCost(correctionRate);
             var rfRate = rfPerSecond(hardware, correctionRate);
             if (fuelRate > 0 && budget.fuel / fuelRate > propulsionSeconds) {
@@ -206,13 +211,21 @@ public final class StationServiceRules {
         var rf = condition.type() == ActionAddonType.LOW_RF;
         var initial = 0d;
         var remaining = 0d;
+        var initialExotic = 0d;
+        var remainingExotic = 0d;
         for (var budget : budgets) {
-            if (!rf && !budget.hardware.usesStationKeepingFuel()) continue;
+            if (!rf && budget.hardware.exotic() > 0) {
+                initialExotic += budget.initialStrangeMatter;
+                remainingExotic += Math.max(0, budget.strangeMatter - budget.hardware.exoticCost(correctionRate) * seconds);
+            }
+            if (!rf && budget.hardware.chemical() == 0) continue;
             initial += rf ? budget.initialRF : budget.initialFuel;
             var rate = rf ? rfPerSecond(budget.hardware, correctionRate) : budget.hardware.fuelCost(correctionRate);
             remaining += Math.max(0, (rf ? budget.rf : budget.fuel) - rate * seconds);
         }
-        return initial > 0 && remaining * 100 <= initial * condition.value();
+        // A low-fuel condition trips on either propellant, without mixing mB and burn ticks.
+        return initial > 0 && remaining * 100 <= initial * condition.value()
+                || initialExotic > 0 && remainingExotic * 100 <= initialExotic * condition.value();
     }
 
     public static boolean forecast(RocketFlightPathState.Craft craft, double ticks) {
@@ -244,7 +257,7 @@ public final class StationServiceRules {
         var thrust = craft.segments.values().stream().mapToDouble(s -> s.thrust(false)).sum();
         if (thrust <= 0) return false;
         var seconds = burnSeconds(thrust, mass, ticks);
-        var available = craft.segments.values().stream().mapToDouble(s -> Math.max(s.chemicalSeconds(), s.ionSeconds())).max().orElse(0);
+        var available = craft.segments.values().stream().mapToDouble(s -> Math.max(s.exoticSeconds(), Math.max(s.chemicalSeconds(), s.ionSeconds()))).max().orElse(0);
         if (available < seconds) return false;
         for (var segment : craft.segments.values()) {
             segment.consume(seconds);
@@ -279,7 +292,13 @@ public final class StationServiceRules {
         return true;
     }
 
-    public record Budget(RocketHardware hardware, double fuel, double rf, double initialFuel, double initialRF) {
+    public record Budget(RocketHardware hardware, double fuel, double rf, double initialFuel, double initialRF,
+                         double strangeMatter, double initialStrangeMatter) {
+
+        public Budget(RocketHardware hardware, double fuel, double rf, double initialFuel, double initialRF) {
+
+            this(hardware, fuel, rf, initialFuel, initialRF, 0, 0);
+        }
 
     }
 

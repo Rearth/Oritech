@@ -798,6 +798,16 @@ class RocketServicesTest {
             tank.insert(water, 100, transaction);
             transaction.commit();
         }
+        // Treat water as the exotic fluid for this isolated storage test.
+        var exotic = new RocketStorageScan(Map.of(lava, 2.0), water);
+        try (var transaction = Transaction.openRoot()) {
+            var budget = exotic.probe(tank, null, transaction);
+            assertEquals(100, budget.strangeMatter());
+            assertEquals(0, budget.fuel());
+            assertEquals(0, budget.fuelCapacity());
+            assertEquals(0, exotic.probe(tank, null, transaction).strangeMatter());
+        }
+        assertEquals(100, tank.getAmount());
         var scan = new RocketStorageScan(Map.of(water, 1.0, lava, 2.0));
         try (var transaction = Transaction.openRoot()) {
             var budget = scan.probe(tank, null, transaction);

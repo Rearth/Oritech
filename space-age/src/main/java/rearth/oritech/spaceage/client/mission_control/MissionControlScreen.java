@@ -247,6 +247,8 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         telemetry.rocket().getDynamicSegments().values().forEach(r -> {
             if (r.fuelCapacity > 0)
                 details.add(Component.translatable("screen.oritech_space_age.resource_pool", "Fuel", r.availableFuelBurnTimeTicks, r.fuelCapacity));
+            if (r.initialStrangeMatter > 0)
+                details.add(Component.translatable("screen.oritech_space_age.stat.exotic", (long) r.strangeMatter));
             if (r.lastExchange != null)
                 details.add(Component.translatable("screen.oritech_space_age.service.exchange_report", r.lastExchange.moved(), r.lastExchange.remaining(),
                         r.lastExchange.fuel(), r.lastExchange.rf()));

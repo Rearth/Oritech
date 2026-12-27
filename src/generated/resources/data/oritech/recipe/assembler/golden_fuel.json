@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:corn_golden_ear",
+    "oritech:biomass",
+    "oritech:biomass",
+    "oritech:coal_dust"
+  ],
+  "itemResults": [
+    {
+      "count": 6,
+      "id": "oritech:solid_biofuel"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "type": "oritech:centrifuge_fluid",
+  "fluidInput": {
+    "amount": 250,
+    "ingredient": "minecraft:water"
+  },
+  "fluidOutputs": [
+    {
+      "amount": 100,
+      "id": "oritech:still_biofuel"
+    }
+  ],
+  "itemInputs": [
+    "oritech:corn_golden_ear"
+  ],
+  "itemResults": [
+    {
+      "count": 3,
+      "id": "minecraft:bone_meal"
+    }
+  ],
+  "time": 50
+}

@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech_space_age:astral_fibre",
+    "oritech:duratium_ingot",
+    "oritech:duratium_ingot",
+    "oritech:advanced_battery"
+  ],
+  "itemResults": [
+    {
+      "count": 4,
+      "id": "oritech:ion_thruster"
+    }
+  ]
+}

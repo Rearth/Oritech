@@ -141,7 +141,11 @@ public final class PhysicalCrafting {
 
     public static boolean passive(BlockState state) {
 
-        // Freight carries block states only; block entities and rocket hardware have separate ownership.
+        // The core's block entity holds only a renderer. These materials carry no inventory or hardware.
+        if (state.is(SpaceAgeBlocks.STELLAR_CORE) || state.is(SpaceAgeBlocks.STELLAR_GEMS)
+                || state.is(SpaceAgeBlocks.ASTRAL_FIBRE) || state.is(SpaceAgeBlocks.MOON_DUST_BLOCK)
+                || state.is(SpaceAgeBlocks.LUNAR_REGOLITH) || state.is(SpaceAgeBlocks.VOID_REGOLITH)
+                || state.is(SpaceAgeBlocks.CRYSTAL_GLASS)) return true;
         return !state.hasBlockEntity() && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("oritech_space_age");
     }
 

@@ -1,0 +1,13 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "oritech_space_age:lunar_regolith"
+  ],
+  "itemResults": [
+    {
+      "count": 4,
+      "id": "oritech_space_age:moon_dust"
+    }
+  ],
+  "time": 50
+}

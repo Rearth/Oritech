@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech_space_age:crystal_glass",
+    "oritech:adamant_ingot",
+    "oritech:enderic_compound",
+    "oritech:enderic_compound"
+  ],
+  "itemResults": [
+    {
+      "count": 3,
+      "id": "oritech:enderic_lens"
+    }
+  ]
+}

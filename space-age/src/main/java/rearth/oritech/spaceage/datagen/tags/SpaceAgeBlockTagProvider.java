@@ -33,7 +33,7 @@ public class SpaceAgeBlockTagProvider extends BlockTagsProvider {
 
         RegistryReflectionUtil.IterateFields(SpaceAgeBlocks.class, DeferredBlock.class, (field, identifier, value) -> {
             var block = ((DeferredBlock<? extends Block>) value).get();
-            if (block == SpaceAgeBlocks.LUNAR_REGOLITH.get() || block == SpaceAgeBlocks.VOID_REGOLITH.get()) {
+            if (block == SpaceAgeBlocks.MOON_DUST_BLOCK.get() || block == SpaceAgeBlocks.LUNAR_REGOLITH.get() || block == SpaceAgeBlocks.VOID_REGOLITH.get()) {
                 shovelTag.add(block);
                 return;
             }

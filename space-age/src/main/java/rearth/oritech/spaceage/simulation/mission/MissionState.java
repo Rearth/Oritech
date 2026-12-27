@@ -239,6 +239,8 @@ public final class MissionState {
             var original = rocket.getDynamicSegments().get(id);
             var summary = new DynamicRocketSegment(0, 0, original.currentFuelWeight, Set.of(), Map.of(), original.fuelCapacity, original.rfCapacity);
             summary.setResources(original.fuel(), original.rf());
+            summary.strangeMatter = original.strangeMatter;
+            summary.initialStrangeMatter = original.initialStrangeMatter;
             resources.put(id, summary);
         });
         var summaryRocket = new ActiveRocketData(rocket.getRocketId(), structures, resources, null);

@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:starch",
+    "minecraft:sugar_cane",
+    "minecraft:sugar_cane",
+    "minecraft:sugar_cane"
+  ],
+  "itemResults": [
+    {
+      "count": 12,
+      "id": "minecraft:paper"
+    }
+  ]
+}

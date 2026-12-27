@@ -4,11 +4,18 @@
     "amount": 250,
     "ingredient": "minecraft:water"
   },
+  "fluidOutputs": [
+    {
+      "amount": 100,
+      "id": "oritech:still_biofuel"
+    }
+  ],
   "itemInputs": [
-    "oritech:packed_wheat"
+    "oritech:starch"
   ],
   "itemResults": [
     {
+      "count": 2,
       "id": "oritech:raw_biopolymer"
     }
   ],

@@ -1,5 +1,6 @@
-// 26.1.2	2026-12-13T18:40:01.1343145	Tags for minecraft:block mod id oritech_space_age
+// 26.1.2	2026-12-27T16:42:33.9707944	Tags for minecraft:block mod id oritech_space_age
 4fade31d31ad109d55ba8cd3e14b11a9c2747144 data/c/tags/block/glass_blocks.json
-e072e8e470054ca60231cb3c1449c9394798508a data/minecraft/tags/block/mineable/pickaxe.json
+04941f951e34f7f3560d0de141a24ac61586c84b data/minecraft/tags/block/mineable/pickaxe.json
+84003220083d5bdbcea53fa0ac23642f4ca7d162 data/minecraft/tags/block/mineable/shovel.json
 3ac2ce96d25dd71402b97fe699a5950e9048aae2 data/minecraft/tags/block/needs_diamond_tool.json
-9649ad99877d7f38e809f36f74a1c894f1d8451e data/minecraft/tags/block/needs_iron_tool.json
+5a5ba189b73abda9e5c0791308d05ad4a219c481 data/minecraft/tags/block/needs_iron_tool.json

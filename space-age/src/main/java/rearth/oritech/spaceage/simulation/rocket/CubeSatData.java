@@ -107,6 +107,7 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
             part.names().forEach(named -> crafters.put(named.pos(), new RocketControllerState(named.name())));
             resources.put(id, new DynamicRocketSegment(part.fuel(), part.rf(), part.fuelWeight(), couplings.keySet(), crafters,
                     part.fuelCapacity(), part.rfCapacity()));
+            resources.get(id).loadStrangeMatter(part.strangeMatter());
         }
         return new ActiveRocketData(rocketId, structures, resources, null);
     }
@@ -141,7 +142,7 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
      */
     public record Part(StaticRocketSegment structure, long fuel, long rf, double fuelWeight, long fuelCapacity,
                        long rfCapacity,
-                       List<NamedCell> names) {
+                       List<NamedCell> names, long strangeMatter) {
 
         public static final Codec<Part> CODEC = RecordCodecBuilder.create(i -> i.group(
                 StaticRocketSegment.CODEC.fieldOf("structure").forGetter(Part::structure),
@@ -150,7 +151,8 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
                 Codec.DOUBLE.fieldOf("fuel_weight").forGetter(Part::fuelWeight),
                 Codec.LONG.fieldOf("fuel_capacity").forGetter(Part::fuelCapacity),
                 Codec.LONG.fieldOf("rf_capacity").forGetter(Part::rfCapacity),
-                NamedCell.CODEC.listOf().optionalFieldOf("names", List.of()).forGetter(Part::names)
+                NamedCell.CODEC.listOf().optionalFieldOf("names", List.of()).forGetter(Part::names),
+                Codec.LONG.optionalFieldOf("strange_matter", 0L).forGetter(Part::strangeMatter)
         ).apply(i, Part::new));
 
         public Part {
@@ -163,7 +165,7 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
             var names = resources.crafters.entrySet().stream().filter(entry -> !entry.getValue().name.isBlank())
                     .map(entry -> new NamedCell(entry.getKey(), entry.getValue().name)).toList();
             return new Part(structure, resources.availableFuelBurnTimeTicks, resources.availableRF, resources.currentFuelWeight,
-                    resources.fuelCapacity, resources.rfCapacity, names);
+                    resources.fuelCapacity, resources.rfCapacity, names, (long) resources.strangeMatter);
         }
     }
 

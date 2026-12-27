@@ -34,10 +34,13 @@ import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.RegisterGameTestsEvent;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
 import net.neoforged.neoforge.transfer.transaction.Transaction;
 import org.joml.Vector2i;
 import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.FluidContent;
+import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
@@ -81,6 +84,7 @@ import rearth.oritech.spaceage.simulation.rocket.RocketRecovery;
 import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 import rearth.oritech.spaceage.simulation.rocket.RocketStructureScan;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
+import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 import rearth.oritech.spaceage.simulation.service.VacuumProcessing;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Report;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Target;
@@ -186,10 +190,20 @@ public final class SpaceAgeGameTests {
         }
 
         var recipes = test.getLevel().recipeAccess().recipeMap().byType(SpaceAgeRecipes.VACUUM_CRAFTING.get());
-        test.assertTrue(recipes.size() == 2, "Both generated vacuum recipes load");
+        test.assertTrue(recipes.size() == 16, "All sixteen generated vacuum recipes load");
         test.assertTrue(Blocks.TNT.builtInRegistryHolder().getData(SpaceAgeDataMaps.ROCKET_EXPLOSIVES) > 0, "TNT explosive data map loads on server");
-        test.assertTrue(VacuumProcessing.match(Blocks.DIAMOND_BLOCK.defaultBlockState(), BlockContent.STEEL.get().defaultBlockState(), recipes).valid(),
+        test.assertTrue(VacuumProcessing.match(BlockContent.ADAMANT.get().defaultBlockState(), BlockContent.PLATINUM.get().defaultBlockState(), recipes).valid(),
                 "Generated block recipe matches reversed inputs");
+        var gems = VacuumProcessing.match(SpaceAgeBlocks.CRYSTAL_GLASS.get().defaultBlockState(), SpaceAgeBlocks.VOID_REGOLITH.get().defaultBlockState(), recipes);
+        test.assertTrue(gems.valid() && gems.recipe().resultState().is(SpaceAgeBlocks.STELLAR_GEMS), "Vacuum crafting produces Stellar Gems");
+        var core = VacuumProcessing.match(gems.recipe().resultState(), SpaceAgeBlocks.ASTRAL_FIBRE.get().defaultBlockState(), recipes);
+        test.assertTrue(core.valid() && core.recipe().resultState().is(SpaceAgeBlocks.STELLAR_CORE), "Vacuum crafting produces Stellar Cores");
+        for (var holder : recipes)
+            test.assertTrue(PhysicalCrafting.passive(holder.value().resultState()), "Every vacuum output is legal cargo");
+        var forge = test.getLevel().recipeAccess().recipeMap().byType(RecipeContent.ATOMIC_FORGE.get());
+        var prometheum = forge.stream().filter(holder -> holder.id().identifier().getPath().equals("atomicforge/prometheum")).toList();
+        test.assertTrue(prometheum.size() == 1 && prometheum.getFirst().value().itemInputs().stream()
+                .anyMatch(input -> input.test(new ItemStack(SpaceAgeBlocks.STELLAR_CORE.get()))), "Only the Stellar Core recipe is active");
         var tagged = new VacuumRecipe(new BlockIngredient("#minecraft:planks"),
                 BlockIngredient.of(Blocks.DIAMOND_BLOCK), Blocks.GOLD_BLOCK.defaultBlockState(), 10, 100);
         test.assertTrue(tagged.matches(Blocks.OAK_PLANKS.defaultBlockState(), Blocks.DIAMOND_BLOCK.defaultBlockState()), "Physical recipes resolve loaded block tags");
@@ -221,7 +235,7 @@ public final class SpaceAgeGameTests {
             var rocket = scan.rocket();
             test.assertTrue(rocket != null && rocket.processingModules().size() == (processor ? 1 : 0), "One controller per machine");
             var segment = rocket.getStaticSegments().values().iterator().next();
-            var engine = block == SpaceAgeBlocks.ION_BOOSTER_ROCKET.get() || block == SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get();
+            var engine = !processor;
             test.assertTrue(segment.engineCount() == (engine ? 1 : 0), "Only functional engine origins produce thrust");
             test.assertTrue(segment.staticWeight() == cells.size() * 4L, "Every occupied cell contributes mass");
             RocketStructureScan.removeBlocks(level, scan);
@@ -262,6 +276,13 @@ public final class SpaceAgeGameTests {
         }
 
         var stored = energy.getAmountAsLong();
+        level.setBlock(enginePos.above(), BlockContent.PORTABLE_TANK.get().defaultBlockState(), 3);
+        var tank = level.getCapability(Capabilities.Fluid.BLOCK, enginePos.above(), null);
+        try (var transaction = Transaction.openRoot()) {
+            test.assertTrue(tank.insert(FluidResource.of(FluidContent.STILL_STRANGE_MATTER.get()), 500, transaction) == 500,
+                    "Tank accepts strange matter");
+            transaction.commit();
+        }
         var assembler = (RocketAssemblerBlockEntity) level.getBlockEntity(assemblerPos);
         var preview = assembler.createPreview();
         test.assertTrue(preview != null, "An exposed coupling is valid assembled hardware");
@@ -275,6 +296,8 @@ public final class SpaceAgeGameTests {
         mounting.forEach(pos -> level.removeBlock(pos, false));
         test.assertTrue(preview.getDynamicSegments().values().stream().mapToLong(r -> r.availableRF).sum() == stored, "Capability faces do not multiply battery RF");
         test.assertTrue(energy.getAmountAsLong() == stored, "Assembly preview rolls resource probes back");
+        test.assertTrue(tank.getAmountAsLong(0) == 500 && preview.getDynamicSegments().values().stream()
+                .anyMatch(segment -> segment.strangeMatter == 500 && segment.fuel() == 0), "Strange matter is probed separately and rolled back");
 
         var pad = enginePos.south();
         test.assertTrue(preview.getLaunchPadCenter().equals(pad), "Launch metadata uses the connected pad centre, not the first scanned rocket block");

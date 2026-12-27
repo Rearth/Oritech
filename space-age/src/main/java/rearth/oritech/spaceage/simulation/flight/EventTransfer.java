@@ -76,7 +76,7 @@ final class EventTransfer {
         var acceleration = Math.max(.001, source.deltaVPerSecond(source.activeSegments(context)));
         if (solar.values().stream().anyMatch(value -> value > 0))
             acceleration = Math.max(acceleration, source.segments.values().stream()
-                    .mapToDouble(segment -> segment.chemicalThrust + segment.ionThrust).sum() / Math.max(1, source.mass()));
+                    .mapToDouble(segment -> segment.chemicalThrust + segment.ionThrust + segment.hardware.exoticThrust()).sum() / Math.max(1, source.mass()));
         var distanceLimit = Math.sqrt(initial * initial + 2 * acceleration * length);
         var budgetLimit = initial + source.burnProfile(context).deltaV();
         var maximum = Math.min(cap, solar.values().stream().anyMatch(value -> value > 0)
@@ -134,6 +134,7 @@ final class EventTransfer {
         var craft = source.copyForFlight();
         var events = recording ? new ArrayList<Event>() : null;
         var fuelRates = new double[refs.length];
+        var exoticRates = new double[refs.length];
         var rfRates = new double[refs.length];
         var firing = new boolean[refs.length];
         var elapsed = 0d;
@@ -168,16 +169,20 @@ final class EventTransfer {
                 var radio = StationServiceRules.antennaRF(segment.hardware, 20);
                 var ion = segment.hardware.ion() > 0 && active && direction != 0 && (segment.rf() > 1e-7
                         || generation >= radio + segment.hardware.rfCost(fuelFactor));
+                var exotic = active && direction != 0 && segment.exoticSeconds() > 1e-8;
+                exoticRates[i] = exotic ? segment.hardware.exoticCost(fuelFactor) : 0;
+                if (exotic) boundarySeconds = Math.min(boundarySeconds, segment.exoticSeconds() / fuelFactor);
                 var chemical = active && direction != 0 && segment.chemicalSeconds() > 1e-8;
                 var fuelRate = chemical ? segment.hardware.fuelCost(fuelFactor) : 0;
                 var rfRate = radio + (ion ? segment.hardware.rfCost(fuelFactor) : 0) - generation;
                 var capacity = segment.rfCapacity();
                 if (rfRate > 0 && segment.rf() <= 1e-7 || rfRate < 0 && segment.rf() >= capacity - 1e-7) rfRate = 0;
-                if (ion || chemical) {
-                    thrust += (chemical ? segment.chemicalThrust : 0)
+                if (ion || chemical || exotic) {
+                    thrust += (exotic ? segment.hardware.exoticThrust() : 0)
+                            + (chemical ? segment.chemicalThrust : 0)
                             + (ion ? segment.ionThrust * (cell.atmosphere() ? SpaceBalance.ION_ATMOSPHERE : 1) : 0);
                 }
-                firing[i] = ion || chemical;
+                firing[i] = ion || chemical || exotic;
                 fuelRates[i] = fuelRate;
                 rfRates[i] = rfRate;
                 charging |= rfRate < 0;
@@ -217,7 +222,7 @@ final class EventTransfer {
                 var firingSegments = new HashSet<SegmentRef>();
                 for (int i = 0; i < refs.length; i++) {
                     if (!craft.segments.containsKey(refs[i])) continue;
-                    rates.put(refs[i], new FlightResourceRate(fuelRates[i], rfRates[i]));
+                    rates.put(refs[i], new FlightResourceRate(fuelRates[i], rfRates[i], exoticRates[i]));
                     if (firing[i]) firingSegments.add(refs[i]);
                 }
                 events.add(new Event(seconds, s, nextS, speed, nextSpeed, direction, fuelFactor,
@@ -227,7 +232,7 @@ final class EventTransfer {
                 var segment = craft.segments.get(refs[i]);
                 if (segment == null) continue;
                 var hadThrust = segment.thrust(false) > 0;
-                new FlightResourceRate(fuelRates[i], rfRates[i]).apply(segment.physical, seconds);
+                new FlightResourceRate(fuelRates[i], rfRates[i], exoticRates[i]).apply(segment.physical, seconds);
                 checkStage |= hadThrust && segment.thrust(false) == 0;
             }
             elapsed += seconds;

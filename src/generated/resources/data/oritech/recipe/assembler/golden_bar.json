@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:corn_golden_ear",
+    "minecraft:sugar",
+    "minecraft:wheat",
+    "minecraft:apple"
+  ],
+  "itemResults": [
+    {
+      "count": 8,
+      "id": "oritech:bio_energy_bar"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package rearth.oritech.spaceage;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
+import rearth.oritech.spaceage.simulation.SpaceBalance;
 
 /**
  * Construction limits are synced with the server so previews use the same bounds.
@@ -14,6 +15,11 @@ public final class SpaceAgeConfig {
     public static final ModConfigSpec.DoubleValue LAUNCH_SPEED_FACTOR;
     public static final ModConfigSpec.IntValue ORBIT_SPEED;
 
+    public static final ModConfigSpec.DoubleValue BASIC_THRUST;
+    public static final ModConfigSpec.DoubleValue ION_THRUST;
+    public static final ModConfigSpec.DoubleValue ELITE_THRUST;
+    public static final ModConfigSpec.DoubleValue EXOTIC_THRUST;
+
     static {
         var builder = new ModConfigSpec.Builder();
         APERTURE_ARM_LIMIT = builder.comment("Maximum length of each Beam Aperture frame arm. Opposite arms must match.")
@@ -26,10 +32,23 @@ public final class SpaceAgeConfig {
                 .defineInRange("launchSpeedFactor", 0.1, 0, 100);
         ORBIT_SPEED = builder.comment("Launch velocity in m/s at which a cube-sat without a matching plan stays in Earth orbit. 0 derives it from Earth's gravity.")
                 .defineInRange("orbitSpeed", 0, 0, 100_000);
+        BASIC_THRUST = builder.comment("Basic engine vacuum thrust in newtons.")
+                .defineInRange("basicThrust", SpaceBalance.CHEMICAL_THRUST_NEWTONS, 1.0, 1.0e12);
+        ION_THRUST = builder.comment("Ion engine vacuum thrust in newtons.")
+                .defineInRange("ionThrust", SpaceBalance.ION_THRUST_NEWTONS, 1.0, 1.0e12);
+        ELITE_THRUST = builder.comment("Elite engine vacuum thrust in newtons.")
+                .defineInRange("eliteThrust", 2_500_000, 1.0, 1.0e12);
+        EXOTIC_THRUST = builder.comment("Exotic engine vacuum thrust in newtons.")
+                .defineInRange("exoticThrust", 8_000_000, 1.0, 1.0e12);
         SPEC = builder.build();
     }
 
     private SpaceAgeConfig() {
+    }
+
+    public static double thrust(ModConfigSpec.DoubleValue setting) {
+
+        return SPEC.isLoaded() ? setting.get() : setting.getDefault();
     }
 
     public static int apertureArmLimit() {

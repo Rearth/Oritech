@@ -1,6 +1,7 @@
 {
   "values": [
     "oritech_space_age:lunar_regolith",
-    "oritech_space_age:void_regolith"
+    "oritech_space_age:void_regolith",
+    "oritech_space_age:moon_dust_block"
   ]
 }

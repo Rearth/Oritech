@@ -103,8 +103,17 @@ public class SpaceAgeModelProvider extends ModelProvider {
         blocks.createAmethystCluster(SpaceAgeBlocks.STELLAR_GEMS.get());
         blocks.registerSimpleFlatItemModel(SpaceAgeBlocks.STELLAR_GEMS.get());
         blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_REGOLITH.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_TILES.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_BRICKS.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_PANEL.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_VENT.get());
         blocks.createTrivialCube(SpaceAgeBlocks.VOID_REGOLITH.get());
-        blocks.createTrivialCube(SpaceAgeBlocks.STELLAR_CORE.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.MOON_DUST_BLOCK.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.ASTRAL_FIBRE.get());
+        var core = SpaceAgeBlocks.STELLAR_CORE.get();
+        blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(core, plainVariant(ModelLocationUtils.getModelLocation(core))));
+        items.itemModelOutput.accept(core.asItem(),
+                ItemModelUtils.specialModel(ModelLocationUtils.getModelLocation(core.asItem()), new GeckolibItemSpecialRenderer.Unbaked()));
         items.generateFlatItem(SpaceAgeItems.MOON_DUST.get(), ModelTemplates.FLAT_ITEM);
         createCustomModelBlock(blocks, SpaceAgeBlocks.CRYSTAL_GLASS.get());
         items.itemModelOutput.accept(SpaceAgeItems.MISSION_CARD.get(),

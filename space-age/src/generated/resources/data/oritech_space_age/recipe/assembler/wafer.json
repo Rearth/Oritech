@@ -1,0 +1,16 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:silicon_block",
+    "oritech_space_age:moon_dust_block",
+    "minecraft:glass_pane",
+    "minecraft:glass_pane"
+  ],
+  "itemResults": [
+    {
+      "count": 36,
+      "id": "oritech:silicon_wafer"
+    }
+  ],
+  "time": 240
+}

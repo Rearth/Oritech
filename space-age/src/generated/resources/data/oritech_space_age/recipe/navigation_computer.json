@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "c": "oritech:advanced_computing_engine",
+    "c": "oritech:flux_gate",
     "p": "oritech:processing_unit",
     "s": "oritech:steel_ingot"
   },

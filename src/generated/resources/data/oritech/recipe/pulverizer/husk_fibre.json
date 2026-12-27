@@ -1,0 +1,13 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "oritech:corn_red_ear"
+  ],
+  "itemResults": [
+    {
+      "count": 2,
+      "id": "oritech:husk_fibre"
+    }
+  ],
+  "time": 50
+}

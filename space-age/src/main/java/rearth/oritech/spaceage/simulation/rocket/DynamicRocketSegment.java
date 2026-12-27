@@ -46,7 +46,9 @@ public class DynamicRocketSegment {
             RocketCargoTransfer.Result.CODEC.optionalFieldOf("exchange_report").forGetter(segment -> Optional.ofNullable(segment.lastExchange)),
             Codec.DOUBLE.optionalFieldOf("fuel_fraction", 0.0).forGetter(segment -> segment.fuelFraction),
             Codec.DOUBLE.optionalFieldOf("rf_fraction", 0.0).forGetter(segment -> segment.rf() - (long) segment.rf()),
-            PAYLOADS_CODEC.optionalFieldOf("payloads", Map.of()).forGetter(segment -> segment.payloads)
+            PAYLOADS_CODEC.optionalFieldOf("payloads", Map.of()).forGetter(segment -> segment.payloads),
+            Codec.DOUBLE.optionalFieldOf("strange_matter", 0d).forGetter(segment -> segment.strangeMatter),
+            Codec.LONG.optionalFieldOf("initial_strange_matter", 0L).forGetter(segment -> segment.initialStrangeMatter)
     ).apply(instance, DynamicRocketSegment::new));
     // Only changed cells are stored here; unchanged cells come from the launch structure.
     public final Map<BlockPos, BlockState> layout = new HashMap<>();
@@ -65,6 +67,8 @@ public class DynamicRocketSegment {
     public long availableFuelBurnTimeTicks;
     public long availableRF;
     public double currentFuelWeight;
+    public double strangeMatter;
+    public long initialStrangeMatter;
     public SpacePowerService.Account powerAccount;
     private double fuelFraction;
     private double rfFraction;
@@ -72,9 +76,12 @@ public class DynamicRocketSegment {
     public DynamicRocketSegment(long fuel, long rf, double mass, Set<UUID> connections, Map<BlockPos, RocketControllerState> crafters,
                                 long fuelCapacity, long rfCapacity, Map<BlockPos, BlockState> layout,
                                 Map<BlockPos, BlockState> reserved, Optional<CraftPass> pass, Optional<RocketCargoTransfer.Result> lastExchange,
-                                double fuelFraction, double rfFraction, Map<BlockPos, CubeSatData> payloads) {
+                                double fuelFraction, double rfFraction, Map<BlockPos, CubeSatData> payloads,
+                                double strangeMatter, long initialStrangeMatter) {
 
         this(fuel, rf, mass, connections, crafters, fuelCapacity, rfCapacity);
+        this.strangeMatter = strangeMatter;
+        this.initialStrangeMatter = initialStrangeMatter;
         this.layout.putAll(layout);
         this.payloads.putAll(payloads);
         this.reserved.putAll(reserved);
@@ -113,13 +120,15 @@ public class DynamicRocketSegment {
         // Forecasts and detached craft must not share mutable passes, controllers or cell maps.
         return new DynamicRocketSegment(availableFuelBurnTimeTicks, (long) rf(), currentFuelWeight, connectedSegments, crafters,
                 fuelCapacity, rfCapacity, layout, reserved, Optional.ofNullable(pass), Optional.ofNullable(lastExchange), fuelFraction, rf() - (long) rf(),
-                payloads);
+                payloads, strangeMatter, initialStrangeMatter);
     }
 
     public DynamicRocketSegment copyResources() {
 
         // Transfer trials need local resource pools, not layouts, payloads or processing jobs.
         var copy = new DynamicRocketSegment(0, 0, currentFuelWeight, Set.of());
+        copy.strangeMatter = strangeMatter;
+        copy.initialStrangeMatter = initialStrangeMatter;
         copy.fuelCapacity = fuelCapacity;
         copy.rfCapacity = rfCapacity;
         copy.setResources(fuel(), rf());
@@ -136,6 +145,23 @@ public class DynamicRocketSegment {
         availableFuelBurnTimeTicks = (long) remaining;
         fuelFraction = remaining - availableFuelBurnTimeTicks;
         if (previous > 0) currentFuelWeight *= remaining / previous;
+    }
+
+    public void loadStrangeMatter(long amount) {
+
+        initialStrangeMatter = amount;
+        strangeMatter = amount;
+    }
+
+    public void consumeStrangeMatter(double amount) {
+
+        strangeMatter = Math.max(0, strangeMatter - amount);
+    }
+
+    public double totalFuelWeight() {
+
+        // Strange matter is measured in mB and has a density of 1.8 kg/L.
+        return currentFuelWeight + strangeMatter * 0.0018;
     }
 
     public void spendRF(double amount) {

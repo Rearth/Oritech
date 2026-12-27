@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "minecraft:glass",
+    "p": "oritech:steel_ingot",
+    "s": "minecraft:glowstone"
+  },
+  "pattern": [
+    " g ",
+    "gsg",
+    " p "
+  ],
+  "result": {
+    "id": "oritech_space_age:mini_sun"
+  }
+}

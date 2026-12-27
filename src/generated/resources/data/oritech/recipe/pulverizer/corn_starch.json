@@ -1,0 +1,12 @@
+{
+  "type": "oritech:pulverizer",
+  "itemInputs": [
+    "oritech:corn_tall_ear"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:starch"
+    }
+  ],
+  "time": 50
+}

@@ -39,19 +39,21 @@ public final class RocketPerformanceCalculator {
             var resources = rocket.getDynamicSegments().get(entry.getKey());
             var hardware = RocketHardware.of(segment);
             var dry = segment.staticWeight() * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT;
-            var fuel = resources.currentFuelWeight * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT;
+            var fuel = resources.totalFuelWeight() * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT;
             dryMass += dry;
             fuelMass += fuel;
             if (!active.test(segment)) continue;
+            var exoticTime = hardware.exoticSeconds(resources);
+            var exoticThrust = exoticTime > 0 ? hardware.exoticThrust() : 0;
             var chemicalTime = hardware.chemicalSeconds(resources);
             var ionTime = hardware.ionSeconds(resources);
             var chemicalThrust = chemicalTime > 0 ? hardware.chemicalThrust() : 0;
             var ionThrust = ionTime > 0 ? hardware.ionThrust() : 0;
-            thrust += chemicalThrust + ionThrust;
-            launchThrust += chemicalThrust + ionThrust * SpaceBalance.ION_ATMOSPHERE;
-            engines += hardware.chemical() + hardware.ion();
-            duration = Math.max(duration, Math.max(chemicalTime, ionTime));
-            deltaV += chemicalThrust * chemicalTime + ionThrust * ionTime;
+            thrust += exoticThrust + chemicalThrust + ionThrust;
+            launchThrust += exoticThrust + chemicalThrust + ionThrust * SpaceBalance.ION_ATMOSPHERE;
+            engines += hardware.chemical() + hardware.ion() + hardware.exotic();
+            duration = Math.max(Math.max(duration, exoticTime), Math.max(chemicalTime, ionTime));
+            deltaV += exoticThrust * exoticTime + chemicalThrust * chemicalTime + ionThrust * ionTime;
         }
         var mass = dryMass + fuelMass;
         return new RocketPerformance(dryMass, fuelMass, mass, engines, thrust, duration,

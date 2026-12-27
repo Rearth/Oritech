@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:stonecutting",
+  "ingredient": "oritech_space_age:lunar_tiles",
+  "result": {
+    "id": "oritech_space_age:lunar_bricks"
+  }
+}

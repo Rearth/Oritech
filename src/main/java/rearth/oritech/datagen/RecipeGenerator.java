@@ -2,6 +2,8 @@ package rearth.oritech.datagen;
 
 import net.minecraft.advancements.criterion.InventoryChangeTrigger;
 import net.minecraft.core.HolderLookup;
+import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
+import net.neoforged.neoforge.common.conditions.NotCondition;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
@@ -67,6 +69,7 @@ public class RecipeGenerator extends RecipeProvider {
         addBiomass(exporter);
         addFarming();
         addCornFoods();
+        addCornProcessing();
         addEquipment(exporter);
         addMachines(exporter);
         addComponents(exporter);
@@ -261,13 +264,13 @@ public class RecipeGenerator extends RecipeProvider {
                 .fluidOutput(FluidContent.STILL_FUEL.get())
                 .export(exporter, "fuel");
 
-        // centrifuge biofuel
+        // A single wet separation gives both products without two competing matches.
         new CentrifugeFluidRecipeBuilder(this.registries)
-                .input(TagContent.BIOMASS)
+                .input(ItemContent.STARCH)
                 .fluidInput(Fluids.WATER, 0.25f)
+                .result(ItemContent.RAW_BIOPOLYMER, 2)
                 .fluidOutput(FluidContent.STILL_BIOFUEL.get(), 0.1f)
-                .timeMultiplier(0.2f)
-                .export(exporter, "biofuel");
+                .export(exporter, "biopolymer");
 
         // silicon wash from naphtha in centrifuge
         new CentrifugeFluidRecipeBuilder(this.registries)
@@ -375,8 +378,20 @@ public class RecipeGenerator extends RecipeProvider {
 
         cornSeedRecipe(ItemContent.CORN_TALL, Items.WHEAT_SEEDS);
         cornSeedRecipe(ItemContent.CORN_RED, Items.BEETROOT_SEEDS);
-        cornSeedRecipe(ItemContent.CORN_GOLDEN, Items.GOLD_NUGGET);
-        cornSeedRecipe(ItemContent.CORN_ASTRAL, Items.AMETHYST_SHARD);
+        new AssemblerRecipeBuilder(registries).input(ItemContent.CORN_TALL.seeds())
+                .input(Items.GOLD_NUGGET).input(Items.GOLD_NUGGET).input(Items.GOLD_NUGGET)
+                .result(ItemContent.CORN_GOLDEN.seeds()).export(output, "golden_corn_seeds");
+        shapeless(RecipeCategory.MISC, ItemContent.CORN_ASTRAL.seeds())
+                .requires(ItemContent.CORN_GOLDEN.seeds()).requires(ItemContent.OVERCHARGED_CRYSTAL)
+                .unlockedBy("has_golden_seeds", has(ItemContent.CORN_GOLDEN.seeds())).save(output);
+
+        new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_TALL.ear())
+                .result(ItemContent.STARCH).export(output, "corn_starch");
+        new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_GOLDEN.ear())
+                .result(ItemContent.STARCH, 2).export(output, "golden_corn_starch");
+        new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_RED.ear())
+                .result(ItemContent.HUSK_FIBRE, 2).export(output, "husk_fibre");
+
         output.accept(recipeKey("squeezing/astral_corn"),
                 new OritechRecipe(List.of(Ingredient.of(ItemContent.CORN_ASTRAL.ear())),
                         List.of(new ItemStackTemplate(ItemContent.STARCH.get())), Optional.empty(),
@@ -384,11 +399,74 @@ public class RecipeGenerator extends RecipeProvider {
                         30, RecipeContent.SQUEEZING.get()), null);
     }
 
+    private static RecipeOutput standalone(RecipeOutput output) {
+
+        return output.withConditions(new NotCondition(new ModLoadedCondition("oritech_space_age")));
+    }
+
     private void cornSeedRecipe(ItemContent.CornItems corn, Item ingredient) {
 
         var baseSeed = corn == ItemContent.CORN_TALL ? Items.WHEAT_SEEDS : ItemContent.CORN_TALL.seeds().get();
         shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
                 .unlockedBy("has_base_seed", has(baseSeed)).save(output);
+    }
+
+    private void addCornProcessing() {
+
+        var golden = ItemContent.CORN_GOLDEN.ear();
+        var astral = ItemContent.CORN_ASTRAL.ear();
+        shapeless(RecipeCategory.MISC, BlockContent.STABLE_FARMLAND, 2)
+                .requires(ItemContent.STARCH).requires(Items.BONE_MEAL).requires(Blocks.DIRT)
+                .unlockedBy("has_starch", has(ItemContent.STARCH)).save(output, "oritech:corn_farmland");
+        output.accept(recipeKey("squeezing/golden_corn"),
+                new OritechRecipe(List.of(Ingredient.of(golden)), List.of(), Optional.empty(),
+                        List.of(new FluidStackTemplate(FluidContent.STILL_BIOFUEL.get(), 250)),
+                        30, RecipeContent.SQUEEZING.get()), null);
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.STARCH).input(ItemContent.STARCH).input(ItemContent.BIOMASS).input(ItemContent.BIOMASS)
+                .result(ItemContent.SOLID_BIOFUEL, 4).export(output, "starch_fuel");
+        shapeless(RecipeCategory.MISC, ItemContent.CLAY_CATALYST_BEADS, 16)
+                .requires(ItemContent.STARCH).requires(Items.WATER_BUCKET).requires(Items.CLAY_BALL, 2)
+                .unlockedBy("has_starch", has(ItemContent.STARCH)).save(output, "oritech:starch_beads");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.STARCH).input(Items.SUGAR_CANE).input(Items.SUGAR_CANE).input(Items.SUGAR_CANE)
+                .result(Items.PAPER, 12).export(output, "starch_paper");
+        new CentrifugeFluidRecipeBuilder(registries)
+                .input(ItemContent.CORN_TALL.seeds())
+                .result(ItemContent.BIOMASS).fluidOutput(FluidContent.STILL_BIOFUEL.get(), 0.025f).export(output, "corn_seed_fuel");
+        new RefineryRecipeBuilder(registries)
+                .input(golden).fluidInput(FluidContent.STILL_BIOFUEL.get(), 0.5f)
+                .fluidOutput(FluidContent.STILL_DIESEL.get(), 0.4f).fluidOutput(FluidContent.STILL_NAPHTHA.get(), 0.15f).export(output, "golden_diesel");
+        new AssemblerRecipeBuilder(registries)
+                .input(golden).input(ItemContent.BIOMASS).input(ItemContent.BIOMASS).input(ItemContent.COAL_DUST)
+                .result(ItemContent.SOLID_BIOFUEL, 6).export(output, "golden_fuel");
+        new CentrifugeFluidRecipeBuilder(registries)
+                .input(golden).fluidInput(Fluids.WATER, 0.25f)
+                .result(Items.BONE_MEAL, 3).fluidOutput(FluidContent.STILL_BIOFUEL.get(), 0.1f).export(output, "golden_fertilizer");
+        new AssemblerRecipeBuilder(registries)
+                .input(golden).input(Items.SUGAR).input(Items.WHEAT).input(Items.APPLE)
+                .result(ItemContent.BIO_ENERGY_BAR, 8).export(output, "golden_bar");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE)
+                .result(Items.STRING, 12).export(output, "husk_string");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE)
+                .result(Blocks.WHITE_WOOL).export(output, "husk_wool");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.HUSK_FIBRE).input(ItemContent.STEEL_INGOT).input(ItemContent.STEEL_INGOT).input(ItemContent.PLASTIC_SHEET)
+                .result(BlockContent.CARBON_PLATING, 4).export(output, "husk_plating");
+        new RefineryRecipeBuilder(registries)
+                .input(ItemContent.HUSK_FIBRE).fluidInput(FluidContent.STILL_NAPHTHA.get(), 0.25f)
+                .result(ItemContent.REINFORCED_CARBON_SHEET).export(output, "husk_sheet");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.HUSK_FIBRE).input(ItemContent.BIOMASS).input(Items.BONE_MEAL).input(Blocks.DIRT)
+                .result(BlockContent.STABLE_FARMLAND, 8).export(output, "husk_soil");
+        new CentrifugeRecipeBuilder(registries)
+                .input(astral)
+                .result(ItemContent.ENDERIC_COMPOUND, 2).export(output, "astral_enderic");
+        new RefineryRecipeBuilder(registries)
+                .input(astral).fluidInput(FluidContent.STILL_BIOFUEL.get(), 0.25f)
+                .fluidOutput(FluidContent.STILL_STRANGE_MATTER.get(), 0.1f).export(output, "astral_fuel");
     }
 
     private void addCornFoods() {
@@ -453,7 +531,7 @@ public class RecipeGenerator extends RecipeProvider {
         // designator
         offerDrillRecipe(exporter, ItemContent.TARGET_DESIGNATOR.get(), of(TagContent.STEEL_INGOTS), of(TagContent.ELECTRUM_INGOTS), of(ItemContent.PROCESSING_UNIT), of(TagContent.PLASTIC_PLATES), "designator");
         // weed killer
-        offerDrillRecipe(exporter, ItemContent.WEED_KILLER.get(), of(cItemTag("foods/food_poisoning")), of(cItemTag("foods/food_poisoning")), of(ItemContent.RAW_BIOPOLYMER), of(Items.GLASS_BOTTLE), "weedex");
+        offerDrillRecipe(exporter, ItemContent.WEED_KILLER.get(), of(cItemTag("foods/food_poisoning")), of(cItemTag("foods/food_poisoning")), Ingredient.of(ItemContent.RAW_BIOPOLYMER, ItemContent.POLYMER_RESIN), of(Items.GLASS_BOTTLE), "weedex");
         // wrench
         offerWrenchRecipe(exporter, ItemContent.WRENCH.get(), of(TagContent.STEEL_INGOTS), of(TagContent.NICKEL_INGOTS), "wrench");
 
@@ -532,8 +610,8 @@ public class RecipeGenerator extends RecipeProvider {
         offerEarlyGeneratorRecipe(exporter, BlockContent.PULVERIZER.asItem(), of(cItemTag("storage_blocks/copper")), of(ItemContent.MOTOR), of(TagContent.NICKEL_INGOTS), of(Items.IRON_INGOT), "pulverizer", "fcf", " b ", " s ");
         offerEarlyGeneratorRecipe(exporter, BlockContent.PULVERIZER.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MOTOR), of(TagContent.NICKEL_INGOTS), of(Items.IRON_INGOT), "pulverizeralt", "fcf", " b ", " s ");
         // electric furnace: furnace and circuitry on copper feet, coil above
-        offerEarlyFurnaceRecipe(exporter, BlockContent.POWERED_FURNACE.asItem(), of(cItemTag("player_workstations/furnaces")), of(ItemContent.MAGNETIC_COIL), of(TagContent.SILICON), of(TagContent.ELECTRUM_INGOTS), of(cItemTag("ingots/copper")), "electricfurnace", " s ", "mbc", "f f");
-        offerEarlyFurnaceRecipe(exporter, BlockContent.POWERED_FURNACE.asItem(), of(cItemTag("player_workstations/furnaces")), of(ItemContent.MAGNETIC_COIL), of(TagContent.PLATINUM_INGOTS), of(TagContent.ELECTRUM_INGOTS), of(cItemTag("ingots/copper")), "electricfurnacealt", " s ", "mbc", "f f");
+        offerEarlyFurnaceRecipe(exporter, BlockContent.POWERED_FURNACE.asItem(), of(cItemTag("player_workstations/furnaces")), of(ItemContent.MOTOR), of(TagContent.SILICON), of(TagContent.ELECTRUM_INGOTS), of(cItemTag("ingots/copper")), "electricfurnace", " s ", "mbc", "f f");
+        offerEarlyFurnaceRecipe(exporter, BlockContent.POWERED_FURNACE.asItem(), of(cItemTag("player_workstations/furnaces")), of(ItemContent.MOTOR), of(TagContent.PLATINUM_INGOTS), of(TagContent.ELECTRUM_INGOTS), of(cItemTag("ingots/copper")), "electricfurnacealt", " s ", "mbc", "f f");
         // assembler: copper gantry above the crafting chamber, motor underneath
         offerEarlyFurnaceRecipe(exporter, BlockContent.ASSEMBLER.asItem(), of(Blocks.BLAST_FURNACE.asItem()), of(ItemContent.MOTOR), of(Items.CRAFTER), of(ItemContent.ADAMANT_INGOT), of(cItemTag("ingots/copper")), "assembler", "f f", "mbc", " s ");
         offerEarlyFurnaceRecipe(exporter, BlockContent.ASSEMBLER.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MOTOR), of(Items.CRAFTER), of(ItemContent.ADAMANT_INGOT), of(cItemTag("ingots/copper")), "assembleralt", "f f", "mbc", " s ");
@@ -548,7 +626,7 @@ public class RecipeGenerator extends RecipeProvider {
         offerGeneratorRecipe(exporter, BlockContent.INDUSTRIAL_CHILLER.asItem(), of(Blocks.CAULDRON.asItem()), of(Blocks.ICE.asItem()), of(ItemContent.MOTOR), of(cItemTag("ingots/iron")), "industrial_chiller");
         offerEarlyGeneratorRecipe(exporter, BlockContent.HYDRAULIC_PRESS.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MOTOR), of(Items.PISTON), of(TagContent.STEEL_INGOTS), "hydraulic_press", "scs", " b ", "fff");
         // centrifuge
-        offerFurnaceRecipe(exporter, BlockContent.CENTRIFUGE.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.PROCESSING_UNIT), of(ItemContent.MOTOR), of(TagContent.STEEL_INGOTS), of(Items.GLASS_BOTTLE), "centrifuge");
+        offerFurnaceRecipe(exporter, BlockContent.CENTRIFUGE.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MAGNETIC_COIL), of(ItemContent.MOTOR), of(TagContent.STEEL_INGOTS), of(Items.GLASS_BOTTLE), "centrifuge");
         offerFurnaceRecipe(exporter, BlockContent.CENTRIFUGE.asItem(), of(ItemContent.MOTOR), of(cItemTag("storage_blocks/iron")), of(cItemTag("ingots/copper")), of(ItemContent.MOTOR), of(Items.GLASS_BOTTLE), "centrifugealt");
         // laser arm
         offerAtomicForgeRecipe(exporter, BlockContent.ENDERIC_LASER.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MOTOR), of(TagContent.ELECTRUM_INGOTS), of(ItemContent.ENDERIC_LENS), of(TagContent.CARBON_FIBRE), "laserarm");
@@ -724,7 +802,7 @@ public class RecipeGenerator extends RecipeProvider {
         offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_3.asItem(), of(TagContent.NICKEL_INGOTS), of(cItemTag("dusts/redstone")), "core3alt");
         offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_4.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.ENDERIC_COMPOUND), "core4");
         offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_5.asItem(), of(ItemContent.ADAMANT_INGOT), of(ItemContent.ADVANCED_COMPUTING_ENGINE), "core5");
-        offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_6.asItem(), of(ItemContent.DURATIUM_INGOT), of(ItemContent.DUBIOUS_CONTAINER), "core6");
+        offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_6.asItem(), of(ItemContent.DURATIUM_INGOT), of(ItemContent.HEISENBERG_COMPENSATOR), "core6");
         offerMachineCoreRecipe(exporter, BlockContent.MACHINE_CORE_7.asItem(), of(ItemContent.PROMETHEUM_INGOT), of(BlockContent.SUPERCONDUCTOR.asItem()), "core7");
 
         // machine extender
@@ -799,16 +877,15 @@ public class RecipeGenerator extends RecipeProvider {
 
         // plastic
         twoByTwoPacker(exporter, RecipeCategory.MISC, ItemContent.PACKED_WHEAT, Items.WHEAT);
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.PACKED_WHEAT).result(ItemContent.RAW_BIOPOLYMER).fluidInput(Fluids.WATER, 0.25f).export(exporter, "biopolymer");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.SOLID_BIOFUEL).result(ItemContent.RAW_BIOPOLYMER).fluidInput(Fluids.WATER, 0.25f).export(exporter, "biopolymer_biomass");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(TagContent.BIOMASS_BLOCK).result(ItemContent.RAW_BIOPOLYMER).fluidInput(Fluids.WATER, 0.25f).export(exporter, "biopolymer_bioblock");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemTags.SAND).result(ItemContent.POLYMER_RESIN).fluidInput(cFluidTag("biodiesel"), 0.1f).time(100).export(exporter, "polymerresin");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.RAW_BIOPOLYMER).result(ItemContent.PLASTIC_SHEET, 1).fluidInput(Fluids.WATER, 0.5f).time(120).export(exporter, "plasticoil");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.RAW_BIOPOLYMER).result(ItemContent.PLASTIC_SHEET, 2).fluidInput(FluidContent.STILL_MINERAL_SLURRY.get(), 0.25f).time(120).export(exporter, "plasticoilbetter");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.POLYMER_RESIN).result(ItemContent.PLASTIC_SHEET, 2).fluidInput(Fluids.WATER, 0.5f).time(40).export(exporter, "plasticbio");
-        new CentrifugeFluidRecipeBuilder(this.registries).input(ItemContent.POLYMER_RESIN).result(ItemContent.PLASTIC_SHEET, 4).fluidInput(FluidContent.STILL_MINERAL_SLURRY.get(), 0.25f).time(40).export(exporter, "plasticbiobetter");
-        oreSmelting(exporter, List.of(ItemContent.POLYMER_RESIN), RecipeCategory.MISC, ItemContent.PLASTIC_SHEET, 0.5f, 10, "plastic_manual");
-        oreBlasting(exporter, List.of(ItemContent.POLYMER_RESIN), RecipeCategory.MISC, ItemContent.PLASTIC_SHEET, 0.5f, 10, "plastic_manual_blast");
+        for (var polymer : List.of(ItemContent.RAW_BIOPOLYMER, ItemContent.POLYMER_RESIN)) {
+            var route = polymer == ItemContent.RAW_BIOPOLYMER ? "plasticbio" : "plasticoil";
+            new CentrifugeFluidRecipeBuilder(registries).input(polymer).result(ItemContent.PLASTIC_SHEET, 2)
+                    .fluidInput(Fluids.WATER, 0.5f).time(60).export(exporter, route);
+            new CentrifugeFluidRecipeBuilder(registries).input(polymer).result(ItemContent.PLASTIC_SHEET, 4)
+                    .fluidInput(FluidContent.STILL_MINERAL_SLURRY.get(), 0.25f).time(60).export(exporter, route + "better");
+        }
+        oreSmelting(exporter, List.of(ItemContent.RAW_BIOPOLYMER, ItemContent.POLYMER_RESIN), RecipeCategory.MISC, ItemContent.PLASTIC_SHEET, 0.5f, 200, "plastic_manual");
+        oreBlasting(exporter, List.of(ItemContent.RAW_BIOPOLYMER, ItemContent.POLYMER_RESIN), RecipeCategory.MISC, ItemContent.PLASTIC_SHEET, 0.5f, 200, "plastic_manual_blast");
 
         // processing unit
         new AssemblerRecipeBuilder(this.registries).input(TagContent.PLASTIC_PLATES).input(TagContent.CARBON_FIBRE).input(TagContent.ELECTRUM_INGOTS).input(cItemTag("dusts/redstone")).result(ItemContent.PROCESSING_UNIT).timeMultiplier(0.8f).export(exporter, "processingunit");
@@ -818,7 +895,7 @@ public class RecipeGenerator extends RecipeProvider {
         new AssemblerRecipeBuilder(this.registries).input(ItemContent.PROCESSING_UNIT).input(ItemContent.FLUXITE).input(ItemContent.FLUXITE).input(TagContent.PLATINUM_INGOTS).result(ItemContent.FLUX_GATE).timeMultiplier(1.2f).export(exporter, "fluxgate");
 
         // ai processor tree
-        new AtomicForgeRecipeBuilder(this.registries).input(TagContent.CARBON_FIBRE).input(TagContent.SILICON).input(TagContent.SILICON).result(ItemContent.SILICON_WAFER).time(5).export(exporter, "wafer");
+        new AtomicForgeRecipeBuilder(this.registries).input(TagContent.CARBON_FIBRE).input(TagContent.SILICON).input(TagContent.SILICON).result(ItemContent.SILICON_WAFER, 2).time(5).export(exporter, "wafer");
         new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.PROCESSING_UNIT).input(ItemContent.SILICON_WAFER).input(ItemContent.SILICON_WAFER).result(ItemContent.ADVANCED_COMPUTING_ENGINE).time(5).export(exporter, "advcomputer");
         new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.DURATIUM_INGOT).input(ItemContent.ADVANCED_COMPUTING_ENGINE).input(ItemContent.ADVANCED_COMPUTING_ENGINE).result(ItemContent.SUPER_AI_CHIP).time(50).export(exporter, "aicomputer");
 
@@ -831,14 +908,14 @@ public class RecipeGenerator extends RecipeProvider {
         new AssemblerRecipeBuilder(this.registries).input(ItemContent.REINFORCED_CARBON_SHEET).input(ItemContent.REINFORCED_CARBON_SHEET).input(ItemContent.ADVANCED_BATTERY).input(ItemContent.FLUX_GATE).result(ItemContent.ION_THRUSTER, 2).timeMultiplier(2f).export(exporter, "ionthruster");
 
         // biosteel
-        new FoundryRecipeBuilder(this.registries).input(ItemContent.RAW_BIOPOLYMER).input(cItemTag("ingots/iron")).result(ItemContent.BIOSTEEL_INGOT).export(exporter, "biosteel");
+        new FoundryRecipeBuilder(this.registries).input(Ingredient.of(ItemContent.HUSK_FIBRE, ItemContent.POLYMER_RESIN)).input(cItemTag("ingots/iron")).result(ItemContent.BIOSTEEL_INGOT).export(exporter, "biosteel");
 
         // endgame components
         new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.SUPER_AI_CHIP).input(ItemContent.ADAMANT_INGOT).input(ItemContent.ADAMANT_INGOT).result(ItemContent.HEISENBERG_COMPENSATOR).time(60).export(exporter, "compensator");
         new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.UNHOLY_INTELLIGENCE).input(ItemContent.ADAMANT_INGOT).input(ItemContent.ADAMANT_INGOT).result(ItemContent.HEISENBERG_COMPENSATOR).time(60).export(exporter, "compensatoralt");
         offerMotorRecipe(exporter, ItemContent.OVERCHARGED_CRYSTAL.get(), of(Items.AMETHYST_BLOCK), of(ItemContent.ADVANCED_BATTERY), of(BlockContent.SUPERCONDUCTOR.asItem()), "overchargedcrystal");
         new AssemblerRecipeBuilder(this.registries).input(ItemContent.FLUX_GATE).input(TagContent.ELECTRUM_INGOTS).input(ItemContent.DUBIOUS_CONTAINER).input(ItemContent.ENERGITE_INGOT).result(BlockContent.SUPERCONDUCTOR.asItem(), 4).timeMultiplier(1.6f).export(exporter, "superconductor");
-        new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.HEISENBERG_COMPENSATOR).input(ItemContent.OVERCHARGED_CRYSTAL).input(ItemContent.OVERCHARGED_CRYSTAL).result(ItemContent.PROMETHEUM_INGOT).time(240).export(exporter, "prometheum");
+        new AtomicForgeRecipeBuilder(this.registries).input(ItemContent.HEISENBERG_COMPENSATOR).input(ItemContent.OVERCHARGED_CRYSTAL).input(ItemContent.OVERCHARGED_CRYSTAL).result(ItemContent.PROMETHEUM_INGOT).time(240).export(standalone(exporter), "prometheum");
 
         // ice in industrial_chiller
         new IndustrialChillerRecipeBuilder(this.registries).fluidInput(Fluids.WATER).result(Items.ICE, 3).export(exporter, "ice");

@@ -1,0 +1,18 @@
+{
+  "type": "oritech:centrifuge_fluid",
+  "fluidOutputs": [
+    {
+      "amount": 25,
+      "id": "oritech:still_biofuel"
+    }
+  ],
+  "itemInputs": [
+    "oritech:corn_tall_seeds"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:biomass"
+    }
+  ],
+  "time": 50
+}

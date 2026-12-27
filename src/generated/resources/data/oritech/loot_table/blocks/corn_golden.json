@@ -100,7 +100,11 @@
           "functions": [
             {
               "add": false,
-              "count": 3.0,
+              "count": {
+                "type": "minecraft:uniform",
+                "max": 6.0,
+                "min": 4.0
+              },
               "function": "minecraft:set_count"
             }
           ],

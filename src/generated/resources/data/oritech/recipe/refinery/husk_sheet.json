@@ -1,0 +1,16 @@
+{
+  "type": "oritech:refinery",
+  "fluidInput": {
+    "amount": 250,
+    "ingredient": "oritech:still_naphtha"
+  },
+  "itemInputs": [
+    "oritech:husk_fibre"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:reinforced_carbon_sheet"
+    }
+  ],
+  "time": 50
+}

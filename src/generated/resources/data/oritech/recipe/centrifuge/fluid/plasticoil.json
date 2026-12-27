@@ -5,12 +5,12 @@
     "ingredient": "minecraft:water"
   },
   "itemInputs": [
-    "oritech:raw_biopolymer"
+    "oritech:polymer_resin"
   ],
   "itemResults": [
     {
+      "count": 2,
       "id": "oritech:plastic_sheet"
     }
-  ],
-  "time": 120
+  ]
 }

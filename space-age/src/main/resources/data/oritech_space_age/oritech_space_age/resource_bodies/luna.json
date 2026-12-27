@@ -1,6 +1,6 @@
 {
   "name": "Luna",
-  "description": "Earth's cratered moon, rich in iron, copper and redstone.",
+  "description": "Earth's cratered moon, rich in lunar regolith, iron, copper and redstone.",
   "x": -3250000,
   "y": 300000,
   "radius": 18000,
@@ -8,15 +8,19 @@
   "resources": [
     {
       "block": "oritech_space_age:superdense_iron_ore",
-      "amount": 45
-    },
-    {
-      "block": "oritech_space_age:superdense_copper_ore",
       "amount": 35
     },
     {
+      "block": "oritech_space_age:superdense_copper_ore",
+      "amount": 25
+    },
+    {
       "block": "oritech_space_age:superdense_redstone_ore",
-      "amount": 20
+      "amount": 10
+    },
+    {
+      "block": "oritech_space_age:lunar_regolith",
+      "amount": 30
     }
   ]
 }

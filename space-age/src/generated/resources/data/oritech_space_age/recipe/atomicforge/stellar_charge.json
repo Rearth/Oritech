@@ -1,0 +1,14 @@
+{
+  "type": "oritech:atomic_forge",
+  "itemInputs": [
+    "oritech_space_age:stellar_gems",
+    "oritech:advanced_battery",
+    "minecraft:amethyst_block"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech:overcharged_crystal"
+    }
+  ],
+  "time": 200
+}

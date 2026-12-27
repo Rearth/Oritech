@@ -1,0 +1,32 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "idle": {
+      "loop": true,
+      "animation_length": 12,
+      "bones": {
+        "suspension": {
+          "position": [
+            0,
+            "0.20 * math.sin(query.anim_time * 90)",
+            0
+          ]
+        },
+        "gimbal": {
+          "rotation": [
+            0,
+            "query.anim_time * 30",
+            0
+          ]
+        },
+        "star": {
+          "rotation": [
+            0,
+            "query.anim_time * 90",
+            0
+          ]
+        }
+      }
+    }
+  }
+}

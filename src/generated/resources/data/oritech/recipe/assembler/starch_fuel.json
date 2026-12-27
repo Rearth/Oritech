@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:starch",
+    "oritech:starch",
+    "oritech:biomass",
+    "oritech:biomass"
+  ],
+  "itemResults": [
+    {
+      "count": 4,
+      "id": "oritech:solid_biofuel"
+    }
+  ]
+}

@@ -2,10 +2,10 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "a": "oritech:energite_ingot",
-    "b": "oritech:advanced_battery",
+    "a": "oritech:adamant_ingot",
+    "b": "oritech:basic_battery",
     "c": "oritech:assembler",
-    "p": "oritech:advanced_computing_engine",
+    "p": "oritech:flux_gate",
     "s": "oritech:steel_ingot"
   },
   "pattern": [

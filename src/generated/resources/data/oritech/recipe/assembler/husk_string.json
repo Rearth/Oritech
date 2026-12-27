@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:husk_fibre",
+    "oritech:husk_fibre",
+    "oritech:husk_fibre",
+    "oritech:husk_fibre"
+  ],
+  "itemResults": [
+    {
+      "count": 12,
+      "id": "minecraft:string"
+    }
+  ]
+}

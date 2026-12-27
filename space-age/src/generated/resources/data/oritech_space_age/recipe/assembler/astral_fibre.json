@@ -1,0 +1,14 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:corn_astral_ear",
+    "oritech:corn_astral_ear",
+    "oritech:corn_astral_ear",
+    "oritech:corn_astral_ear"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech_space_age:astral_fibre"
+    }
+  ]
+}

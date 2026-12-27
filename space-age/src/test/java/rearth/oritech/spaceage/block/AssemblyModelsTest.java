@@ -52,6 +52,18 @@ class AssemblyModelsTest {
     }
 
     @Test
+    void stellarCoreResourcesBake() throws IOException {
+
+        var loader = new GeckoLibGsonLoader();
+        var model = "geckolib/models/stellar_core.geo.json";
+        var animation = "geckolib/animations/stellar_core.animation.json";
+        assertEquals(2, loader.bakeGeckoLibModelFile(OritechSpaceAge.id(model), resource(model)).topLevelBones().length);
+        var clips = loader.bakeGeckoLibAnimationsFile(OritechSpaceAge.id(animation), resource(animation), MathParser.create());
+        assertNotNull(clips.getAnimation("idle"));
+        assertEquals(1, resource(animation).getAsJsonObject("animations").size());
+    }
+
+    @Test
     void staticProcessorResourcesBake() throws IOException {
 
         var loader = new GeckoLibGsonLoader();

@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "a": "oritech:advanced_computing_engine",
+    "a": "oritech:flux_gate",
     "c": "oritech:assembler",
     "f": "oritech:machine_frame",
     "m": "oritech:motor",

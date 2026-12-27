@@ -27,6 +27,7 @@ import java.util.Set;
 public final class RocketThrusters {
 
     private static final Identifier CHEMICAL = OritechSpaceAge.id("textures/effect/thruster_chemical_strip.png");
+    private static final Identifier EXOTIC = OritechSpaceAge.id("textures/effect/thruster_exotic_strip.png");
     private static final Identifier ION = OritechSpaceAge.id("textures/effect/thruster_ion_strip.png");
 
     private RocketThrusters() {
@@ -42,7 +43,11 @@ public final class RocketThrusters {
             for (var block : segment.blocks()) {
                 if (!(block.state().getBlock() instanceof RocketEngineBlock engine) || !RocketEngineBlock.isOrigin(block.state()))
                     continue;
-                var seconds = engine.getType() == Type.ION ? engines.ionSeconds(resources) : engines.chemicalSeconds(resources);
+                var seconds = switch (engine.getType()) {
+                    case ION -> engines.ionSeconds(resources);
+                    case EXOTIC -> engines.exoticSeconds(resources);
+                    default -> engines.chemicalSeconds(resources);
+                };
                 var origin = Vec3.atLowerCornerOf(block.relativePos()).add(engine.exhaustOffset(block.state()));
                 result.add(new Nozzle(SegmentRef.of(segment), block.relativePos(), origin,
                         engine.exhaustDirection(block.state()).normalize(), engine.exhaustScale(block.state()), engine.getType(), seconds));
@@ -96,7 +101,14 @@ public final class RocketThrusters {
     public static PreviewEffect effect(Nozzle nozzle, double time) {
 
         var ion = nozzle.type() == Type.ION;
-        var phase = time * 2.7 + Math.floorMod(nozzle.block().asLong(), 41);
+        var offset = Math.floorMod(nozzle.block().asLong(), 41);
+        if (nozzle.type() == Type.EXOTIC) {
+            var pulse = (float) Math.sin((time + offset) * Math.PI / 4);
+            return new PreviewEffect(EXOTIC, nozzle.origin(), nozzle.direction(),
+                    nozzle.scale() * (.94f - .12f * pulse), nozzle.scale() * (4.4f + .5f * pulse),
+                    Math.floorMod((int) time + offset, 8), 8);
+        }
+        var phase = time * 2.7 + offset;
         var flicker = (float) (1 + .07 * Math.sin(phase));
         return new PreviewEffect(ion ? ION : CHEMICAL, nozzle.origin(), nozzle.direction(),
                 nozzle.scale() * (ion ? .65f : 1.1f) * flicker,

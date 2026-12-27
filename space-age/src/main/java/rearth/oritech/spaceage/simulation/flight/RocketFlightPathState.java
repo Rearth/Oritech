@@ -174,12 +174,17 @@ public final class RocketFlightPathState {
 
         public double fuelMass() {
 
-            return physical.currentFuelWeight * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT;
+            return physical.totalFuelWeight() * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT;
         }
 
         public double chemicalSeconds() {
 
             return hardware.chemicalSeconds(physical);
+        }
+
+        public double exoticSeconds() {
+
+            return hardware.exoticSeconds(physical);
         }
 
         public double ionSeconds() {
@@ -196,18 +201,22 @@ public final class RocketFlightPathState {
 
             var chemical = chemicalSeconds();
             var ion = ionSeconds();
-            return Math.min(chemical > BURN_TOLERANCE ? chemical : Double.POSITIVE_INFINITY,
-                    ion > BURN_TOLERANCE ? ion : Double.POSITIVE_INFINITY);
+            var exotic = exoticSeconds();
+            return Math.min(exotic > BURN_TOLERANCE ? exotic : Double.POSITIVE_INFINITY,
+                    Math.min(chemical > BURN_TOLERANCE ? chemical : Double.POSITIVE_INFINITY,
+                    ion > BURN_TOLERANCE ? ion : Double.POSITIVE_INFINITY));
         }
 
         public double thrust(boolean atmosphere) {
 
-            return (chemicalSeconds() > BURN_TOLERANCE ? chemicalThrust : 0)
+            return (exoticSeconds() > BURN_TOLERANCE ? hardware.exoticThrust() : 0)
+                    + (chemicalSeconds() > BURN_TOLERANCE ? chemicalThrust : 0)
                     + (ionSeconds() > BURN_TOLERANCE ? ionThrust * (atmosphere ? SpaceBalance.ION_ATMOSPHERE : 1) : 0);
         }
 
         void consumeFuel(double seconds) {
 
+            physical.consumeStrangeMatter(hardware.exoticCost(seconds));
             physical.consumeFuel(hardware.fuelCost(seconds));
         }
 

@@ -11,6 +11,10 @@
     {
       "type": "minecraft:single",
       "resource": "oritech_space_age:effect/thruster_ion_spark"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "oritech_space_age:effect/thruster_exotic_spark"
     }
   ]
 }

@@ -45,6 +45,7 @@ public final class SpaceBalance {
      * Stored fuel burn ticks spent per second per chemical engine; recipes determine burn ticks per mB.
      */
     public static final double CHEMICAL_FUEL_PER_SECOND = 40;
+    public static final double STRANGE_MATTER_PER_SECOND = 1; // mB
     /**
      * RF per simulation tick per ion engine; 20 RF/t gives 2,500 seconds per 1 MRF, before radio use.
      */

@@ -1,6 +1,9 @@
 {
   "model": {
-    "type": "minecraft:model",
-    "model": "oritech_space_age:block/stellar_core"
+    "type": "minecraft:special",
+    "base": "oritech_space_age:item/stellar_core",
+    "model": {
+      "type": "geckolib:geckolib"
+    }
   }
 }

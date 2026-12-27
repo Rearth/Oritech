@@ -3,7 +3,7 @@
   "category": "misc",
   "key": {
     "d": "oritech:duratium_ingot",
-    "e": "oritech:energite_ingot",
+    "e": "oritech:ion_thruster",
     "t": "oritech_space_age:basic_booster_rocket"
   },
   "pattern": [

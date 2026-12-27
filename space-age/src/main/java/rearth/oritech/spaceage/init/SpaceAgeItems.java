@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.basic.StellarCoreItem;
 import rearth.oritech.spaceage.block.cubesat.CubeSatItem;
 import rearth.oritech.spaceage.block.launch_ramp.ParticleLauncherItem;
 import rearth.oritech.spaceage.block.mission_control.MissionControlItem;
@@ -46,6 +47,9 @@ public final class SpaceAgeItems {
             if (block == SpaceAgeBlocks.CUBE_SAT)
                 ITEMS.registerItem(name, properties -> new CubeSatItem(block.get(), properties),
                         () -> new Item.Properties().stacksTo(1).useBlockDescriptionPrefix());
+            else if (block == SpaceAgeBlocks.STELLAR_CORE)
+                ITEMS.registerItem(name, properties -> new StellarCoreItem(block.get(), properties),
+                        () -> new Item.Properties().useBlockDescriptionPrefix());
             else if (block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR)
                 ITEMS.registerItem(name, properties -> new IndustrialProcessorItem(block.get(), properties),
                         () -> new Item.Properties().useBlockDescriptionPrefix());

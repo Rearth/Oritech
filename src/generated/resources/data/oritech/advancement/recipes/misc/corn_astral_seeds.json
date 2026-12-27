@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_base_seed": {
+    "has_golden_seeds": {
       "conditions": {
         "items": [
           {
-            "items": "oritech:corn_tall_seeds"
+            "items": "oritech:corn_golden_seeds"
           }
         ]
       },
@@ -21,7 +21,7 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_base_seed"
+      "has_golden_seeds"
     ]
   ],
   "rewards": {

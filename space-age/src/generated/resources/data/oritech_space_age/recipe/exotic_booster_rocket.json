@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "c": "oritech:advanced_computing_engine",
+    "e": "oritech_space_age:elite_booster_rocket",
+    "f": "oritech_space_age:astral_fibre",
+    "i": "oritech_space_age:ion_booster_rocket",
+    "p": "oritech:carbon_plating",
+    "s": "oritech:superconductor"
+  },
+  "pattern": [
+    "fsf",
+    "cec",
+    "pip"
+  ],
+  "result": {
+    "id": "oritech_space_age:exotic_booster_rocket"
+  }
+}

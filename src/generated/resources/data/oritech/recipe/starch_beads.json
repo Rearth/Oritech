@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "oritech:starch",
+    "minecraft:water_bucket",
+    "minecraft:clay_ball",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "count": 16,
+    "id": "oritech:clay_catalyst_beads"
+  }
+}

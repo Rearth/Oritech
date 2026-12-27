@@ -193,7 +193,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
         var performance = RocketPerformanceCalculator.calculate(rocket);
         var blockCount = rocket.getStaticSegments().values().stream().mapToInt(segment -> (int) segment.blocks().stream().filter(b -> !b.state().isAir()).count()).sum();
-        var statsSpacing = Math.clamp((contentHeight - 100) / 13, 8, 15);
+        var statsSpacing = Math.clamp((contentHeight - 100) / 14, 8, 15);
         var resources = rocket.getDynamicSegments().values();
         var storedRF = resources.stream().mapToLong(segment -> segment.availableRF).sum();
         var rfCapacity = resources.stream().mapToLong(segment -> segment.rfCapacity).sum();
@@ -202,6 +202,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         addStatLines(statsX + 11, contentTop + 32, statsWidth - 19, statsSpacing, List.of(
                 Component.translatable("screen.oritech_space_age.resource_pool", "RF", format(storedRF), format(rfCapacity)),
                 Component.translatable("screen.oritech_space_age.resource_pool", "Fuel", format(storedFuel), format(fuelCapacity)),
+                stat("exotic", format(resources.stream().mapToDouble(segment -> segment.strangeMatter).sum())),
                 stat("segments", rocket.getStaticSegments().size()),
                 stat("stages", RocketFlightPlanRules.stageCount(currentPlan(), rocket.getStaticSegments().size())),
                 stat("blocks", blockCount),
@@ -475,6 +476,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 stat("fuel_mass", format(performance.fuelMassKilograms())),
                 Component.translatable("screen.oritech_space_age.resource_pool", "RF", format(dynamicSegment.availableRF), format(dynamicSegment.rfCapacity)),
                 Component.translatable("screen.oritech_space_age.resource_pool", "Fuel", format(dynamicSegment.availableFuelBurnTimeTicks), format(dynamicSegment.fuelCapacity)),
+                stat("exotic", format(dynamicSegment.strangeMatter)),
                 stat("engines", staticSegment.engineCount()),
                 stat("burn_time", format(performance.availableBurnSeconds()))
         );

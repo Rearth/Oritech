@@ -1,0 +1,18 @@
+{
+  "type": "oritech:refinery",
+  "fluidInput": {
+    "amount": 250,
+    "ingredient": "oritech:still_biofuel"
+  },
+  "fluidOutputs": [
+    {
+      "amount": 100,
+      "id": "oritech:still_strange_matter"
+    }
+  ],
+  "itemInputs": [
+    "oritech:corn_astral_ear"
+  ],
+  "itemResults": [],
+  "time": 50
+}

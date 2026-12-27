@@ -364,7 +364,7 @@ public final class RocketFlightPathCalculator {
             var endurance = beamOutput > 0 ? StationServiceRules.beamEstimate(StationServiceRules.budgets(state), solar, services, beamOutput, reserve, null)
                     : StationServiceRules.solarEstimate(StationServiceRules.budgets(state), solar, services, null);
             context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, estimate.end(),
-                    endurance.seconds(), endurance.end(), solar, services, 0, 0));
+                    endurance.seconds(), endurance.end(), solar, services, 0, 0, 0));
             state.velocityX = 0;
             state.velocityY = 0;
             state.addSample(PathPhase.COAST, state.currentTarget, action.id());
@@ -399,10 +399,12 @@ public final class RocketFlightPathCalculator {
                 endurance = beamEndurance;
         }
         var antennaRF = state.segments.values().stream().mapToDouble(s -> StationServiceRules.antennaRF(s.hardware, 1)).sum();
+        var exoticRate = state.segments.values().stream().filter(s -> s.exoticSeconds() > 0)
+                .mapToDouble(s -> s.hardware.exoticCost(correctionBurnSecondsPerSecond)).sum();
         var fuelRate = state.segments.values().stream().mapToDouble(s -> s.hardware.fuelCost(correctionBurnSecondsPerSecond)).sum();
         var fuelCapacity = state.segments.values().stream().filter(s -> s.hardware.chemical() > 0).mapToDouble(s -> s.physical.fuelCapacity).sum();
         context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, end, endurance.seconds(), endurance.end(),
-                0, antennaRF, serviceRF - antennaRF, fuelCapacity > 0 ? fuelRate * 6000 / fuelCapacity : 0));
+                0, antennaRF, serviceRF - antennaRF, fuelCapacity > 0 ? fuelRate * 6000 / fuelCapacity : 0, exoticRate * 60));
         state.velocityX = 0;
         state.velocityY = 0;
         state.addSample(PathPhase.COAST, state.currentTarget, action.id());
@@ -413,7 +415,7 @@ public final class RocketFlightPathCalculator {
         var storedRF = state.segments.values().stream().mapToDouble(segment -> segment.rf()).sum();
         var beamRemaining = StationServiceRules.beamRemainingRF(storedRF, reserve, -serviceRF, beamOutput, duration * 20);
         state.segments.values().forEach(segment -> {
-            if (segment.hardware.chemical() > 0)
+            if (segment.hardware.usesStationKeepingFuel())
                 segment.consumeFuel(duration * correctionBurnSecondsPerSecond);
             segment.spendRF(duration * StationServiceRules.rfPerSecond(segment.hardware, correctionBurnSecondsPerSecond));
         });
@@ -889,7 +891,7 @@ public final class RocketFlightPathCalculator {
     public record StationKeepingEstimate(UUID actionId, double durationSeconds, StationKeepingEnd end,
                                          double enduranceSeconds, StationKeepingEnd resourceLimit,
                                          double solarRFPerTick, double antennaRFPerTick, double correctionRFPerTick,
-                                         double fuelPercentPerMinute) {
+                                         double fuelPercentPerMinute, double strangeMatterPerMinute) {
 
     }
 

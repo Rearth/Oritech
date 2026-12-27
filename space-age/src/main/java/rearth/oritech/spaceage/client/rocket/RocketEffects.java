@@ -161,7 +161,9 @@ public final class RocketEffects {
             var spread = new Vec3(level.getRandom().nextGaussian(), level.getRandom().nextGaussian(), level.getRandom().nextGaussian()).scale(.08 * scale);
             var start = previous.lerp(origin, (i + .5) / count).add(nozzle.direction().scale(scale * (ion ? 1.8 : 2.8)));
             var velocity = nozzle.direction().scale(.25 + level.getRandom().nextDouble() * .2).add(spread);
-            if (ion) {
+            if (nozzle.type() == Type.EXOTIC) {
+                particle(level, start.add(spread.scale(3)), velocity.scale(1.6), .19f * scale, Kind.EXOTIC);
+            } else if (ion) {
                 particle(level, start, velocity, .1f * scale, Kind.ION);
             } else {
                 particle(level, start.add(spread.scale(2)), velocity.scale(.6), .55f * scale, Kind.HOT_SMOKE);

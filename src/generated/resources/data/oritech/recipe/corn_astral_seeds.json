@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    "oritech:corn_tall_seeds",
-    "minecraft:amethyst_shard"
+    "oritech:corn_golden_seeds",
+    "oritech:overcharged_crystal"
   ],
   "result": {
     "id": "oritech:corn_astral_seeds"

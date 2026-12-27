@@ -1,0 +1,8 @@
+{
+  "type": "oritech:squeezing",
+  "fluidOutput": {
+    "amount": 250,
+    "id": "oritech:still_biofuel"
+  },
+  "input": "oritech:corn_golden_ear"
+}

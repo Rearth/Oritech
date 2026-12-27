@@ -1,0 +1,15 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech_space_age:lunar_regolith",
+    "oritech_space_age:lunar_regolith",
+    "oritech:steel_ingot",
+    "oritech:steel_ingot"
+  ],
+  "itemResults": [
+    {
+      "count": 12,
+      "id": "oritech:iron_plating"
+    }
+  ]
+}

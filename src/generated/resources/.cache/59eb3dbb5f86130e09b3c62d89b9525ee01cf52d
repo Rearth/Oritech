@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-27T11:20:53.152611	Loot Tables
+// 26.1.2	2026-12-27T16:42:27.6514796	Loot Tables
 2deb5f4438cc29f103dceec24d82ce621d2d9a97 data/minecraft/loot_table/blocks/jungle_leaves.json
 0f38535e0b2d03d37b02448fb3d0d370aced84ae data/oritech/loot_table/blocks/accelerator_motor.json
 10b4a8414099f038d75d04c5b02c0a145226d10f data/oritech/loot_table/blocks/accelerator_ring.json
@@ -27,10 +27,10 @@ f79146f76368ebae3fd9adb4ccc5dad9f65e4306 data/oritech/loot_table/blocks/copper_r
 2fb97cf37604ba44225ef3294c7d344ef36bed3d data/oritech/loot_table/blocks/copper_reinforced_plating_pressure_plate.json
 0b0fc8578d89091b6e69fa057ad03c100862d9c4 data/oritech/loot_table/blocks/copper_reinforced_plating_slab.json
 a8f586d3ed1bcd709df0f4177f0e566f8ac2ff36 data/oritech/loot_table/blocks/copper_reinforced_plating_stairs.json
-74dc2899bc5250599d4f163bd42b5fe7e607dfea data/oritech/loot_table/blocks/corn_astral.json
-09724e5ee91fca628d2d492cbc7ae074660cc95c data/oritech/loot_table/blocks/corn_golden.json
+b664efb87782f7ddf3ff083897693d25e2c1b096 data/oritech/loot_table/blocks/corn_astral.json
+f788a46aca0e87228284fae44f6fb68a2688249b data/oritech/loot_table/blocks/corn_golden.json
 4844145ec7a40600dcb03bcbe0acd6c28ec33f40 data/oritech/loot_table/blocks/corn_red.json
-71f87ec09d5fb74d6c0389e52a56916acedd6e17 data/oritech/loot_table/blocks/corn_tall.json
+06ad0b8ba157880ef1ddaedd64c14dc2ed920f90 data/oritech/loot_table/blocks/corn_tall.json
 c397c3862c15e5078a68980c13c0db38e020d36e data/oritech/loot_table/blocks/creative_storage.json
 f3d4b69638949080ac6078e5cc89c08fa1eb0fec data/oritech/loot_table/blocks/creative_tank.json
 fae472241812df3f01e2cf254fbc460836b22593 data/oritech/loot_table/blocks/crop_filter_addon.json

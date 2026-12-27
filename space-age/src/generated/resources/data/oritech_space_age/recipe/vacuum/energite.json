@@ -1,10 +1,10 @@
 {
   "type": "oritech_space_age:vacuum_crafting",
-  "first": "minecraft:redstone_block",
+  "first": "oritech:nickel",
   "result": {
     "Name": "oritech:energite"
   },
   "rf_per_tick": 4000,
-  "second": "minecraft:end_stone",
-  "ticks": 3000
+  "second": "oritech:fluxite_block",
+  "ticks": 1000
 }

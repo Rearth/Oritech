@@ -156,6 +156,9 @@ final class FlightPlannerLabels {
                 String.format(Locale.ROOT, "%.1f", estimate.correctionRFPerTick())));
         lines.add(Component.translatable("screen.oritech_space_age.action.hold_fuel",
                 String.format(Locale.ROOT, "%.3f", estimate.fuelPercentPerMinute())));
+        if (estimate.strangeMatterPerMinute() > 0)
+            lines.add(Component.translatable("screen.oritech_space_age.action.hold_exotic",
+                    String.format(Locale.ROOT, "%.3f", estimate.strangeMatterPerMinute())));
         lines.add(stationKeepingEnd(estimate));
         return lines;
     }

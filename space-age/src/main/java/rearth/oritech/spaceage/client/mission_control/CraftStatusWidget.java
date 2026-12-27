@@ -161,13 +161,19 @@ final class CraftStatusWidget extends UIComponent {
         var capacity = resources.stream().mapToDouble(r -> r.rfCapacity).sum();
         var fuel = resources.stream().mapToDouble(r -> r.fuel()).sum();
         var fuelCapacity = resources.stream().mapToDouble(r -> r.fuelCapacity).sum();
-        var fuelWidth = 28;
+        var exotic = resources.stream().mapToDouble(r -> r.strangeMatter).sum();
+        var loaded = resources.stream().mapToLong(r -> r.initialStrangeMatter).sum();
+        var fuelWidth = loaded > 0 ? 14 : 28;
         var fuelHeight = 100;
         var fuelX = x + width - fuelWidth - 8;
         var fuelY = y + height - fuelHeight - 8;
         FluidDisplayWidget.renderGauge(graphics, fuelX, fuelY, fuelWidth, fuelHeight,
                 (float) fraction(fuel, fuelCapacity), new FluidStack(FluidContent.STILL_FUEL.get(), 1));
         var graphTop = y + 24;
+        if (loaded > 0)
+            FluidDisplayWidget.renderGauge(graphics, fuelX - 16, fuelY, fuelWidth, fuelHeight,
+                    (float) fraction(exotic, loaded), new FluidStack(FluidContent.STILL_STRANGE_MATTER.get(), 1));
+
         var graphBottom = fuelY - 24;
         var graphHeight = Math.max(40, graphBottom - graphTop);
         var center = x + width / 2;
@@ -216,6 +222,8 @@ final class CraftStatusWidget extends UIComponent {
                             TooltipHelper.getEnergyText((long) Math.abs(power.net()))));
             setTooltip(tooltip);
         }
+        if (loaded > 0 && mouseX >= fuelX - 16 && mouseX < fuelX && mouseY >= fuelY && mouseY < fuelY + fuelHeight)
+            setTooltip(List.of(Component.translatable("screen.oritech_space_age.stat.exotic", String.format(Locale.ROOT, "%.1f / %d", exotic, loaded))));
         if (mouseX >= fuelX && mouseX < fuelX + fuelWidth && mouseY >= fuelY && mouseY < fuelY + fuelHeight)
             setTooltip(List.of(Component.translatable("screen.oritech_space_age.craft.fuel", percent(fuel, fuelCapacity)), label("fuel_help"),
                     Component.literal(String.format(Locale.ROOT, "%,.0f / %,.0f", fuel, fuelCapacity))));

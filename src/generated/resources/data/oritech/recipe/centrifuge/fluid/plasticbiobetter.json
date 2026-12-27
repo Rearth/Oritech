@@ -5,13 +5,12 @@
     "ingredient": "oritech:still_mineral_slurry"
   },
   "itemInputs": [
-    "oritech:polymer_resin"
+    "oritech:raw_biopolymer"
   ],
   "itemResults": [
     {
       "count": 4,
       "id": "oritech:plastic_sheet"
     }
-  ],
-  "time": 40
+  ]
 }

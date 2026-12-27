@@ -1,0 +1,13 @@
+{
+  "type": "oritech:centrifuge",
+  "itemInputs": [
+    "oritech:corn_astral_ear"
+  ],
+  "itemResults": [
+    {
+      "count": 2,
+      "id": "oritech:enderic_compound"
+    }
+  ],
+  "time": 50
+}

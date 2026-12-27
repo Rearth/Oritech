@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "a": "oritech:advanced_computing_engine",
+    "a": "oritech:flux_gate",
     "i": "minecraft:iron_block",
     "m": "oritech:motor",
     "s": "oritech:steel_ingot"

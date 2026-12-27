@@ -99,7 +99,8 @@ public final class CornCropBlock extends CropBlock {
     @Override
     protected boolean mayPlaceOn(BlockState soil, BlockGetter level, BlockPos pos) {
 
-        return super.mayPlaceOn(soil, level, pos) || (soil.is(Blocks.GRASS_BLOCK)
+        return super.mayPlaceOn(soil, level, pos)
+                || (soil.is(Blocks.GRASS_BLOCK)
                 && (this == BlockContent.CORN_TALL.get() || this == BlockContent.CORN_ASTRAL.get()));
     }
 
@@ -121,10 +122,17 @@ public final class CornCropBlock extends CropBlock {
         var age = getAge(state);
         var section = state.getValue(SECTION);
         if (section >= heightAtAge(age)) return false;
-        var supported = section == 0 ? super.canSurvive(state, level, pos)
+        var supported = section == 0 ? canRootSurvive(state, level, pos)
                 : level.getBlockState(pos.below()) == state.setValue(SECTION, section - 1);
         return supported && (section + 1 == heightAtAge(age)
                 || level.getBlockState(pos.above()) == state.setValue(SECTION, section + 1));
+    }
+
+    private boolean canRootSurvive(BlockState state, LevelReader level, BlockPos pos) {
+
+        if (this == BlockContent.CORN_RED.get())
+            return level.getRawBrightness(pos, 0) >= 5 && mayPlaceOn(level.getBlockState(pos.below()), level, pos.below());
+        return super.canSurvive(state, level, pos);
     }
 
     @Override
@@ -136,10 +144,12 @@ public final class CornCropBlock extends CropBlock {
     @Override
     protected void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
 
-        if (!isRandomlyTicking(state) || !level.isAreaLoaded(pos, 1) || level.getRawBrightness(pos, 0) < 9) return;
+        if (!isRandomlyTicking(state) || !level.isAreaLoaded(pos, 1) || level.getRawBrightness(pos, 0) < (this == BlockContent.CORN_RED.get() ? 5 : 9)) return;
         var age = getAge(state);
         if (!hasRoomToGrow(level, pos, age)) return;
         var speed = getGrowthSpeed(state, level, pos);
+        if (this == BlockContent.CORN_GOLDEN.get()) speed *= 2;
+        if (this == BlockContent.CORN_RED.get()) speed = Math.max(6, speed);
         if (CommonHooks.canCropGrow(level, pos, state, random.nextInt((int) (GROWTH_DELAY / speed) + 1) == 0)) {
             growOneStage(level, pos, state);
             CommonHooks.fireCropGrowPost(level, pos, state);

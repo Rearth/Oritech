@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "misc",
+  "cookingtime": 200,
+  "experience": 0.5,
+  "group": "plastic_manual",
+  "ingredient": "oritech:raw_biopolymer",
+  "result": {
+    "id": "oritech:plastic_sheet"
+  }
+}

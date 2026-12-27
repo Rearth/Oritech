@@ -1,0 +1,22 @@
+{
+  "type": "oritech:refinery",
+  "fluidInput": {
+    "amount": 500,
+    "ingredient": "oritech:still_biofuel"
+  },
+  "fluidOutputs": [
+    {
+      "amount": 400,
+      "id": "oritech:still_diesel"
+    },
+    {
+      "amount": 150,
+      "id": "oritech:still_naphtha"
+    }
+  ],
+  "itemInputs": [
+    "oritech:corn_golden_ear"
+  ],
+  "itemResults": [],
+  "time": 50
+}

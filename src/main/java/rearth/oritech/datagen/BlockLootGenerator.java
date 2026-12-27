@@ -154,15 +154,19 @@ public class BlockLootGenerator extends BlockLootSubProvider {
                 .setProperties(StatePropertiesPredicate.Builder.properties().hasProperty(CornCropBlock.SECTION, block.matureHeight() - 1));
 
         var ears = LootItem.lootTableItem(corn.ear().get());
-        if (corn == ItemContent.CORN_GOLDEN) ears.apply(SetItemCountFunction.setCount(ConstantValue.exactly(3)));
+        if (corn == ItemContent.CORN_TALL) ears.apply(SetItemCountFunction.setCount(ConstantValue.exactly(2)));
+        if (corn == ItemContent.CORN_GOLDEN) ears.apply(SetItemCountFunction.setCount(UniformGenerator.between(4, 6)));
 
         // The Destroyer can collect the full ripe harvest directly from the top section.
-        add(block, LootTable.lootTable()
-                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                        .when(root).when(ripe.invert()).add(LootItem.lootTableItem(corn.seeds().get()))))
-                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                        .when(top).when(ripe).add(LootItem.lootTableItem(corn.seeds().get())
-                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(2, 3))))))
+        var table = LootTable.lootTable();
+        var seeds = LootItem.lootTableItem(corn.seeds().get());
+        if (corn != ItemContent.CORN_ASTRAL) {
+            table.withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                    .when(root).when(ripe.invert()).add(LootItem.lootTableItem(corn.seeds().get()))));
+            seeds.apply(SetItemCountFunction.setCount(UniformGenerator.between(2, 3)));
+        }
+        add(block, table.withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
+                        .when(top).when(ripe).add(seeds)))
                 .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
                         .when(top).when(ripe).add(ears))));
     }

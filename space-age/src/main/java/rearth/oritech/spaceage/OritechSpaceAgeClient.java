@@ -31,6 +31,7 @@ import rearth.oritech.spaceage.client.rocket.ExhaustParticle;
 import rearth.oritech.spaceage.client.rocket.RocketClientController;
 import rearth.oritech.spaceage.client.rocket.RocketEffects;
 import rearth.oritech.spaceage.client.rocket.RocketRenderer;
+import rearth.oritech.spaceage.client.StellarCoreRenderer;
 import rearth.oritech.spaceage.client.rocket.ThrusterRenderer;
 import rearth.oritech.spaceage.client.starmap.StarMapObjectRenderer;
 import rearth.oritech.spaceage.client.trophy.SpaceTrophyRenderer;
@@ -68,7 +69,13 @@ public final class OritechSpaceAgeClient {
                 } else if (block == SpaceAgeBlocks.CARGO.get()) {
                     event.getToolTip().add(Component.translatable("screen.oritech_space_age.pair.faces"));
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.cargo"));
-                } else if (block == SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get())
+                } else if (block == SpaceAgeBlocks.LUNAR_REGOLITH.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.lunar_regolith"));
+                else if (block == SpaceAgeBlocks.VOID_REGOLITH.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.void_regolith"));
+                else if (block == SpaceAgeBlocks.CRYSTAL_GLASS.get() || block == SpaceAgeBlocks.STELLAR_GEMS.get())
+                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.stellar_growth"));
+                else if (block == SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get())
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.exotic"));
                 else if (block == SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get())
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.elite"));
@@ -109,6 +116,8 @@ public final class OritechSpaceAgeClient {
         NeoForge.EVENT_BUS.addListener(GroundBeamRenderer::submit);
         NeoForge.EVENT_BUS.addListener(GroundBeamRenderer::clear);
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.ROBOT_ARM.get(), RobotArmRenderer::new));
+        modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(
+                SpaceAgeBlockEntities.STELLAR_CORE.get(), StellarCoreRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.THRUSTER.get(), ThrusterRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.CUBE_SAT.get(), CubeSatRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.LAUNCH_RAMP.get(), ParticleLauncherRenderer::new));

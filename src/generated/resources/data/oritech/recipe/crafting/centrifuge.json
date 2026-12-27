@@ -6,7 +6,7 @@
     "c": "#c:ingots/steel",
     "f": "minecraft:glass_bottle",
     "m": "oritech:motor",
-    "s": "oritech:processing_unit"
+    "s": "oritech:magnetic_coil"
   },
   "pattern": [
     "fff",

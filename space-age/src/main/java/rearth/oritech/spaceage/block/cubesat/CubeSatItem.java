@@ -112,7 +112,7 @@ public class CubeSatItem extends BlockItem {
             var hardware = RocketHardware.of(rocket.getStaticSegments().get(id));
             var resources = rocket.getDynamicSegments().get(id);
             tooltip.accept(Component.translatable("tooltip.oritech_space_age.cube_sat.segment", SpaceSimulation.SegmentRef.defaultName(ref, rocket),
-                    hardware.chemical(), hardware.ion(), resources.availableFuelBurnTimeTicks,
+                    hardware.chemical(), hardware.ion(), hardware.exotic(), resources.availableFuelBurnTimeTicks, (long) resources.strangeMatter,
                     TooltipHelper.getEnergyText(resources.availableRF)).withStyle(ChatFormatting.DARK_GRAY));
         }
     }

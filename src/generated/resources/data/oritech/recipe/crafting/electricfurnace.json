@@ -6,7 +6,7 @@
     "c": "#c:ingots/electrum",
     "f": "#c:ingots/copper",
     "m": "#c:silicon",
-    "s": "oritech:magnetic_coil"
+    "s": "oritech:motor"
   },
   "pattern": [
     " s ",

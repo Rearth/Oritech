@@ -1,6 +1,6 @@
 {
   "name": "Umbral",
-  "description": "A silent dark world of diamond seams, weeping stone and forgotten echoes.",
+  "description": "A silent world of diamond seams, weeping stone, sculk and void regolith.",
   "x": 8400000,
   "y": -4700000,
   "radius": 40000,
@@ -8,19 +8,19 @@
   "resources": [
     {
       "block": "oritech_space_age:superdense_diamond_ore",
-      "amount": 25
-    },
-    {
-      "block": "minecraft:crying_obsidian",
-      "amount": 25
-    },
-    {
-      "block": "minecraft:sculk",
       "amount": 30
     },
     {
-      "block": "minecraft:soul_sand",
+      "block": "minecraft:crying_obsidian",
       "amount": 20
+    },
+    {
+      "block": "minecraft:sculk",
+      "amount": 20
+    },
+    {
+      "block": "oritech_space_age:void_regolith",
+      "amount": 30
     }
   ]
 }

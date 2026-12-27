@@ -1,0 +1,14 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:husk_fibre",
+    "oritech:husk_fibre",
+    "oritech:husk_fibre",
+    "oritech:husk_fibre"
+  ],
+  "itemResults": [
+    {
+      "id": "minecraft:white_wool"
+    }
+  ]
+}

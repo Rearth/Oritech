@@ -10,6 +10,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.init.BlockContent.NoAutoDrop;
 import rearth.oritech.init.BlockContent.NoBlockItem;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.basic.StellarCoreBlock;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlock;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock;
@@ -150,7 +151,7 @@ public final class SpaceAgeBlocks {
             "ion_booster_rocket", RocketEngineBlock.Ion::new, SpaceAgeBlocks::assemblyProperties);
     public static final DeferredBlock<RocketEngineBlock> ELITE_BOOSTER_ROCKET = BLOCKS.registerBlock(
             "elite_booster_rocket", RocketEngineBlock.Elite::new, SpaceAgeBlocks::assemblyProperties);
-    public static final DeferredBlock<AssemblyBlock> EXOTIC_BOOSTER_ROCKET = BLOCKS.registerBlock(
+    public static final DeferredBlock<RocketEngineBlock> EXOTIC_BOOSTER_ROCKET = BLOCKS.registerBlock(
             "exotic_booster_rocket", RocketEngineBlock.Exotic::new, SpaceAgeBlocks::assemblyProperties);
     public static final DeferredBlock<VacuumCrafterBlock.Industrial> INDUSTRIAL_VACUUM_PROCESSOR = BLOCKS.registerBlock(
             "industrial_vacuum_processor", VacuumCrafterBlock.Industrial::new, SpaceAgeBlocks::assemblyProperties);
@@ -167,10 +168,22 @@ public final class SpaceAgeBlocks {
                     .requiresCorrectToolForDrops().lightLevel(state -> 7));
     public static final DeferredBlock<Block> LUNAR_REGOLITH = BLOCKS.registerSimpleBlock(
             "lunar_regolith", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL));
+    public static final DeferredBlock<Block> LUNAR_TILES = BLOCKS.registerSimpleBlock(
+            "lunar_tiles", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS));
+    public static final DeferredBlock<Block> LUNAR_BRICKS = BLOCKS.registerSimpleBlock(
+            "lunar_bricks", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS));
+    public static final DeferredBlock<Block> LUNAR_PANEL = BLOCKS.registerSimpleBlock(
+            "lunar_panel", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS));
+    public static final DeferredBlock<Block> LUNAR_VENT = BLOCKS.registerSimpleBlock(
+            "lunar_vent", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS));
     public static final DeferredBlock<Block> VOID_REGOLITH = BLOCKS.registerSimpleBlock(
             "void_regolith", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL));
-    public static final DeferredBlock<Block> STELLAR_CORE = BLOCKS.registerSimpleBlock(
-            "stellar_core", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK));
+    public static final DeferredBlock<Block> MOON_DUST_BLOCK = BLOCKS.registerSimpleBlock(
+            "moon_dust_block", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.CLAY));
+    public static final DeferredBlock<Block> ASTRAL_FIBRE = BLOCKS.registerSimpleBlock(
+            "astral_fibre", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_WOOL));
+    public static final DeferredBlock<StellarCoreBlock> STELLAR_CORE = BLOCKS.registerBlock(
+            "stellar_core", StellarCoreBlock::new, () -> machineProperties().noOcclusion().lightLevel(state -> 12));
     public static final DeferredBlock<TransparentBlock> CRYSTAL_GLASS = BLOCKS.registerBlock(
             "crystal_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(1.5F, 6.0F).noOcclusion());
     public static final DeferredBlock<BeamApertureBlock> BEAM_APERTURE = BLOCKS.registerBlock(

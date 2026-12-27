@@ -1,7 +1,7 @@
 {
   "type": "minecraft:smelting",
   "category": "misc",
-  "cookingtime": 10,
+  "cookingtime": 200,
   "experience": 0.5,
   "group": "plastic_manual",
   "ingredient": "oritech:polymer_resin",

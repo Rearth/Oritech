@@ -18,14 +18,22 @@ public final class RocketStorageScan {
 
     private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
     private final Map<FluidResource, Double> fuels;
+    private final FluidResource strangeMatter;
 
     public RocketStorageScan(Map<FluidResource, Double> fuels) {
 
+        this(fuels, FluidResource.EMPTY);
+    }
+
+    public RocketStorageScan(Map<FluidResource, Double> fuels, FluidResource strangeMatter) {
+
+        this.strangeMatter = strangeMatter;
         this.fuels = Map.copyOf(fuels);
     }
 
     public Budget probe(ResourceHandler<FluidResource> fluids, EnergyHandler energy, Transaction transaction) {
 
+        long exotic = 0;
         long fuel = 0;
         long fuelCapacity = 0;
         var fuelWeight = 0d;
@@ -33,10 +41,18 @@ public final class RocketStorageScan {
         long rfCapacity = 0;
         if (fluids != null && seen.add(fluids)) {
             for (int tank = 0; tank < fluids.size(); tank++) {
+                if (!strangeMatter.isEmpty() && fluids.getResource(tank).equals(strangeMatter)) continue;
                 double capacity = 0;
                 for (var entry : fuels.entrySet())
                     capacity = Math.max(capacity, fluids.getCapacityAsLong(tank, entry.getKey()) * entry.getValue());
                 fuelCapacity += (long) capacity;
+            }
+            if (!strangeMatter.isEmpty()) {
+                for (int probe = 0; probe < 4096; probe++) {
+                    var amount = fluids.extract(strangeMatter, Integer.MAX_VALUE, transaction);
+                    if (amount == 0) break;
+                    exotic += amount;
+                }
             }
             // Extracting in a rollback transaction also avoids double-counting shared backing stores.
             for (var entry : fuels.entrySet()) {
@@ -59,10 +75,10 @@ public final class RocketStorageScan {
                 rf += amount;
             }
         }
-        return new Budget(fuel, Math.max(fuel, fuelCapacity), rf, Math.max(rf, rfCapacity), fuelWeight);
+        return new Budget(fuel, Math.max(fuel, fuelCapacity), rf, Math.max(rf, rfCapacity), fuelWeight, exotic);
     }
 
-    public record Budget(long fuel, long fuelCapacity, long rf, long rfCapacity, double fuelWeight) {
+    public record Budget(long fuel, long fuelCapacity, long rf, long rfCapacity, double fuelWeight, long strangeMatter) {
 
     }
 }
