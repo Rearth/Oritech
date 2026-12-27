@@ -24,6 +24,7 @@ import rearth.oritech.block.entity.pipes.EnergyPipeInterfaceEntity;
 import rearth.oritech.block.entity.pipes.FluidPipeInterfaceEntity;
 import rearth.oritech.block.entity.pipes.ItemFilterBlockEntity;
 import rearth.oritech.block.entity.pipes.ItemPipeInterfaceEntity;
+import rearth.oritech.block.entity.pipes.PipeFacadeBlockEntity;
 import rearth.oritech.block.entity.processing.*;
 import rearth.oritech.block.entity.reactor.*;
 import rearth.oritech.block.entity.storage.*;
@@ -218,6 +219,8 @@ public class BlockEntitiesContent implements ArchitecturyRegistryContainer<Block
     @AssignSidedFluid
     public static final BlockEntityType<SmallTankEntity> CREATIVE_TANK_ENTITY = BlockEntityType.Builder.of((pos, state) -> new SmallTankEntity(pos, state, true), BlockContent.CREATIVE_TANK_BLOCK).build(null);
     
+    public static final BlockEntityType<PipeFacadeBlockEntity> PIPE_FACADE = BlockEntityType.Builder.of(PipeFacadeBlockEntity::new,
+      BlockContent.FRAMED_ITEM_PIPE, BlockContent.FRAMED_FLUID_PIPE, BlockContent.FRAMED_ENERGY_PIPE, BlockContent.FRAMED_SUPERCONDUCTOR).build(null);
     public static final BlockEntityType<FluidPipeInterfaceEntity> FLUID_PIPE_ENTITY = BlockEntityType.Builder.of(FluidPipeInterfaceEntity::new, BlockContent.FLUID_PIPE_CONNECTION, BlockContent.FRAMED_FLUID_PIPE_CONNECTION).build(null);
     @AssignSidedEnergy
     public static final BlockEntityType<EnergyPipeInterfaceEntity> ENERGY_PIPE_ENTITY = BlockEntityType.Builder.of(EnergyPipeInterfaceEntity::new, BlockContent.ENERGY_PIPE_CONNECTION, BlockContent.SUPERCONDUCTOR_CONNECTION, BlockContent.FRAMED_ENERGY_PIPE_CONNECTION, BlockContent.FRAMED_SUPERCONDUCTOR_CONNECTION).build(null);

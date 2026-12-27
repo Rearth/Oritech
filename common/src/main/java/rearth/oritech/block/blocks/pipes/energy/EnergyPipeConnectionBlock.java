@@ -3,6 +3,7 @@ package rearth.oritech.block.blocks.pipes.energy;
 import org.apache.commons.lang3.function.TriFunction;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.api.energy.EnergyApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.GenericPipeConnectionBlock;
 import rearth.oritech.block.entity.pipes.EnergyPipeInterfaceEntity;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
@@ -73,7 +74,7 @@ public class EnergyPipeConnectionBlock extends GenericPipeConnectionBlock {
         return ENERGY_PIPE_DATA.computeIfAbsent(world.dimension().location(), data -> new GenericPipeInterfaceEntity.PipeNetworkData());
     }
 
-	public static class FramedEnergyPipeConnectionBlock extends EnergyPipeConnectionBlock {
+	public static class FramedEnergyPipeConnectionBlock extends EnergyPipeConnectionBlock implements FramedPipe {
 
 		public FramedEnergyPipeConnectionBlock(Properties settings) {
 			super(settings);

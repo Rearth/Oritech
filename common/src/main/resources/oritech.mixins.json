@@ -6,7 +6,9 @@
   "mixins": [
     "EntityLaserDropsMixin",
     "EntityLaserDropsMixin$LivingEntityMixin",
-    "MachineControllerLifecycleMixin"
+    "MachineControllerLifecycleMixin",
+    "PipeFacadeChunkMixin",
+    "PipeFacadePistonMixin"
   ],
   "injectors": {
     "defaultRequire": 1

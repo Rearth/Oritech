@@ -18,6 +18,7 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.apache.commons.lang3.function.TriFunction;
 import rearth.oritech.api.item.ItemApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.GenericPipeBlock;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
 import rearth.oritech.init.BlockContent;
@@ -83,7 +84,7 @@ public class ItemPipeBlock extends GenericPipeBlock {
         return ITEM_PIPE_DATA.computeIfAbsent(world.dimension().location(), data -> new GenericPipeInterfaceEntity.PipeNetworkData());
     }
     
-    public static class FramedItemPipeBlock extends ItemPipeBlock {
+    public static class FramedItemPipeBlock extends ItemPipeBlock implements FramedPipe {
         
         public FramedItemPipeBlock(Properties settings) {
             super(settings);

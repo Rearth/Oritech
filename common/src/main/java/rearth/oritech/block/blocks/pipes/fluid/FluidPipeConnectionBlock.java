@@ -3,6 +3,7 @@ package rearth.oritech.block.blocks.pipes.fluid;
 import org.apache.commons.lang3.function.TriFunction;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.api.fluid.FluidApi;
+import rearth.oritech.block.blocks.pipes.FramedPipe;
 import rearth.oritech.block.blocks.pipes.ExtractablePipeConnectionBlock;
 import rearth.oritech.block.entity.pipes.FluidPipeInterfaceEntity;
 import rearth.oritech.block.entity.pipes.GenericPipeInterfaceEntity;
@@ -63,7 +64,7 @@ public class FluidPipeConnectionBlock extends ExtractablePipeConnectionBlock {
         return FLUID_PIPE_DATA.computeIfAbsent(world.dimension().location(), data -> new GenericPipeInterfaceEntity.PipeNetworkData());
     }
 
-	public static class FramedFluidPipeConnectionBlock extends FluidPipeConnectionBlock {
+	public static class FramedFluidPipeConnectionBlock extends FluidPipeConnectionBlock implements FramedPipe {
 
 		public FramedFluidPipeConnectionBlock(Properties settings) {
 			super(settings);

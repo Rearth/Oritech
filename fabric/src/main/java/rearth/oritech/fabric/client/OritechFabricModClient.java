@@ -31,6 +31,7 @@ public final class OritechFabricModClient implements ClientModInitializer {
         
         OritechClient.initialize();
         OritechClient.registerRenderers();
+        FramedPipeModel.register();
         
         WorldRenderEvents.BLOCK_OUTLINE.register(OritechFabricModClient::renderBlockOutline);
         WorldRenderEvents.AFTER_ENTITIES.register(OritechFabricModClient::renderWorld);
