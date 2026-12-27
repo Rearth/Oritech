@@ -1,0 +1,28 @@
+---
+title: Modules (addons)
+icon: oritech:item/machine_extender
+---
+
+Pour améliorer les machines dans Oritech, on utilise des addons. Ce sont des blocs qui doivent être fixés directement à la machine ou à un Machine Addon Extender connecté à celle-ci.
+
+Les addons peuvent avoir différentes fonctions : augmenter la vitesse, améliorer l'efficacité énergétique, donner accès à certains emplacements d'inventaire, et bien plus encore.
+
+Les machines n'acceptent les addons qu'à des emplacements précis. Pour les repérer, consulte la page « addons » de l'interface ou cherche les marqueurs présents sur la machine :
+
+<center>
+<ModAsset location="oritech:area/addon_marker" width={300} />
+</center>
+
+Les addons sont activés lorsque tu fais un clic droit sur la machine, ou lorsqu'une machine est détectée au moment où tu poses l'addon. Pour indiquer qu'un addon est actif, ses parties roses deviennent bleues.
+
+<Callout variant="warning">
+    Les addons changent de couleur lorsqu'ils sont connectés. Le bleu signifie qu'ils sont connectés, tandis que le rose signifie qu'ils ne le sont pas. Si un addon est rose, il n'est connecté à aucune machine.
+</Callout>
+
+Pour augmenter le nombre d'emplacements disponibles, tu peux utiliser des Machine Addon Extenders. Ces addons particuliers n'ont pas d'effet direct sur la machine : ils permettent simplement d'y placer d'autres addons, qui seront alors comptabilisés pour la machine à laquelle l'extender est connecté.
+
+Le nombre maximal de couches de Machine Addon Extenders dépend de la qualité de la machine. Avec une qualité de noyau de 1, tu peux utiliser un addon au total. Le nombre total de Machine Addon Extenders utilisables sur une machine est égal à sa qualité.
+
+<center>
+<ModAsset location="oritech:area/extenders" width={700} />
+</center>

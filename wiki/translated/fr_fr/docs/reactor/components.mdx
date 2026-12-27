@@ -1,0 +1,56 @@
+---
+title: Composants du réacteur
+icon: oritech:area/reactor
+---
+
+Le réacteur peut être construit à partir de plusieurs composants différents :
+
+- **Nuclear Reactor Controller :** le cœur de ton réacteur. Ce bloc doit être placé une seule fois sur les parois. Il faut interagir avec lui pour assembler ou mettre à jour le réacteur.
+  L'interface affiche l'état actuel du réacteur, les températures des composants ainsi que différentes statistiques. Elle n'affiche que la première couche de l'intérieur.
+
+- **Reactor Wall :** une paroi très résistante, conçue pour supporter les explosions. Elle doit entourer toute la structure.
+
+- **Reactor Rod :** les barres de combustible sont des composants intérieurs qui doivent être alimentés en pastilles d'uranium ou de plutonium. Un Reactor Fuel Port doit être placé au-dessus de chaque pile de barres pour y insérer le combustible.
+  Il existe des versions simple, double et quadruple, qui produisent de la chaleur et de l'énergie en fonction du nombre de barres.
+
+- **Reactor Heat Pipe :** les conduites thermiques absorbent la chaleur des barres de combustible voisines, puis la répartissent entre les Reactor Heat Vents voisins. La quantité maximale de chaleur transférée depuis un composant voisin dépend de la différence de température entre les deux composants :
+  > temperatureDiff / 4 + 10
+
+- **Reactor Neutron Reflector :** ces blocs renvoient les neutrons émis par les barres de combustible voisines, ce qui augmente leur efficacité.
+
+- **Reactor Heat Vent :** les évents évacuent la chaleur du composant voisin le plus chaud. La quantité de chaleur évacuée dépend de la température de ce composant : plus il est chaud, plus la quantité évacuée est importante. La formule exacte est :
+  > neighborHeat / 100 + 4
+
+- **Reactor Heat Absorbers :** les absorbeurs de chaleur peuvent retirer une quantité fixe de chaleur à tous les composants voisins. Ils sont donc plus efficaces lorsqu'ils sont entourés de composants qui doivent être refroidis.
+  Ils nécessitent toutefois un approvisionnement constant en liquide de refroidissement : ice, blue ice ou packed ice doivent être placés dans le port de refroidissement situé au-dessus de la pile d'absorbeurs.
+  La quantité de liquide de refroidissement consommée est fixe et n'augmente pas avec le nombre de côtés refroidis. À chaque tick, 16 unités de chaleur sont retirées à chaque composant voisin.
+
+- **Reactor Energy Port :** ce port sert à récupérer l'énergie produite par le réacteur. Chaque port peut fournir jusqu'à 25 000 RF/t.
+
+- **Reactor Fuel Port :** il doit être placé sur la face extérieure du plafond du réacteur, au-dessus des barres de combustible. C'est par ce port que les pastilles de combustible sont insérées.
+
+- **Reactor Coolant Absorber Port :** il doit être placé sur la face extérieure du plafond du réacteur, au-dessus des absorbeurs de chaleur. C'est par ce port que le liquide de refroidissement — ice, blue ice ou packed ice — peut être inséré.
+
+- **Reactor Redstone Port :** un signal de redstone envoyé à ce port désactive l'insertion de nouveau combustible. Toute pastille ayant déjà commencé à brûler doit terminer sa combustion avant que le réacteur ne s'arrête complètement.
+  Le port peut également être utilisé avec un comparateur pour transmettre des données. Il possède trois modes :
+  **Energy**, **Active Rod Count** et **Temperature**. Pour passer d'un mode à l'autre, fais simplement un clic droit sur le port.
+
+## Activité des barres de combustible
+
+Chaque barre de combustible consomme une quantité fixe de combustible provenant des ports situés au-dessus. Chaque pastille possède une capacité de combustible différente. Utilise JEI, REI ou EMI pour consulter les capacités propres à chaque pastille.
+
+Une barre simple utilise 1 unité de capacité, une barre double en utilise 2 et une barre quadruple en utilise 4.
+
+Lorsqu'il brûle du combustible, chaque Reactor Rod génère des impulsions de neutrons. Chaque impulsion produit une quantité définie d'énergie, de 64 RF par défaut. Plus une barre reçoit d'impulsions, plus elle produit d'énergie.
+
+Par défaut, chaque barre émet et reçoit une impulsion. Cependant, si un composant voisin est également une barre de combustible, elle lui envoie aussi une impulsion.
+
+Les Reactor Neutron Reflectors peuvent renvoyer une impulsion vers son point d'origine et agir ainsi comme un composant voisin de type barre de combustible.
+
+Les barres doubles et quadruples envoient des impulsions aux autres barres présentes dans le même bloc. Elles transmettent également 2 ou 4 impulsions aux composants voisins.
+
+Une barre simple génère 1 impulsion interne, une barre double en génère 4 et une barre quadruple en génère 12.
+
+La quantité de chaleur produite dépend du nombre total d'impulsions reçues par une barre, qu'elles soient internes ou externes :
+
+> pulses / 2 * pulses + 4

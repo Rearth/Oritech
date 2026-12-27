@@ -1,0 +1,160 @@
+---
+title: Accélérateur de particules
+icon: oritech:area/accelerator_ring_area
+---
+
+Comme son nom l'indique, l'accélérateur de particules sert à accélérer des particules. Lorsque des particules provenant d'objets différents entrent en collision, elles peuvent créer de nouveaux objets.
+
+La particule est émise depuis le bloc Accélérateur de particules. Tu peux y insérer n'importe quel objet pour l'utiliser comme particule.
+
+Un anneau de guidage droit doit être placé juste derrière le contrôleur, orienté sur le côté, en veillant à ce que les éléments visuels soient correctement alignés.
+
+<Callout variant="info">
+    **En bref :** construis un anneau avec des anneaux de guidage et des moteurs. Lorsqu'une particule insérée a atteint la vitesse souhaitée, vérifiable avec un Capteur de l'accélérateur de particules, insère une deuxième particule dans le même anneau pour provoquer une collision. L'idéal est d'avoir une particule très rapide et une autre presque immobile. Si tu as besoin d'atteindre une vitesse plus élevée, agrandis l'anneau dans toutes les directions.
+</Callout>
+
+<center>
+<ModAsset location="oritech:area/accelerator_ring_area" width={500} />
+</center>
+
+Une fois insérée, la particule suit un trajet défini par les anneaux de guidage. Tu peux faire un clic droit sur ceux-ci pour ajouter un virage de 45° sur l'un des côtés.
+
+Un autre anneau de guidage doit se trouver sur le trajet de la particule, tel qu'il est défini par les anneaux déjà placés. La distance autorisée entre les blocs de guidage augmente en fonction de la vitesse.
+
+La distance maximale se calcule avec la formule suivante :
+
+> clamp(sqrt(speed) / 2, 2, 10)
+
+Cela signifie qu'à mesure que la vitesse augmente, la distance entre les blocs de guidage peut elle aussi augmenter.
+
+---
+
+## Collisions de particules
+
+Lorsque deux particules provenant de contrôleurs d'accélérateur différents entrent en collision, elles peuvent produire un objet différent. L'énergie de collision requise dépend de la recette. Elle correspond à la somme des vitesses des deux particules. Le type d'objet utilisé n'a aucune importance : seule la vitesse compte.
+
+<Callout variant="info">
+    À grande vitesse, les interférences quantiques rendent les points de collision imprévisibles. Les particules peuvent parfois se manquer lorsque les deux se déplacent très rapidement. Pour les faire entrer en collision, veille à les faire circuler dans le même anneau, mais dans des directions opposées.
+</Callout>
+
+Par exemple, si deux particules se percutent en se déplaçant en sens opposés à 500 m/s chacune, l'énergie de collision sera de 1000 J.
+
+Si une particule se déplace à 1000 m/s et l'autre à seulement 1 m/s, l'énergie obtenue sera de 1001 J.
+
+Il n'est donc pas nécessaire d'accélérer les deux particules. Dans la plupart des cas, il est plus simple d'en accélérer une seule, puis d'insérer une deuxième particule lente dans le même anneau.
+
+---
+
+## Interrupteurs à redstone
+
+Lorsqu'un signal de redstone est appliqué à un bloc de guidage qui n'est pas droit, celui-ci devient un aiguillage. Lorsqu'il est alimenté, il laisse passer les particules tout droit ; lorsqu'il ne l'est pas, il les dirige dans la courbe d'origine.
+
+Une particule peut également entrer depuis l'autre direction. Ce trajet est représenté par le petit tube en verre rouge : il suit le parcours du tube blanc et permet une entrée par les deux tubes.
+
+<center>
+<ModAsset location="oritech:area/accelerator_switch_area" width={500} />
+</center>
+
+À grande vitesse, une particule ne peut pas prendre de virages trop serrés. Si le dernier virage complet de 90° est trop proche, elle quitte le trajet guidé et est projetée dans le monde.
+
+Elle sera également éjectée si la distance entre les blocs de guidage est trop grande ou si aucun bloc de guidage suivant n'est détecté.
+
+La distance minimale entre deux virages se calcule ainsi :
+
+> sqrt(speed) / 2.5
+
+L'image suivante montre comment la distance des courbes est calculée en jeu. Pour permettre des vitesses plus élevées, augmente la distance entre les angles ou allonge les courbes elles-mêmes :
+
+<center>
+<ModAsset location="oritech:area/particle_dist_calc" width={800} />
+</center>
+
+---
+
+## Interactions
+
+Les entités touchées par une particule subissent des dégâts proportionnels à sa vitesse. Lorsqu'une particule quitte son trajet guidé, elle endommage également les entités sur son passage et détruit les blocs jusqu'à ce que son élan soit épuisé. Lorsque deux particules entrent en collision, elles peuvent créer de nouveaux objets.
+
+Le passage dans un Moteur linéaire de l'accélérateur de particules augmente la vitesse de la particule de 1 m/s. Le moteur doit être alimenté en énergie pour fonctionner.
+
+La consommation d'énergie augmente avec la vitesse. Chaque fois qu'un moteur accélère une particule, il consomme un nombre de RF égal à la vitesse actuelle de la particule multipliée par 10.
+
+La quantité totale de RF nécessaire pour atteindre une vitesse donnée peut être approximée avec la formule suivante :
+
+> power = 5 * (speed+0.5)^2
+
+Les moteurs et les capteurs de particules peuvent également servir de guides droits.
+
+---
+
+## Tachyons
+
+Lorsque des particules entrent en collision à grande vitesse, elles émettent des tachyons à forte densité énergétique. Plus l'énergie de collision est élevée, plus les tachyons libèrent d'énergie. Ils parcourent également une plus grande distance et sont plus nombreux lorsque la vitesse augmente.
+
+Les Tachyon Absorbers permettent de capturer ces particules et de les transformer en énergie. Les tachyons quittent toujours le point de collision dans des directions aléatoires. Entourer toute la zone de collision de collecteurs permet de tous les récupérer. Si tous les tachyons sont collectés, tu peux obtenir jusqu'à quatre fois l'énergie utilisée pour accélérer les particules.
+
+Cependant, les collisions importantes émettent beaucoup de tachyons très énergétiques. Les collecteurs peuvent alors atteindre leur limite et gaspiller l'énergie excédentaire.
+
+En plaçant les collecteurs plus loin du point de collision, les tachyons peuvent être répartis entre plusieurs collecteurs. Ils se remplissent ainsi moins rapidement et risquent moins d'être saturés. À des vitesses très élevées, généralement supérieures à 10000, même les collecteurs éloignés sont souvent saturés et ne peuvent plus récupérer toute l'énergie.
+
+<center>
+<ModAsset location="oritech:area/tachyon_catcher" width={500} />
+</center>
+
+La distance que peuvent parcourir les tachyons se calcule ainsi :
+
+> (sqrt(collisionEnergy) / 2 + 1) / 3
+
+En résumé, plus l'énergie de collision est élevée, plus les tachyons s'éloignent du point d'impact.
+
+---
+
+## Capteurs de vitesse
+
+La vitesse d'une particule peut être mesurée avec un Capteur de l'accélérateur de particules. Un comparateur peut ensuite fournir un signal de redstone en fonction de cette vitesse. Le tableau suivant indique la vitesse nécessaire pour chaque niveau de redstone :
+
+1. 0
+2. 10
+3. 50
+4. 75
+5. 100
+6. 150
+7. 250
+8. 500
+9. 750
+10. 1000
+11. 2500
+12. 5000
+13. 7500
+14. 10000
+15. 15000
+
+<center>
+<ModAsset location="oritech:area/accelerator_speed_area" width={600} />
+</center>
+
+---
+
+## Conception d'un accélérateur
+
+Les accélérateurs de particules peuvent être construits de différentes façons, selon leur objectif. Une ligne droite de moteurs peut propulser des particules vers une cible, mais une conception circulaire permet d'atteindre des vitesses plus élevées plus efficacement.
+
+De très grands anneaux peuvent être nécessaires pour atteindre certaines vitesses ou produire certains éléments. Les particules lentes nécessitent des anneaux de guidage rapprochés. Il peut donc être judicieux de commencer avec un petit anneau, puis d'utiliser la redstone pour rediriger les particules vers un anneau plus grand.
+
+Plusieurs étapes d'anneaux peuvent être nécessaires dans certains cas.
+
+---
+
+## Incursions dimensionnelles
+
+<Callout variant="warning">
+    Cette section est basée sur des notes de chercheurs expérimentaux et n'est pas officiellement approuvée par Oritech Inc.
+</Callout>
+
+Lorsque certains éléments entrent en collision avec une énergie excessive, ils peuvent déchirer l'espace-temps et provoquer une petite incursion dimensionnelle.
+
+L'énergie nécessaire est immense et ces incursions restent mal comprises. Des chercheurs ont observé que des fire charges entrant en collision avec une énergie supérieure à 5000 J semblent rapprocher le Nether.
+
+Les ender pearls dépassant 10000 J semblent produire le même effet sur la dimension de l'End.
+
+Des rumeurs inquiétantes évoquent des scientifiques imprudents qui tenteraient de bombarder ces points d'incursion avec des vitesses défiant les méthodes de mesure connues, dans le but de créer leurs propres singularités. Aucun d'entre eux n'est toutefois revenu raconter ses découvertes, et leur sort reste un mystère. Depuis cette expérience, les capteurs enregistrent un mystérieux flux de tachyons provenant du site.
