@@ -1,0 +1,52 @@
+---
+title: Principes de conception des réacteurs
+icon: oritech:area/reactor
+---
+
+Tu peux concevoir tes réacteurs comme tu le souhaites. En général, les barres doubles ou quadruples utilisent le combustible plus efficacement, car elles produisent davantage de RF par pastille. En revanche, elles sont beaucoup plus difficiles à refroidir.
+
+Tu peux utiliser un refroidissement actif avec des Reactor Heat Absorbers, ou un refroidissement passif avec uniquement des Reactor Heat Vents.
+
+Lorsqu'un absorbeur est entouré de composants actifs sur tous ses côtés, il peut absorber jusqu'à 16 * 4 = 64 unités de chaleur par tick. Il a toutefois besoin de glace pour fonctionner. Tu peux fabriquer de la glace à partir d'eau avec l'Industrial Chiller.
+
+Un Reactor Heat Vent évacue la chaleur en fonction de la température du bloc voisin le plus chaud. À 1000 °C, il évacue 14 unités de chaleur ; à 0 °C, il n'en évacue que 4.
+
+Selon tes objectifs, tu peux soit répartir la chaleur à l'aide de conduites thermiques vers plusieurs évents, soit entourer quelques absorbeurs de chaleur avec des conduites thermiques.
+
+<div onlineOnly="true" >
+À partir des formules indiquées, voici un tableau récapitulatif des calculs :
+
+| Type de barre | Nombre de barres | Impulsions internes | Impulsions externes | Total des impulsions | Chaleur produite | RF produites | Évents nécessaires à 0 °C | Évents nécessaires à 1000 °C | Contacts d'absorbeur nécessaires |
+| ---------- | --------- | --------------- | --------------- | ------------ | -------------- | ------------ | ------------------- | ---------------------- | ------------------------ |
+| barre simple | 1 | 1 | 0 | 1 | 4 | 32 | 1 | 1 | 1 |
+| | 1 | 1 | 1 | 2 | 6 | 64 | 2 | 1 | 1 |
+| | 1 | 1 | 2 | 3 | 8 | 96 | 2 | 1 | 1 |
+| | 1 | 1 | 4 | 5 | 16 | 160 | 4 | 2 | 1 |
+| barre double | 2 | 4 | 0 | 4 | 12 | 128 | 3 | 1 | 1 |
+| | 2 | 4 | 1 | 5 | 16 | 160 | 4 | 2 | 1 |
+| | 2 | 4 | 2 | 6 | 22 | 192 | 6 | 2 | 2 |
+| | 2 | 4 | 4 | 8 | 36 | 256 | 9 | 3 | 3 |
+| | 2 | 4 | 8 | 12 | 76 | 384 | 19 | 6 | 5 |
+| barre quadruple | 4 | 12 | 0 | 12 | 76 | 384 | 19 | 6 | 5 |
+| | 4 | 12 | 1 | 13 | 88 | 416 | 22 | 7 | 6 |
+| | 4 | 12 | 2 | 14 | 102 | 448 | 26 | 8 | 7 |
+| | 4 | 12 | 4 | 16 | 132 | 512 | 33 | 10 | 9 |
+| | 4 | 12 | 8 | 20 | 204 | 640 | 51 | 15 | 13 |
+| | 4 | 12 | 16 | 28 | 396 | 896 | 99 | 29 | 25 |
+</div>
+
+La conception d'un réacteur peut varier. Un petit réacteur peut suffire pour produire de l'énergie du début au milieu de la progression, tandis que des réacteurs bien plus grands peuvent être nécessaires en fin de partie.
+
+Lorsque tu testes une conception, il est souvent préférable d'utiliser de petites pastilles afin de pouvoir arrêter le réacteur plus rapidement s'il commence à surchauffer.
+
+En général, quelques barres de combustible sont entourées de conduites thermiques et de composants de refroidissement, comme dans l'exemple ci-dessous :
+
+<center>
+<ModAsset location="oritech:area/reactor_small_layout" width={500} />
+</center>
+
+Pour les réacteurs plus grands contenant davantage de barres, tu auras besoin de beaucoup plus de refroidissement. Note que tous les blocs intérieurs ne doivent pas obligatoirement être remplis :
+
+<center>
+<ModAsset location="oritech:area/reactor_bigger_layout" width={500} />
+</center>
