@@ -1,0 +1,13 @@
+{
+  "getting_started": {
+    "name": "📕 Bien commencer",
+    "icon": null
+  },
+  "multiblocks.mdx": "Structures multiblocs",
+  "addons.mdx": "Modules (addons)",
+  "particle_accelerator.mdx": "Accélérateur de particules",
+  "reactor": {
+    "name": "☢ Réacteurs nucléaires",
+    "icon": null
+  }
+}
