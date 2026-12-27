@@ -108,7 +108,6 @@ public class ItemGroups {
             for (var corn : ItemContent.CORN) {
                 output.accept(corn.seeds().get());
                 output.accept(corn.ear().get());
-                output.accept(corn.plantMatter().get());
             }
         }
 

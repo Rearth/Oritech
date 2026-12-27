@@ -13,17 +13,23 @@ import java.util.function.Consumer;
 public class CustomTooltipItem extends Item {
 
     private final String translationKey;
+    private final boolean requireControl;
 
     public CustomTooltipItem(Properties settings, String translationKey) {
+        this(settings, translationKey, true);
+    }
+
+    public CustomTooltipItem(Properties settings, String translationKey, boolean requireControl) {
         super(settings);
         this.translationKey = translationKey;
+        this.requireControl = requireControl;
     }
 
     @Override
     public void appendHoverText(ItemStack itemStack, TooltipContext context, TooltipDisplay display, Consumer<Component> builder, TooltipFlag tooltipFlag) {
         super.appendHoverText(itemStack, context, display, builder, tooltipFlag);
 
-        var showExtra = Minecraft.getInstance().hasControlDown();
+        var showExtra = !requireControl || Minecraft.getInstance().hasControlDown();
 
         if (showExtra) {
             builder.accept(Component.translatable(translationKey).withStyle(ChatFormatting.ITALIC, ChatFormatting.GRAY));

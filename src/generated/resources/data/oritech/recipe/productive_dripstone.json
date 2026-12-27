@@ -1,10 +1,16 @@
 {
-  "type": "minecraft:crafting_shapeless",
+  "type": "minecraft:crafting_shaped",
   "category": "misc",
-  "ingredients": [
-    "minecraft:pointed_dripstone",
-    "minecraft:copper_ingot",
-    "oritech:steel_ingot"
+  "key": {
+    "c": "minecraft:copper_ingot",
+    "d": "minecraft:pointed_dripstone",
+    "f": "oritech:fluxite",
+    "s": "oritech:steel_ingot"
+  },
+  "pattern": [
+    "sds",
+    "cfc",
+    "scs"
   ],
   "result": {
     "id": "oritech:productive_dripstone"

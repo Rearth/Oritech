@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": "oritech:corn_astral_ear",
+  "result": {
+    "count": 3,
+    "id": "oritech:astral_popcorn"
+  }
+}

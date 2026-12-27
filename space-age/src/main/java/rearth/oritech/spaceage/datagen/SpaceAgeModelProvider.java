@@ -102,6 +102,10 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.BEAM_APERTURE.get(), ROTATIONS_COLUMN_WITH_FACING);
         blocks.createAmethystCluster(SpaceAgeBlocks.STELLAR_GEMS.get());
         blocks.registerSimpleFlatItemModel(SpaceAgeBlocks.STELLAR_GEMS.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.LUNAR_REGOLITH.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.VOID_REGOLITH.get());
+        blocks.createTrivialCube(SpaceAgeBlocks.STELLAR_CORE.get());
+        items.generateFlatItem(SpaceAgeItems.MOON_DUST.get(), ModelTemplates.FLAT_ITEM);
         createCustomModelBlock(blocks, SpaceAgeBlocks.CRYSTAL_GLASS.get());
         items.itemModelOutput.accept(SpaceAgeItems.MISSION_CARD.get(),
                 ItemModelUtils.plainModel(OritechSpaceAge.id("item/mission_card")));

@@ -1,4 +1,8 @@
 {
+  "block.oritech_space_age.lunar_regolith": "Lunar Regolith",
+  "block.oritech_space_age.void_regolith": "Void Regolith",
+  "block.oritech_space_age.stellar_core": "Stellar Core",
+  "item.oritech_space_age.moon_dust": "Moon Dust",
   "entity.oritech_space_age.alien_deity": "Alien Deity",
   "item.oritech_space_age.alien_deity_spawn_egg": "Alien Deity Spawn Egg",
   "oritech_space_age.configuration.title": "Oritech: Space Age Configuration",

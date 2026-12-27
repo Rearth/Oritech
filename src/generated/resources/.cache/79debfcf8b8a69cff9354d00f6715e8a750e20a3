@@ -1,4 +1,4 @@
-// 26.1.2	2026-08-27T21:53:30.9280175	Tags for minecraft:item mod id oritech
+// 26.1.2	2026-12-27T11:20:53.1390917	Tags for minecraft:item mod id oritech
 f37351511d3e439347c08017e7d7ff8b4d4cd079 data/c/tags/item/bananas.json
 e2c6e20d8d6d0e3e37246a13f9af75711482a721 data/c/tags/item/carbon_fibre.json
 99505a8471e5d2356893d65d4cff2b3c634c266b data/c/tags/item/clumps.json
@@ -66,6 +66,7 @@ c7500f481948159c566ddedb8a200fe63a413a56 data/c/tags/item/raw_materials/dyes/whi
 f400990846ac4e6ba3733f50568437f3b3180733 data/c/tags/item/raw_materials/nickel.json
 01448c09b923ed9ab9740c6a8241fb82b420c438 data/c/tags/item/raw_materials/platinum.json
 bd202849f27423161c5c29b965661fe84d3c0b3c data/c/tags/item/raw_materials/uranium.json
+102adc03a1edf02cf63e2775c68b6e738fdf5480 data/c/tags/item/seeds.json
 1e7787f3c82969583b508332e72b930c266a23ea data/c/tags/item/silicon.json
 e4e793c5a9e436d1167ecba36ef4a2bcf434455c data/c/tags/item/storage_blocks.json
 162c4ae13d2883125c21ba83c8456a642f95e4de data/c/tags/item/storage_blocks/adamant.json

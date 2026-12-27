@@ -164,9 +164,7 @@ public class BlockLootGenerator extends BlockLootSubProvider {
                         .when(top).when(ripe).add(LootItem.lootTableItem(corn.seeds().get())
                                 .apply(SetItemCountFunction.setCount(UniformGenerator.between(2, 3))))))
                 .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                        .when(top).when(ripe).add(ears)))
-                .withPool(applyExplosionCondition(block, LootPool.lootPool().setRolls(ConstantValue.exactly(1))
-                        .when(top).when(ripe).add(LootItem.lootTableItem(corn.plantMatter().get())))));
+                        .when(top).when(ripe).add(ears))));
     }
 
     private void addOreDrop(Block block, Item item) {

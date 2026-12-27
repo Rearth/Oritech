@@ -1,11 +1,16 @@
 package rearth.oritech.init;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.component.Consumables;
+import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -37,11 +42,26 @@ public class ItemContent {
     public static final DeferredItem<DroneVehicleItem> DRONE_VEHICLE =
             ITEMS.registerItem("drone_vehicle", DroneVehicleItem::new, () -> new Item.Properties().stacksTo(1));
 
-    public static final CornItems CORN_TALL = registerCorn(BlockContent.CORN_TALL, 3);
-    public static final CornItems CORN_RED = registerCorn(BlockContent.CORN_RED, 3);
-    public static final CornItems CORN_GOLDEN = registerCorn(BlockContent.CORN_GOLDEN, 4);
-    public static final CornItems CORN_ASTRAL = registerCorn(BlockContent.CORN_ASTRAL, 2);
+    public static final CornItems CORN_TALL = registerCorn(BlockContent.CORN_TALL, 3, 0.3F);
+    public static final CornItems CORN_RED = registerCorn(BlockContent.CORN_RED, 2, 0.15F);
+    public static final CornItems CORN_GOLDEN = registerCorn(BlockContent.CORN_GOLDEN, 4, 0.9F);
+    public static final CornItems CORN_ASTRAL = registerCorn(BlockContent.CORN_ASTRAL, 2, 0.4F);
     public static final List<CornItems> CORN = List.of(CORN_TALL, CORN_RED, CORN_GOLDEN, CORN_ASTRAL);
+
+    public static final DeferredItem<Item> POPCORN = registerFood("popcorn", 1, 0.3F, Consumables.DRIED_KELP);
+    public static final DeferredItem<Item> ASTRAL_POPCORN = registerFood("astral_popcorn", 2, 0.4F,
+            Consumables.defaultFood().consumeSeconds(0.8F)
+                    .onConsume(new ApplyStatusEffectsConsumeEffect(List.of(
+                            new MobEffectInstance(MobEffects.SLOW_FALLING, 40 * 20),
+                            new MobEffectInstance(MobEffects.JUMP_BOOST, 40 * 20)))).build(), true);
+    public static final DeferredItem<Item> GLAZED_POPCORN = registerFood("glazed_popcorn", 3, 0.5F,
+            Consumables.defaultFood().consumeSeconds(0.8F)
+                    .onConsume(new ApplyStatusEffectsConsumeEffect(new MobEffectInstance(MobEffects.SPEED, 30 * 20))).build(), true);
+    public static final DeferredItem<Item> BIO_ENERGY_BAR = registerFood("bio_energy_bar", 7, 0.8F,
+            Consumables.defaultFood()
+                    .onConsume(new ApplyStatusEffectsConsumeEffect(new MobEffectInstance(MobEffects.HASTE, 30 * 20))).build(), true);
+    public static final DeferredItem<Item> CORNBREAD = registerFood("cornbread", 8, 0.6F, Consumables.DEFAULT_FOOD);
+    public static final DeferredItem<Item> GRILLED_CORN = registerFood("grilled_corn", 7, 0.9F, Consumables.DEFAULT_FOOD);
 
     @ItemGroupTarget(Groups.COMPONENTS)
     @Compostable(0.65F)
@@ -137,6 +157,7 @@ public class ItemContent {
     public static final DeferredItem<Item> BASIC_BATTERY = ITEMS.registerSimpleItem("basic_battery");
     public static final DeferredItem<Item> RAW_SILICON = ITEMS.registerSimpleItem("raw_silicon");
     public static final DeferredItem<Item> STARCH = ITEMS.registerSimpleItem("starch");
+    public static final DeferredItem<Item> HUSK_FIBRE = ITEMS.registerSimpleItem("husk_fibre");
     public static final DeferredItem<Item> SILICON = ITEMS.registerSimpleItem("silicon");
     public static final DeferredItem<Item> RAW_BIOPOLYMER = ITEMS.registerSimpleItem("raw_biopolymer");
     public static final DeferredItem<Item> POLYMER_RESIN = ITEMS.registerSimpleItem("polymer_resin");
@@ -222,16 +243,29 @@ public class ItemContent {
         float value();
     }
 
-    private static CornItems registerCorn(DeferredBlock<CornCropBlock> block, int nutrition) {
+    private static DeferredItem<Item> registerFood(String name, int nutrition, float saturationModifier, Consumable consumable) {
+
+        return registerFood(name, nutrition, saturationModifier, consumable, false);
+    }
+
+    private static DeferredItem<Item> registerFood(String name, int nutrition, float saturationModifier, Consumable consumable,
+                                                    boolean showEffectTooltip) {
+
+        var food = new FoodProperties.Builder().nutrition(nutrition).saturationModifier(saturationModifier).build();
+        return ITEMS.registerItem(name, properties -> showEffectTooltip
+                ? new CustomTooltipItem(properties, "tooltip.oritech." + name, false)
+                : new Item(properties), properties -> properties.food(food, consumable));
+    }
+
+    private static CornItems registerCorn(DeferredBlock<CornCropBlock> block, int nutrition, float saturationModifier) {
 
         var name = block.getId().getPath();
         var seeds = ITEMS.registerItem(name + "_seeds", properties -> new BlockItem(block.get(), properties));
-        var ear = ITEMS.registerSimpleItem(name + "_ear",
-                properties -> properties.food(new FoodProperties.Builder().nutrition(nutrition).saturationModifier(0.3F).build()));
-        return new CornItems(block, seeds, ear, ITEMS.registerSimpleItem(name + "_plant_matter"));
+        var ear = registerFood(name + "_ear", nutrition, saturationModifier, Consumables.DEFAULT_FOOD);
+        return new CornItems(block, seeds, ear);
     }
 
     public record CornItems(DeferredBlock<CornCropBlock> block, DeferredItem<BlockItem> seeds,
-                            DeferredItem<Item> ear, DeferredItem<Item> plantMatter) {
+                            DeferredItem<Item> ear) {
     }
 }

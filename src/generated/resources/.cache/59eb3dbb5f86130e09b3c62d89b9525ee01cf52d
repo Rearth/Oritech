@@ -1,4 +1,4 @@
-// 26.1.2	2026-11-24T17:53:33.3573978	Loot Tables
+// 26.1.2	2026-12-27T11:20:53.152611	Loot Tables
 2deb5f4438cc29f103dceec24d82ce621d2d9a97 data/minecraft/loot_table/blocks/jungle_leaves.json
 0f38535e0b2d03d37b02448fb3d0d370aced84ae data/oritech/loot_table/blocks/accelerator_motor.json
 10b4a8414099f038d75d04c5b02c0a145226d10f data/oritech/loot_table/blocks/accelerator_ring.json
@@ -7,6 +7,7 @@
 5352e25a1ace18c5d4f71ffb6948c99aa8169162 data/oritech/loot_table/blocks/addon_splicer.json
 ee2b1f40fd8b2f96077395b6beb21ee9c476480b data/oritech/loot_table/blocks/arcane_augment_station.json
 556bde8dbbbcc3af3aae7a2e76a0b116e777e12c data/oritech/loot_table/blocks/arcane_catalyst.json
+14537ec1a81d1212328741fc8fa52d6a57d0ae29 data/oritech/loot_table/blocks/arcane_generator.json
 0f8f4f765008e8d91109a740f6db10a85525cea1 data/oritech/loot_table/blocks/assembler.json
 acc7c2770ceff6d6c1182d5b2f30acf55871dbe4 data/oritech/loot_table/blocks/atomic_forge.json
 8def0fdb73f183096b9013d037b5b0c114625729 data/oritech/loot_table/blocks/auxiliary_processing_chamber_addon.json
@@ -26,6 +27,10 @@ f79146f76368ebae3fd9adb4ccc5dad9f65e4306 data/oritech/loot_table/blocks/copper_r
 2fb97cf37604ba44225ef3294c7d344ef36bed3d data/oritech/loot_table/blocks/copper_reinforced_plating_pressure_plate.json
 0b0fc8578d89091b6e69fa057ad03c100862d9c4 data/oritech/loot_table/blocks/copper_reinforced_plating_slab.json
 a8f586d3ed1bcd709df0f4177f0e566f8ac2ff36 data/oritech/loot_table/blocks/copper_reinforced_plating_stairs.json
+74dc2899bc5250599d4f163bd42b5fe7e607dfea data/oritech/loot_table/blocks/corn_astral.json
+09724e5ee91fca628d2d492cbc7ae074660cc95c data/oritech/loot_table/blocks/corn_golden.json
+4844145ec7a40600dcb03bcbe0acd6c28ec33f40 data/oritech/loot_table/blocks/corn_red.json
+71f87ec09d5fb74d6c0389e52a56916acedd6e17 data/oritech/loot_table/blocks/corn_tall.json
 c397c3862c15e5078a68980c13c0db38e020d36e data/oritech/loot_table/blocks/creative_storage.json
 f3d4b69638949080ac6078e5cc89c08fa1eb0fec data/oritech/loot_table/blocks/creative_tank.json
 fae472241812df3f01e2cf254fbc460836b22593 data/oritech/loot_table/blocks/crop_filter_addon.json
@@ -64,6 +69,7 @@ eb0ce47d8ca19b8758789190a331a8e658e57c50 data/oritech/loot_table/blocks/framed_i
 53deb81bfdacf6d409193786e484c47c4d72f901 data/oritech/loot_table/blocks/fuel_generator.json
 f7ef3649ac18a4c5de2b7b5caaa138fef13614a6 data/oritech/loot_table/blocks/hangar_door.json
 c64bf7372b3ab3cf6781111326395f1f8054e496 data/oritech/loot_table/blocks/heart_of_the_machine_addon.json
+500d4e50540adbd85eb124c7da808fa8da245f93 data/oritech/loot_table/blocks/hydraulic_press.json
 50f36823af7cfb21c2b9d10fd1562902507b1661 data/oritech/loot_table/blocks/industrial_button.json
 4648b7666d2fd165c4844f98dc3935ee5ce74695 data/oritech/loot_table/blocks/industrial_chiller.json
 585ddd338d25b953ba270b4dd8d8c62b86335fca data/oritech/loot_table/blocks/industrial_door.json
@@ -113,6 +119,7 @@ f75bb940411f6c7ce66bf60760a3b82abf66208d data/oritech/loot_table/blocks/nickel_p
 a5777112df3c4b8b9f8c4a3b87faa9a8228bf3cc data/oritech/loot_table/blocks/nuclear_reactor_controller.json
 3d7bb8de6557af90cf50f08138a35bab427083b0 data/oritech/loot_table/blocks/particle_accelerator.json
 b5d1af5a7e47180474dabd80bb15a22a01df95cb data/oritech/loot_table/blocks/pipe_booster.json
+59eaaff91ef17efcadea254f1362cb386d23f54a data/oritech/loot_table/blocks/pipe_core.json
 fb2fa4318587d9d585f31db5c2acb071099ef7f3 data/oritech/loot_table/blocks/placer.json
 6e5aaba2efe7bc8c7554e152900828f25725b451 data/oritech/loot_table/blocks/plastic.json
 4b8f5e1a336fcd992d2f8a72176d356895fa0fbb data/oritech/loot_table/blocks/platinum.json
@@ -120,6 +127,7 @@ e79a261b079af9d104918937a23866ba1a4cae44 data/oritech/loot_table/blocks/portable
 6fa8c5d934596f5b34f622ee72bbb169feb15716 data/oritech/loot_table/blocks/portable_tank.json
 cefa25c0343358dfef8b06c02f2d9ac58605b98f data/oritech/loot_table/blocks/powered_furnace.json
 cc38f9cf68d924b58cfb1e4c814fa95c21d18724 data/oritech/loot_table/blocks/power_bank_addon_extender.json
+1d5fbca1192487795db91a7d375f3df925a5b3bc data/oritech/loot_table/blocks/productive_dripstone.json
 7e764064b145062b4df01e3756f44a80d7e0156c data/oritech/loot_table/blocks/pulverizer.json
 c900f45f52698c93367cb1937c671e86cf496763 data/oritech/loot_table/blocks/pump.json
 904069e4603279790a49a11266f3f580d2ff6e8a data/oritech/loot_table/blocks/quantum_research_station.json
@@ -147,6 +155,8 @@ affcb5dcb7289ab222f0dc5bf666904afb4d7f34 data/oritech/loot_table/blocks/soul_flo
 8c3d99efe96580bd4ccf66554e044be17bd1e2b1 data/oritech/loot_table/blocks/spawner_cage.json
 a5af6e7c45cfcb4490139eb689e5461f6c4f1864 data/oritech/loot_table/blocks/spawner_controller.json
 24fd9970cce4c8c0ebe95b4994b1f7876414fb9c data/oritech/loot_table/blocks/stabilized_enchanter.json
+b10553e16905f9de00270efab8752926e13daedc data/oritech/loot_table/blocks/stable_farmland.json
+9acef2b2997aa3bc7475795b9806e13fe692d28d data/oritech/loot_table/blocks/starch_block.json
 656fcb4ea04653695585a99279e13b3d73e68f17 data/oritech/loot_table/blocks/steam_boiler_addon.json
 51329edf27dbe97f2ae2671798a61b90153d8fda data/oritech/loot_table/blocks/steam_engine.json
 c0af5e85292549cd89850f59ffdc144a511f83a1 data/oritech/loot_table/blocks/steel.json

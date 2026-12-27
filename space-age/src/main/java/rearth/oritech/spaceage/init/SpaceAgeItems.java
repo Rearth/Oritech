@@ -26,6 +26,7 @@ public final class SpaceAgeItems {
             ITEMS.registerItem("mission_card", MissionCardItem::new, () -> new Item.Properties().stacksTo(1));
 
     public static final DeferredItem<Item> ACTION_CARD = ITEMS.registerItem("action_card", ActionCardItem::new, () -> new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> MOON_DUST = ITEMS.registerSimpleItem("moon_dust");
 
     public static final DeferredItem<SpawnEggItem> ALIEN_DEITY_SPAWN_EGG =
             ITEMS.registerItem("alien_deity_spawn_egg", properties -> new SpawnEggItem(properties.spawnEgg(SpaceAgeEntityTypes.ALIEN_DEITY.get())));

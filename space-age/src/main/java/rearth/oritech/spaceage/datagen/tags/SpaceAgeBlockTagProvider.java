@@ -27,15 +27,21 @@ public class SpaceAgeBlockTagProvider extends BlockTagsProvider {
     protected void addTags(HolderLookup.Provider provider) {
 
         tag(Tags.Blocks.GLASS_BLOCKS).add(SpaceAgeBlocks.CRYSTAL_GLASS.get());
+        var shovelTag = tag(BlockTags.MINEABLE_WITH_SHOVEL);
         var pickaxeTag = tag(BlockTags.MINEABLE_WITH_PICKAXE);
         var ironToolTag = tag(BlockTags.NEEDS_IRON_TOOL);
 
         RegistryReflectionUtil.IterateFields(SpaceAgeBlocks.class, DeferredBlock.class, (field, identifier, value) -> {
             var block = ((DeferredBlock<? extends Block>) value).get();
+            if (block == SpaceAgeBlocks.LUNAR_REGOLITH.get() || block == SpaceAgeBlocks.VOID_REGOLITH.get()) {
+                shovelTag.add(block);
+                return;
+            }
             pickaxeTag.add(block);
             var family = DenseOres.family(BuiltInRegistries.BLOCK.getKey(block));
             if (family != null && family.diamondTool) tag(BlockTags.NEEDS_DIAMOND_TOOL).add(block);
-            else if (block != SpaceAgeBlocks.CRYSTAL_GLASS.get() && block != SpaceAgeBlocks.STELLAR_GEMS.get()) ironToolTag.add(block);
+            else if (block != SpaceAgeBlocks.CRYSTAL_GLASS.get() && block != SpaceAgeBlocks.STELLAR_GEMS.get()
+                    && block != SpaceAgeBlocks.STELLAR_CORE.get()) ironToolTag.add(block);
         });
     }
 }

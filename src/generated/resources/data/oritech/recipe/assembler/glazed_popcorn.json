@@ -1,0 +1,18 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:popcorn",
+    "oritech:popcorn",
+    [
+      "minecraft:sugar",
+      "minecraft:honey_bottle"
+    ],
+    "oritech:corn_golden_ear"
+  ],
+  "itemResults": [
+    {
+      "count": 12,
+      "id": "oritech:glazed_popcorn"
+    }
+  ]
+}

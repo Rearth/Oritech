@@ -499,6 +499,8 @@ public class BlockContent {
     @Compostable(1.0f)
     public static final DeferredBlock<Block> BIOMASS = BLOCKS.registerSimpleBlock("biomass_block", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).sound(SoundType.MOSS));
     @ItemContent.ItemGroupTarget(ItemContent.Groups.DECORATIVE)
+    public static final DeferredBlock<Block> STARCH_BLOCK = BLOCKS.registerSimpleBlock("starch_block", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.BONE_BLOCK));
+    @ItemContent.ItemGroupTarget(ItemContent.Groups.DECORATIVE)
     public static final DeferredBlock<Block> PLASTIC = BLOCKS.registerSimpleBlock("plastic", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).sound(SoundType.SHROOMLIGHT));
     @ItemContent.ItemGroupTarget(ItemContent.Groups.DECORATIVE)
     public static final DeferredBlock<Block> FLUXITE = BLOCKS.registerSimpleBlock("fluxite_block", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).sound(SoundType.AMETHYST));

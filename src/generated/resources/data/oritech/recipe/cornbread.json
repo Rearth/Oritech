@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "s": "oritech:starch"
+  },
+  "pattern": [
+    "sss"
+  ],
+  "result": {
+    "count": 2,
+    "id": "oritech:cornbread"
+  }
+}

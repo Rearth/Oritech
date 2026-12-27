@@ -165,6 +165,12 @@ public final class SpaceAgeBlocks {
     public static final DeferredBlock<StellarGemsBlock> STELLAR_GEMS = BLOCKS.registerBlock(
             "stellar_gems", StellarGemsBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_CLUSTER)
                     .requiresCorrectToolForDrops().lightLevel(state -> 7));
+    public static final DeferredBlock<Block> LUNAR_REGOLITH = BLOCKS.registerSimpleBlock(
+            "lunar_regolith", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL));
+    public static final DeferredBlock<Block> VOID_REGOLITH = BLOCKS.registerSimpleBlock(
+            "void_regolith", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GRAVEL));
+    public static final DeferredBlock<Block> STELLAR_CORE = BLOCKS.registerSimpleBlock(
+            "stellar_core", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.AMETHYST_BLOCK));
     public static final DeferredBlock<TransparentBlock> CRYSTAL_GLASS = BLOCKS.registerBlock(
             "crystal_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(1.5F, 6.0F).noOcclusion());
     public static final DeferredBlock<BeamApertureBlock> BEAM_APERTURE = BLOCKS.registerBlock(

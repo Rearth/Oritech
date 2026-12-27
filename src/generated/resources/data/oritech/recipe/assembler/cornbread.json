@@ -1,0 +1,18 @@
+{
+  "type": "oritech:assembler",
+  "itemInputs": [
+    "oritech:starch",
+    "oritech:starch",
+    [
+      "minecraft:egg",
+      "minecraft:sugar"
+    ],
+    "minecraft:wheat"
+  ],
+  "itemResults": [
+    {
+      "count": 4,
+      "id": "oritech:cornbread"
+    }
+  ]
+}

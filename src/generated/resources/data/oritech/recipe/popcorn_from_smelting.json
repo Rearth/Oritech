@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:smelting",
+  "category": "food",
+  "cookingtime": 200,
+  "experience": 0.1,
+  "ingredient": [
+    "oritech:corn_tall_ear",
+    "oritech:corn_red_ear"
+  ],
+  "result": {
+    "count": 6,
+    "id": "oritech:popcorn"
+  }
+}

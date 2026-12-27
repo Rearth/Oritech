@@ -66,6 +66,7 @@ public class RecipeGenerator extends RecipeProvider {
         addFluidProcessing(exporter);
         addBiomass(exporter);
         addFarming();
+        addCornFoods();
         addEquipment(exporter);
         addMachines(exporter);
         addComponents(exporter);
@@ -358,8 +359,12 @@ public class RecipeGenerator extends RecipeProvider {
 
     private void addFarming() {
 
-        shapeless(RecipeCategory.MISC, BlockContent.PRODUCTIVE_DRIPSTONE)
-                .requires(Items.POINTED_DRIPSTONE).requires(Items.COPPER_INGOT).requires(ItemContent.STEEL_INGOT)
+        shaped(RecipeCategory.MISC, BlockContent.PRODUCTIVE_DRIPSTONE)
+                .pattern("sds")
+                .pattern("cfc")
+                .pattern("scs")
+                .define('s', ItemContent.STEEL_INGOT).define('d', Items.POINTED_DRIPSTONE)
+                .define('c', Items.COPPER_INGOT).define('f', ItemContent.FLUXITE)
                 .unlockedBy("has_pointed_dripstone", has(Items.POINTED_DRIPSTONE)).save(output);
 
         shaped(RecipeCategory.MISC, BlockContent.STABLE_FARMLAND, 4)
@@ -384,6 +389,40 @@ public class RecipeGenerator extends RecipeProvider {
         var baseSeed = corn == ItemContent.CORN_TALL ? Items.WHEAT_SEEDS : ItemContent.CORN_TALL.seeds().get();
         shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
                 .unlockedBy("has_base_seed", has(baseSeed)).save(output);
+    }
+
+    private void addCornFoods() {
+
+        smeltCorn(ItemContent.POPCORN, 6, ItemContent.CORN_TALL.ear(), ItemContent.CORN_RED.ear());
+        smeltCorn(ItemContent.ASTRAL_POPCORN, 3, ItemContent.CORN_ASTRAL.ear());
+        smeltCorn(ItemContent.GRILLED_CORN, 1, ItemContent.CORN_GOLDEN.ear());
+
+        shaped(RecipeCategory.FOOD, ItemContent.CORNBREAD, 2)
+                .pattern("sss").define('s', ItemContent.STARCH)
+                .unlockedBy("has_starch", has(ItemContent.STARCH)).save(output);
+
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.STARCH).input(ItemContent.STARCH)
+                .input(Ingredient.of(Items.EGG, Items.SUGAR)).input(Items.WHEAT)
+                .result(ItemContent.CORNBREAD, 4).export(output, "cornbread");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.BANANA).input(ItemContent.STARCH)
+                .input(Items.SUGAR).input(ItemContent.PLASTIC_SHEET)
+                .result(ItemContent.BIO_ENERGY_BAR, 6).export(output, "bio_energy_bar");
+        new AssemblerRecipeBuilder(registries)
+                .input(ItemContent.POPCORN).input(ItemContent.POPCORN)
+                .input(Ingredient.of(Items.SUGAR, Items.HONEY_BOTTLE)).input(ItemContent.CORN_GOLDEN.ear())
+                .result(ItemContent.GLAZED_POPCORN, 12).export(output, "glazed_popcorn");
+    }
+
+    private void smeltCorn(ItemLike result, int count, ItemLike... ears) {
+
+        var recipe = SimpleCookingRecipeBuilder.smelting(Ingredient.of(ears), RecipeCategory.FOOD,
+                CookingBookCategory.FOOD, new ItemStackTemplate(result.asItem(), count), 0.1F, 200);
+        for (var ear : ears) {
+            recipe.unlockedBy(getHasName(ear), has(ear));
+        }
+        recipe.save(output, recipeKey(getSimpleRecipeName(result) + "_from_smelting"));
     }
 
     private void addEquipment(RecipeOutput exporter) {
@@ -821,6 +860,7 @@ public class RecipeGenerator extends RecipeProvider {
         addCompactingRecipe(exporter, BlockContent.ELECTRUM, ItemContent.ELECTRUM_INGOT, of(getIngotTag("electrum")), of(getStorageBlockTag("electrum")));
         addCompactingRecipe(exporter, BlockContent.DURATIUM, ItemContent.DURATIUM_INGOT, of(getIngotTag("duratium")), of(getStorageBlockTag("duratium")));
         addCompactingRecipe(exporter, BlockContent.BIOMASS, ItemContent.BIOMASS, of(ItemContent.BIOMASS), of(getStorageBlockTag("biomass")));
+        addCompactingRecipe(exporter, BlockContent.STARCH_BLOCK, ItemContent.STARCH, of(ItemContent.STARCH), of(BlockContent.STARCH_BLOCK));
         addCompactingRecipe(exporter, BlockContent.PLASTIC, ItemContent.PLASTIC_SHEET, of(TagContent.PLASTIC_PLATES), of(getStorageBlockTag("plastic")));
         addCompactingRecipe(exporter, BlockContent.FLUXITE, ItemContent.FLUXITE, of(ItemContent.FLUXITE), of(getStorageBlockTag("fluxite")));
         addCompactingRecipe(exporter, BlockContent.SILICON, ItemContent.SILICON, of(TagContent.SILICON), of(getStorageBlockTag("silicon")));

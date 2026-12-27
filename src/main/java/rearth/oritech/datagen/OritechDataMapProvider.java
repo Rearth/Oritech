@@ -40,7 +40,6 @@ public class OritechDataMapProvider extends DataMapProvider {
             crops.add(corn.block().getId(), new DestroyerCrop(height, ripeTop), false);
             compostables.add(corn.seeds().getId(), new Compostable(0.3F, false), false);
             compostables.add(corn.ear().getId(), new Compostable(0.65F, false), false);
-            compostables.add(corn.plantMatter().getId(), new Compostable(0.65F, false), false);
         }
 
         RegistryReflectionUtil.IterateFields(ItemContent.class, DeferredItem.class, (field, identifier, value) -> {

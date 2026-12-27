@@ -175,7 +175,6 @@ public class ModelGenerator extends ModelProvider {
             blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block).with(variants));
             items.generateFlatItem(corn.seeds().get(), ModelTemplates.FLAT_ITEM);
             items.generateFlatItem(corn.ear().get(), ModelTemplates.FLAT_ITEM);
-            items.generateFlatItem(corn.plantMatter().get(), ModelTemplates.FLAT_ITEM);
         }
     }
 
@@ -383,6 +382,7 @@ public class ModelGenerator extends ModelProvider {
         generator.createTrivialCube(BlockContent.ELECTRUM.get());
         generator.createTrivialCube(BlockContent.DURATIUM.get());
         generator.createTrivialCube(BlockContent.BIOMASS.get());
+        generator.createTrivialCube(BlockContent.STARCH_BLOCK.get());
         generator.createTrivialCube(BlockContent.PLASTIC.get());
         generator.createTrivialCube(BlockContent.FLUXITE.get());
         generator.createTrivialCube(BlockContent.SILICON.get());
