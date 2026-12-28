@@ -76,9 +76,11 @@ public final class StellarLighting {
     public static void register(IEventBus modBus) {
 
         ATTACHMENTS.register(modBus);
+
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
             if (event.getLevel() instanceof ServerLevel level) get(level).tick(level);
         });
+
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Load event) -> {
             if (!(event.getLevel() instanceof ServerLevel level)) return;
             var lighting = get(level);
@@ -95,6 +97,7 @@ public final class StellarLighting {
             }
             if (!lighting.cores.isEmpty()) lighting.changed.add(chunk.getPos());
         });
+
         NeoForge.EVENT_BUS.addListener((ChunkEvent.Unload event) -> {
             var lighting = get(event.getChunk().getLevel());
             var pos = event.getChunk().getPos();
@@ -102,6 +105,7 @@ public final class StellarLighting {
             lighting.emitters.remove(pos.pack());
             if (!lighting.cores.isEmpty()) lighting.changed.add(pos);
         });
+
         NeoForge.EVENT_BUS.addListener((ChunkWatchEvent.Sent event) -> {
             var sources = get(event.getLevel()).emitters.get(event.getPos().pack());
             if (sources != null) PacketDistributor.sendToPlayer(event.getPlayer(), new Update(event.getPos(), sources));
