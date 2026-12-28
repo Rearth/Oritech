@@ -9,7 +9,7 @@ import rearth.oritech.client.renderers.models.PromethiumToolModel;
 
 public class PromethiumToolRenderer<T extends Item & GeoAnimatable> extends GeoItemRenderer<T> {
     public PromethiumToolRenderer(String modelName) {
-        this(modelName, false);
+        this(modelName, true);
     }
 
     public PromethiumToolRenderer(String modelName, boolean glowing) {
