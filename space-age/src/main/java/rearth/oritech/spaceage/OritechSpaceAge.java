@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 import rearth.oritech.Oritech;
+import rearth.oritech.spaceage.block.basic.StellarLighting;
 import rearth.oritech.spaceage.block.cubesat.CubeSatSplicerBehavior;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampImpactBehavior;
 import rearth.oritech.spaceage.block.robot_arm.RobotRecording;
@@ -81,6 +82,7 @@ public final class OritechSpaceAge {
                         SpaceAgeBlockEntities.BEAM_APERTURE.get(), (entity, side) -> entity.energy));
 
         RobotRecording.register();
+        StellarLighting.register(modEventBus);
         modEventBus.addListener((RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(Capabilities.Energy.BLOCK, SpaceAgeBlockEntities.ROBOT_ARM.get(), (entity, side) -> entity.getEnergyStorage());
             event.registerBlockEntity(Capabilities.Item.BLOCK, SpaceAgeBlockEntities.ROBOT_ARM.get(), (entity, side) -> entity.inventory.getExternalAccess());
@@ -118,6 +120,7 @@ public final class OritechSpaceAge {
         HoloNetworking.register(event.registrar("1"));
         FleetCategoryNetworking.register(event.registrar("1"));
         GroundBeamNetworking.register(event.registrar("1"));
+        StellarLighting.registerNetwork(event.registrar("1"));
         RobotNetworking.register(event.registrar("1"));
     }
 

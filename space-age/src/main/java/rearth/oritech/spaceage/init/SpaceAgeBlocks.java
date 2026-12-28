@@ -4,6 +4,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.PushReaction;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -183,7 +184,7 @@ public final class SpaceAgeBlocks {
     public static final DeferredBlock<Block> ASTRAL_FIBRE = BLOCKS.registerSimpleBlock(
             "astral_fibre", () -> BlockBehaviour.Properties.ofFullCopy(Blocks.WHITE_WOOL));
     public static final DeferredBlock<StellarCoreBlock> STELLAR_CORE = BLOCKS.registerBlock(
-            "stellar_core", StellarCoreBlock::new, () -> machineProperties().noOcclusion().lightLevel(state -> 12));
+            "stellar_core", StellarCoreBlock::new, () -> machineProperties().noOcclusion().lightLevel(state -> state.getValue(BlockStateProperties.LIT) ? 15 : 0));
     public static final DeferredBlock<TransparentBlock> CRYSTAL_GLASS = BLOCKS.registerBlock(
             "crystal_glass", TransparentBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.GLASS).strength(1.5F, 6.0F).noOcclusion());
     public static final DeferredBlock<BeamApertureBlock> BEAM_APERTURE = BLOCKS.registerBlock(

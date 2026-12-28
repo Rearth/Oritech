@@ -192,6 +192,13 @@ In detail, these are the following items that are from the above-mentioned sourc
   * The withered crop textures
   * Most of the crafting component textures
 
+### Space Age credits
+
+The Stellar Core's glow uses the [Bright Node texture](https://github.com/ArcanaMod/Arcana/blob/1.16.5-test/src/main/resources/assets/arcana/textures/nodes/bright_node.png)
+and [animation metadata](https://github.com/ArcanaMod/Arcana/blob/1.16.5-test/src/main/resources/assets/arcana/textures/nodes/bright_node.png.mcmeta)
+by the Arcana team, shared under [Creative Commons Attribution](https://github.com/ArcanaMod/Arcana/blob/1.16.5-test/README.md#license).
+Both files are unchanged. Space Age adds a warm yellow-white tint when rendering the glow.
+
 ## Acknowledgements
 
 * Arky the PizzaRaccoon, for creating most of the metal ingot textures

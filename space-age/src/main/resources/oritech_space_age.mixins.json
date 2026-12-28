@@ -2,6 +2,10 @@
   "required": true,
   "package": "rearth.oritech.spaceage.mixin",
   "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "BlockLightEngineMixin",
+    "LevelMixin"
+  ],
   "client": [
     "ItemInHandRendererMixin"
   ],

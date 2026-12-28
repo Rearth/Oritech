@@ -2,6 +2,10 @@
   "sources": [
     {
       "type": "minecraft:single",
+      "resource": "oritech_space_age:effect/bright_node"
+    },
+    {
+      "type": "minecraft:single",
       "resource": "oritech_space_age:effect/thruster_smoke"
     },
     {

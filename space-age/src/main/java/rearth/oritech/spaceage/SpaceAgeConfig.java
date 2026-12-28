@@ -10,6 +10,7 @@ public final class SpaceAgeConfig {
 
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.IntValue APERTURE_ARM_LIMIT;
+    public static final ModConfigSpec.IntValue STELLAR_CORE_LIGHT_RADIUS;
     public static final ModConfigSpec.IntValue CUBE_SAT_MASS;
     public static final ModConfigSpec.LongValue CUBE_SAT_RF_PER_BLOCK;
     public static final ModConfigSpec.DoubleValue LAUNCH_SPEED_FACTOR;
@@ -22,6 +23,8 @@ public final class SpaceAgeConfig {
 
     static {
         var builder = new ModConfigSpec.Builder();
+        STELLAR_CORE_LIGHT_RADIUS = builder.comment("Stellar Core surface lighting radius in blocks. Set to 0 for normal block light only.")
+                .defineInRange("stellarCoreLightRadius", 64, 0, 64);
         APERTURE_ARM_LIMIT = builder.comment("Maximum length of each Beam Aperture frame arm. Opposite arms must match.")
                 .defineInRange("apertureArmLimit", 16, 1, 32);
         CUBE_SAT_MASS = builder.comment("Mass of a folded cube-sat in tonnes, independent of its contents.")

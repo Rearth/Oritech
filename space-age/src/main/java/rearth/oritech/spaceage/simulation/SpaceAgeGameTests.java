@@ -20,6 +20,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -111,7 +112,7 @@ public final class SpaceAgeGameTests {
     // Keep extra time for delayed checks and tests that build or deliver large structures.
     private static final Set<String> EXTENDED_TESTS = Set.of(
             "asteroid_generation", "asteroid_motion", "dense_mining", "asteroid_landing", "large_asteroid_delivery",
-            "mission_control_initial", "holo_projector");
+            "mission_control_initial", "holo_projector", "stellar_lighting");
 
     static {
         // Datapack content and asteroid worlds
@@ -152,6 +153,7 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("robot_bonemeal", () -> RobotGameTests::bonemeal);
         FUNCTIONS.register("holo_projector", () -> HoloGameTests::projector);
         FUNCTIONS.register("gallery_light", () -> SpaceAgeGameTests::galleryLight);
+        FUNCTIONS.register("stellar_lighting", () -> SpaceAgeGameTests::stellarLighting);
         FUNCTIONS.register("automatic_assemblies", () -> SpaceAgeGameTests::automaticAssemblies);
         FUNCTIONS.register("space_trophy", () -> SpaceTrophyGameTests::trophy);
         FUNCTIONS.register("full_orbit", () -> SpaceTrophyGameTests::advancement);
@@ -563,6 +565,84 @@ public final class SpaceAgeGameTests {
             player.containerMenu = player.inventoryMenu;
             test.succeed();
         });
+    }
+
+    private static void stellarLighting(GameTestHelper test) {
+
+        var level = test.getLevel();
+        // Keep the test clear of other chunk tickets, with the crop at the first block of a chunk.
+        var origin = test.absolutePos(BlockPos.ZERO).above(100);
+        var core = origin.east(512 - (origin.getX() & 15));
+        var target = core.east(64);
+        var wall = core.east(24);
+        var second = core.east(44);
+        var block = SpaceAgeBlocks.STELLAR_CORE.get();
+        var state = block.defaultBlockState();
+        var forced = new LinkedHashSet<Integer>();
+        for (int x = 0; x <= 64; x += 16) {
+            int chunkX = core.east(x).getX() >> 4;
+            if (level.setChunkForced(chunkX, core.getZ() >> 4, true)) forced.add(chunkX);
+        }
+        var path = BlockPos.betweenClosedStream(core.east(16), core.east(20)).map(BlockPos::immutable).toList();
+        for (var pos : path) level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(target.below(), Blocks.FARMLAND.defaultBlockState());
+        level.setBlockAndUpdate(target, Blocks.WHEAT.defaultBlockState());
+        var stack = new ItemStack(block);
+        for (var face : Direction.values()) {
+            var placement = block.getStateForPlacement(new DirectionalPlaceContext(level, core, face.getOpposite(), stack, face));
+            test.assertTrue(placement.getValue(BlockStateProperties.FACING) == face, "Core faces " + face);
+        }
+        level.setBlockAndUpdate(core.below(), Blocks.REDSTONE_BLOCK.defaultBlockState());
+        var powered = block.getStateForPlacement(new DirectionalPlaceContext(level, core, Direction.DOWN, stack, Direction.UP));
+        test.assertTrue(!powered.getValue(BlockStateProperties.LIT), "A core placed on redstone starts off");
+        level.setBlockAndUpdate(core, powered);
+
+        test.startSequence()
+                .thenIdle(20)
+                .thenExecute(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 0, "Powered core stays dark"))
+                .thenExecute(() -> level.removeBlock(core.below(), false))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 15, "Core lights crops 64 blocks away"))
+                .thenWaitUntil(() -> test.assertTrue(path.stream().allMatch(pos -> level.getBrightness(LightLayer.BLOCK, pos) >= 14),
+                        "Light dips by at most one level along a flat row near the core"))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target.west()) == 14, "Light crosses the chunk border"))
+                .thenExecute(() -> level.setBlockAndUpdate(core.below(), Blocks.REDSTONE_BLOCK.defaultBlockState()))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 0
+                        && level.getBrightness(LightLayer.BLOCK, core) == 0, "Redstone shuts off local and distant light"))
+                .thenExecute(() -> level.removeBlock(core.below(), false))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 15, "Removing power restores light"))
+                .thenExecute(() -> level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState()))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 0, "A wall blocks the distant source"))
+                .thenExecute(() -> level.removeBlock(wall, false))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 15, "Removing the wall restores light"))
+                .thenExecute(() -> level.setBlockAndUpdate(second, state))
+                .thenExecute(() -> level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState()))
+                .thenIdle(20)
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 15, "Second core lights the shadow"))
+                .thenExecute(() -> level.removeBlock(second, false))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 0, "Shadow returns"))
+                .thenExecute(() -> level.removeBlock(wall, false))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 15, "The first core remains active"))
+                .thenExecute(() -> {
+                    for (int chunkX : forced) level.setChunkForced(chunkX, core.getZ() >> 4, false);
+                })
+                .thenWaitUntil(() -> test.assertTrue(level.getChunkSource().getChunkForLighting(target.getX() >> 4, target.getZ() >> 4) == null,
+                        "The crop chunk unloads before the last core is removed"))
+                .thenExecute(() -> level.removeBlock(core, false))
+                .thenIdle(40)
+                .thenExecute(() -> {
+                    for (int chunkX : forced) level.setChunkForced(chunkX, core.getZ() >> 4, true);
+                })
+                .thenIdle(40)
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target) == 0, "Removing both cores clears the light"))
+                .thenWaitUntil(() -> test.assertTrue(level.getBrightness(LightLayer.BLOCK, target.west()) == 0, "The neighboring chunk is dark too"))
+                .thenExecute(() -> {
+                    test.assertTrue(level.getBlockState(target).is(Blocks.WHEAT), "The crop stays in place");
+                    for (var pos : path) level.removeBlock(pos.below(), false);
+                    level.removeBlock(target, false);
+                    level.removeBlock(target.below(), false);
+                    for (int chunkX : forced) level.setChunkForced(chunkX, core.getZ() >> 4, false);
+                })
+                .thenSucceed();
     }
 
     private static void spaceScannerMount(GameTestHelper test) {

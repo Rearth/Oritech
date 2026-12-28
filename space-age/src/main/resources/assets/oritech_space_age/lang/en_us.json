@@ -359,6 +359,7 @@
   "screen.oritech_space_age.scan.energy_available": "Local RF at action start: %s RF",
   "screen.oritech_space_age.scan.scanners": "Scanners attached: %s",
   "screen.oritech_space_age.scan.energy_help": "Available RF comes from attached segments with scanners. Earth surveys use more RF at larger radii.",
+  "tooltip.oritech_space_age.stellar_core": "64 radius light emitter, redstone toggleable",
   "tooltip.oritech_space_age.mission_card.empty": "Empty mission card",
   "tooltip.oritech_space_age.mission_card.saved": "Mission saved",
   "tooltip.oritech_space_age.mission_card.summary": "%s steps across %s branches",
