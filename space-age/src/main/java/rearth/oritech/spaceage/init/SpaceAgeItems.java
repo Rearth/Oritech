@@ -2,6 +2,7 @@ package rearth.oritech.spaceage.init;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.item.equipment.ArmorType;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
@@ -16,6 +17,7 @@ import rearth.oritech.spaceage.block.robot_arm.ActionCardItem;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmItem;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyItem;
 import rearth.oritech.spaceage.block.vacuum_crafter.IndustrialProcessorItem;
+import rearth.oritech.spaceage.item.AstralArmorItem;
 import rearth.oritech.spaceage.item.MissionCardItem;
 import rearth.oritech.util.RegistryReflectionUtil;
 
@@ -29,10 +31,20 @@ public final class SpaceAgeItems {
     public static final DeferredItem<Item> ACTION_CARD = ITEMS.registerItem("action_card", ActionCardItem::new, () -> new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> MOON_DUST = ITEMS.registerSimpleItem("moon_dust");
 
+    public static final DeferredItem<AstralArmorItem> ASTRAL_HELMET = astralArmor(ArmorType.HELMET);
+    public static final DeferredItem<AstralArmorItem> ASTRAL_CHESTPLATE = astralArmor(ArmorType.CHESTPLATE);
+    public static final DeferredItem<AstralArmorItem> ASTRAL_LEGGINGS = astralArmor(ArmorType.LEGGINGS);
+    public static final DeferredItem<AstralArmorItem> ASTRAL_BOOTS = astralArmor(ArmorType.BOOTS);
+
     public static final DeferredItem<SpawnEggItem> ALIEN_DEITY_SPAWN_EGG =
             ITEMS.registerItem("alien_deity_spawn_egg", properties -> new SpawnEggItem(properties.spawnEgg(SpaceAgeEntityTypes.ALIEN_DEITY.get())));
 
     private SpaceAgeItems() {
+    }
+
+    private static DeferredItem<AstralArmorItem> astralArmor(ArmorType type) {
+
+        return ITEMS.registerItem("astral_" + type.getName(), properties -> new AstralArmorItem(type, properties));
     }
 
     @SuppressWarnings("unchecked")

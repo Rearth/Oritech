@@ -6,12 +6,15 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.data.recipes.RecipeCategory;
 import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.data.recipes.SmithingTransformRecipeBuilder;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.registries.DeferredItem;
 import rearth.oritech.datagen.builders.AssemblerRecipeBuilder;
 import rearth.oritech.datagen.builders.AtomicForgeRecipeBuilder;
 import rearth.oritech.datagen.builders.CentrifugeFluidRecipeBuilder;
@@ -29,6 +32,7 @@ import rearth.oritech.init.ToolsContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
+import rearth.oritech.spaceage.item.AstralArmorItem;
 import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.BlockIngredient;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe.Effect;
@@ -429,6 +433,20 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         new AtomicForgeRecipeBuilder(registries).input(ItemContent.HEISENBERG_COMPENSATOR)
                 .input(ItemContent.OVERCHARGED_CRYSTAL).input(SpaceAgeBlocks.STELLAR_CORE)
                 .result(ItemContent.PROMETHEUM_INGOT).time(240).export(output, "prometheum", OritechSpaceAge.MOD_ID);
+
+        astralUpgrade(Items.NETHERITE_HELMET, SpaceAgeItems.ASTRAL_HELMET);
+        astralUpgrade(Items.NETHERITE_CHESTPLATE, SpaceAgeItems.ASTRAL_CHESTPLATE);
+        astralUpgrade(Items.NETHERITE_LEGGINGS, SpaceAgeItems.ASTRAL_LEGGINGS);
+        astralUpgrade(Items.NETHERITE_BOOTS, SpaceAgeItems.ASTRAL_BOOTS);
+    }
+
+    private void astralUpgrade(Item base, DeferredItem<AstralArmorItem> result) {
+
+        // Astral Fibre serves as the template so smithing keeps the player's enchantments.
+        SmithingTransformRecipeBuilder.smithing(Ingredient.of(SpaceAgeBlocks.ASTRAL_FIBRE), Ingredient.of(base),
+                        Ingredient.of(ItemContent.PROMETHEUM_INGOT), RecipeCategory.COMBAT, result.get())
+                .unlocks("has_prometheum", has(ItemContent.PROMETHEUM_INGOT))
+                .save(output, ResourceKey.create(Registries.RECIPE, result.getId()));
     }
 
     private void addDisplayBlocks() {

@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_prometheum": {
+      "conditions": {
+        "items": [
+          {
+            "items": "oritech:prometheum_ingot"
+          }
+        ]
+      },
+      "trigger": "minecraft:inventory_changed"
+    },
+    "has_the_recipe": {
+      "conditions": {
+        "recipe": "oritech_space_age:astral_boots"
+      },
+      "trigger": "minecraft:recipe_unlocked"
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_prometheum"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "oritech_space_age:astral_boots"
+    ]
+  }
+}

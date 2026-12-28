@@ -1,0 +1,9 @@
+{
+  "type": "minecraft:smithing_transform",
+  "addition": "oritech:prometheum_ingot",
+  "base": "minecraft:netherite_boots",
+  "result": {
+    "id": "oritech_space_age:astral_boots"
+  },
+  "template": "oritech_space_age:astral_fibre"
+}

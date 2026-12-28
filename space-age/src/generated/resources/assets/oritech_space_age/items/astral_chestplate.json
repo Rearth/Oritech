@@ -1,0 +1,10 @@
+{
+  "model": {
+    "type": "neoforge:trimmed_armor",
+    "base_model": {
+      "type": "minecraft:model",
+      "model": "oritech_space_age:item/astral_chestplate"
+    },
+    "base_trim_texture": "minecraft:trims/items/chestplate_trim"
+  }
+}

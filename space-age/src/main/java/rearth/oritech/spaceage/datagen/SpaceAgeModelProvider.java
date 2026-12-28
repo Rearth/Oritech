@@ -14,6 +14,8 @@ import net.minecraft.client.data.models.model.TexturedModel;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.data.PackOutput;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -115,9 +117,19 @@ public class SpaceAgeModelProvider extends ModelProvider {
         items.itemModelOutput.accept(core.asItem(),
                 ItemModelUtils.specialModel(ModelLocationUtils.getModelLocation(core.asItem()), new GeckolibItemSpecialRenderer.Unbaked()));
         items.generateFlatItem(SpaceAgeItems.MOON_DUST.get(), ModelTemplates.FLAT_ITEM);
+        astralArmor(items, SpaceAgeItems.ASTRAL_HELMET.get(), ItemModelGenerators.TRIM_PREFIX_HELMET);
+        astralArmor(items, SpaceAgeItems.ASTRAL_CHESTPLATE.get(), ItemModelGenerators.TRIM_PREFIX_CHESTPLATE);
+        astralArmor(items, SpaceAgeItems.ASTRAL_LEGGINGS.get(), ItemModelGenerators.TRIM_PREFIX_LEGGINGS);
+        astralArmor(items, SpaceAgeItems.ASTRAL_BOOTS.get(), ItemModelGenerators.TRIM_PREFIX_BOOTS);
         createCustomModelBlock(blocks, SpaceAgeBlocks.CRYSTAL_GLASS.get());
         items.itemModelOutput.accept(SpaceAgeItems.MISSION_CARD.get(),
                 ItemModelUtils.plainModel(OritechSpaceAge.id("item/mission_card")));
+    }
+
+    private static void astralArmor(ItemModelGenerators items, Item armor, Identifier trim) {
+
+        var model = items.createFlatItemModel(armor, ModelTemplates.FLAT_ITEM);
+        items.generateDynamicTrimmableItem(armor, model, trim);
     }
 
     private static void registerWorkshopModels(BlockModelGenerators blocks, ItemModelGenerators items) {
