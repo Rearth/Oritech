@@ -529,7 +529,7 @@
   "tooltip.oritech.enderic_laser.addon_hunter_damage": "有效光束伤害",
   "tooltip.oritech.pump_redstone": "可以被红石信号禁用。",
   "tooltip.oritech.item_pipe.1": "右键切换至提取模式",
-  "tooltip.oritech.item_pipe.2": "仅从首个非空槽位提取。",
+  "tooltip.oritech.item_pipe.2": "存入最近的可用物品栏。",
   "tooltip.oritech.ribbon_pipe.placement": "Runs along walls or floats in midair.",
   "tooltip.oritech.ribbon_pipe.sharing": "Different ribbon pipe types can share a block.",
   "tooltip.oritech.ribbon_pipe.motor": "Use a Motor on an active extractor to boost transfer.",
