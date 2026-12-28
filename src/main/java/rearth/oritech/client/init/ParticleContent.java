@@ -20,7 +20,8 @@ public class ParticleContent {
 
     public enum EffectType {
         HIGHLIGHT_BLOCK, WEED_KILLER, DEBUG_BLOCK, WANDERING_SOUL,
-        LASER_BOOM, CATALYST_CONNECTION, BLACK_HOLE_EMISSION, ACCELERATING, RESONATOR_DIRECTION, RESONATOR_SCAN
+        LASER_BOOM, CATALYST_CONNECTION, BLACK_HOLE_EMISSION, ACCELERATING, RESONATOR_DIRECTION, RESONATOR_SCAN,
+        NUCLEAR_EXPLOSION
     }
 
     public static void HighlightBlock(Level level, Vec3 pos) {
@@ -53,6 +54,12 @@ public class ParticleContent {
 
     public static void BlackHoleEmission(Level level, Vec3 origin, Vec3 target) {
         sendParticle(level, new Payload(EffectType.BLACK_HOLE_EMISSION, origin, target, Vec3.ZERO, 0));
+    }
+
+    public static void nuclearExplosion(ServerLevel level, Vec3 center, int size) {
+        // The cloud is visible well beyond the normal 64-block particle range.
+        PacketDistributor.sendToPlayersNear(level, null, center.x, center.y, center.z, 256,
+                new Payload(EffectType.NUCLEAR_EXPLOSION, center, Vec3.ZERO, Vec3.ZERO, size));
     }
 
     private static void sendParticle(Level level, Payload payload) {

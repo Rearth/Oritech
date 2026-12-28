@@ -44,6 +44,7 @@ import rearth.oritech.client.init.*;
 import rearth.oritech.client.model.PipeCoreModel;
 import rearth.oritech.client.renderers.BlockOutlineRenderer;
 import rearth.oritech.client.renderers.MachineOutlineRenderer;
+import rearth.oritech.client.renderers.NuclearExplosionRenderer;
 import rearth.oritech.client.renderers.OreFinderRenderer;
 import rearth.oritech.client.renderers.PortableTankItemRenderer;
 import rearth.oritech.client.renderers.ResonatorRenderer;
@@ -104,6 +105,10 @@ public final class OritechClient {
         neoEventBus.addListener(PipeMovementRenderer::extract);
         neoEventBus.addListener(PipeMovementRenderer::submit);
         neoEventBus.addListener(PipeMovementRenderer::renderEnergy);
+
+        neoEventBus.addListener(NuclearExplosionRenderer::extract);
+        neoEventBus.addListener(NuclearExplosionRenderer::submit);
+        neoEventBus.addListener(NuclearExplosionRenderer::onLogout);
 
         // zipline cable rendering uses the split-phase extraction/submission render flow
         neoEventBus.addListener(ActiveCableRenderer::onExtractRenderState);

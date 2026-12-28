@@ -23,6 +23,8 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.level.block.BreakBlockEvent;
 import rearth.oritech.block.blocks.reactor.NuclearExplosionBlock;
+import rearth.oritech.client.init.ParticleContent;
+import rearth.oritech.config.OritechConfig;
 import rearth.oritech.init.BlockEntitiesContent;
 import rearth.oritech.init.SoundContent;
 
@@ -56,6 +58,8 @@ public class NuclearExplosionEntity extends BlockEntity implements BlockEntityTi
 
         if (startTime == -1) {
             startTime = level.getGameTime();
+            if (level instanceof ServerLevel serverLevel && !OritechConfig.boringManhattanModules.get())
+                ParticleContent.nuclearExplosion(serverLevel, pos.getCenter(), size);
             explosionSphere(initialRadius + 7, 200, pos);
             level.playSound(null, pos, SoundContent.MANHATTAN_MODULE_EXPLOSION.value(), SoundSource.BLOCKS, 30f, 1f);
         }

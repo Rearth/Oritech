@@ -11,6 +11,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import rearth.oritech.client.init.ParticleContent.EffectType;
 import rearth.oritech.client.init.ParticleContent.ParticleBatchPayload;
 import rearth.oritech.client.init.ParticleContent.Payload;
+import rearth.oritech.client.renderers.NuclearExplosionRenderer;
 import rearth.oritech.client.renderers.ResonatorRenderer;
 
 import java.util.concurrent.CompletableFuture;
@@ -51,6 +52,7 @@ public final class ClientParticleEffects {
         if (OritechClientConfig.visualEffects.get() == OritechClientConfig.VisualEffects.NONE) return;
         var type = EffectType.values()[payload.effectId()];
         switch (type) {
+            case NUCLEAR_EXPLOSION -> NuclearExplosionRenderer.start(level, payload.pos(), payload.extraInt());
             case RESONATOR_DIRECTION ->
                     ResonatorRenderer.start(payload.pos(), payload.data1(), payload.extraInt(), (float) payload.data2().x, (float) payload.data2().y, false);
             case RESONATOR_SCAN ->
