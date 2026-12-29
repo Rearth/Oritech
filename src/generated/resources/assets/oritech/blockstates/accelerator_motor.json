@@ -1,18 +1,33 @@
 {
   "variants": {
-    "facing=east": {
+    "facing=east,moderated=false": {
       "model": "oritech:block/accelerator_motor",
       "y": 90
     },
-    "facing=north": {
+    "facing=east,moderated=true": {
+      "model": "oritech:block/accelerator_motor_moderated",
+      "y": 90
+    },
+    "facing=north,moderated=false": {
       "model": "oritech:block/accelerator_motor"
     },
-    "facing=south": {
+    "facing=north,moderated=true": {
+      "model": "oritech:block/accelerator_motor_moderated"
+    },
+    "facing=south,moderated=false": {
       "model": "oritech:block/accelerator_motor",
       "y": 180
     },
-    "facing=west": {
+    "facing=south,moderated=true": {
+      "model": "oritech:block/accelerator_motor_moderated",
+      "y": 180
+    },
+    "facing=west,moderated=false": {
       "model": "oritech:block/accelerator_motor",
+      "y": 270
+    },
+    "facing=west,moderated=true": {
+      "model": "oritech:block/accelerator_motor_moderated",
       "y": 270
     }
   }

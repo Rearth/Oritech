@@ -73,8 +73,8 @@ A particle can also exit if the next guide is missing or out of range.
 Entities hit by the particle take damage based on the particle's speed. When exiting the guided path, it also harms entities in its path
 and destroys blocks until momentum is depleted. When two particles collide, they can create new items.
 
-Passing through an accelerator motor speeds up the particle by 1 m/s, requiring the motor to be powered.
-The power requirement increases with speed. Each time a motor speeds up a particle, it consumes the particle's current speed * 10 RF.
+A powered [accelerator motor](@oritech:accelerator_motor) adds 1 m/s per pass. Place a moderator directly underneath to increase the speed gain up to 250 m/s with a block of Duratium.
+At default settings a pass costs **incoming speed × 10 × speed gain** RF. A motor that cannot pay the full cost lets the particle pass without accelerating it.
 Both particle motors and sensors can be used as straight guides.
 
 ---
@@ -131,8 +131,10 @@ A particle's speed can be measured with a particle sensor. A comparator can then
 
 ## Accelerator Design
 
-Particle accelerators can be built in various ways, depending on their goals. A straight line of motors can shoot particles at something,
-but higher speeds are more efficiently reached with a circular design. Very large rings might be needed to reach certain elements. Slow particles require guide rings to be close together,
+For a straight accelerator, start with the usual guide ring and line up powered motors along the launch direction.
+Four motors with Duratium blocks underneath take a particle from 1 to 1,001 m/s in a single run. The last motor boosts the particle even when there is no further guide.
+
+A circular design lets particles reuse the same motors. Very large rings might be needed to reach certain elements. Slow particles require guide rings to be close together,
 so starting in a small ring and then using redstone to move to a larger ring often makes sense.
 
 Multiple ring stages might be necessary for some cases.

@@ -103,6 +103,7 @@ public final class OritechJeiPlugin implements IModPlugin {
                 new ContainerSlotAssignment(0, 1, 1, 0)
         ));
         registration.addRecipeCategories(new OritechJeiParticleCollisionRecipe(guiHelper));
+        registration.addRecipeCategories(new OritechJeiAcceleratorModerator(guiHelper));
         registration.addRecipeCategories(new OritechJeiLaserRecipe(guiHelper));
         registration.addRecipeCategories(new OritechJeiAtomicForgeRecipe(guiHelper));
         registration.addRecipeCategories(new OritechJeiBedrockExtractorRecipe(guiHelper));
@@ -142,6 +143,7 @@ public final class OritechJeiPlugin implements IModPlugin {
         registerRecipes(registration, OritechJeiRecipeTypes.STEAM_ENGINE, RecipeContent.STEAM_ENGINE);
 
         registerRecipes(registration, OritechJeiRecipeTypes.PARTICLE_COLLISION, RecipeContent.PARTICLE_COLLISION);
+        registration.addRecipes(OritechJeiRecipeTypes.ACCELERATOR_MODERATOR, OritechJeiAcceleratorModerator.recipes());
         registerRecipes(registration, OritechJeiRecipeTypes.LASER, RecipeContent.LASER);
         registerRecipes(registration, OritechJeiRecipeTypes.BEDROCK_EXTRACTOR, RecipeContent.BEDROCK_EXTRACTOR);
         registerRecipes(registration, OritechJeiRecipeTypes.REACTOR, RecipeContent.REACTOR);
@@ -225,6 +227,7 @@ public final class OritechJeiPlugin implements IModPlugin {
 
         registerCraftingStations(registration, OritechJeiRecipeTypes.PARTICLE_COLLISION,
                 BlockContent.PARTICLE_ACCELERATOR.get());
+        registration.addCraftingStation(OritechJeiRecipeTypes.ACCELERATOR_MODERATOR, BlockContent.ACCELERATOR_MOTOR.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.LASER, BlockContent.ENDERIC_LASER.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.BEDROCK_EXTRACTOR,
                 BlockContent.BEDROCK_EXTRACTOR.get());

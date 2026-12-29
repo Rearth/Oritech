@@ -3,13 +3,16 @@ title: Accelerator Motor
 id: oritech:accelerator_motor
 type: block
 custom:
-    RF Capacity: "5,000,000"
+    Base RF Capacity: "5,000,000"
 ---
 
-Passing through an accelerator motor speeds up the particle by 1 m/s, as long as the motor is powered.
+A powered motor adds 1 m/s each time a particle passes through. Place a **moderator** directly underneath the motor to increase that speed gain. The coils turn turquoise when the motor recognizes the block.
 
-The power requirement increases with speed. Each time a motor speeds up a particle, it consumes the particle's
-current speed * 10 RF.
+For example, a block of iron adds 3 m/s per pass. A block of Duratium adds 250 m/s. Check **Accelerator Moderators** in JEI for the full list.
+
+The RF buffer and power cost scale with the speed gain. At default settings, each pass costs **incoming speed × 10 × speed gain** RF. A motor above Duratium needs 250,000 RF to accelerate a particle from 100 to 350 m/s. If the buffer holds too little RF, the particle passes through at its original speed and the motor spends nothing.
+
+Removing or downgrading the moderator discards stored RF above the new capacity.
 
 Motors can be used as straight guides in the accelerator path.
 

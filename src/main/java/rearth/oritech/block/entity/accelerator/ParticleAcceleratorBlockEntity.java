@@ -392,28 +392,6 @@ public class ParticleAcceleratorBlockEntity extends BlockEntity implements Block
         level.setBlockAndUpdate(checkPos, BlockContent.BLACK_HOLE.get().defaultBlockState());
     }
 
-    public void handleParticleMotorInteraction(BlockPos motorBlock) {
-
-        var entity = level.getBlockEntity(motorBlock);
-        if (!(entity instanceof AcceleratorMotorBlockEntity motorEntity)) return;
-
-        var storage = motorEntity.getEnergyLookup(null);
-        var availableEnergy = storage.getAmountAsLong();
-
-        var speed = particle.velocity;
-        var cost = speed * OritechConfig.accelerationRFCost.get();
-        if (availableEnergy < cost) return;
-
-        try (var transaction = Transaction.openRoot()) {
-            var extracted = storage.extract((int) cost, transaction);
-            if (extracted <= 0) return;
-            transaction.commit();
-        }
-
-        particle.velocity += 1;
-
-    }
-
     @Override
     public ResourceHandler<ItemResource> getItemLookup(@Nullable Direction direction) {
         return inventory.getExternalAccess();

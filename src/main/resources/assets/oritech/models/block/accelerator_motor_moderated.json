@@ -1,0 +1,6 @@
+{
+  "parent": "oritech:block/accelerator_motor",
+  "textures": {
+    "coil": "oritech:block/accelerator_motor_moderated"
+  }
+}

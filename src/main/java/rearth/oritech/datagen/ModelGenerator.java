@@ -31,6 +31,7 @@ import net.neoforged.neoforge.client.model.generators.template.ExtendedModelTemp
 import net.neoforged.neoforge.common.util.TransformationHelper.TransformOrigin;
 import net.neoforged.neoforge.registries.DeferredItem;
 import rearth.oritech.Oritech;
+import rearth.oritech.block.blocks.accelerator.AcceleratorMotorBlock;
 import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.FluidContent;
@@ -325,7 +326,12 @@ public class ModelGenerator extends ModelProvider {
 
         // particle accelerator
         createNonTemplateModelBlock(BlockContent.ACCELERATOR_RING.get(), generator);
-        createNonTemplateHorizontalBlock(BlockContent.ACCELERATOR_MOTOR.get(), generator);
+        var motor = BlockContent.ACCELERATOR_MOTOR.get();
+        generator.blockStateOutput.accept(MultiVariantGenerator.dispatch(motor)
+                .with(createBooleanModelDispatch(AcceleratorMotorBlock.MODERATED,
+                        plainVariant(ModelLocationUtils.getModelLocation(motor, "_moderated")),
+                        plainVariant(ModelLocationUtils.getModelLocation(motor))))
+                .with(ROTATION_HORIZONTAL_FACING));
         createNonTemplateHorizontalBlock(BlockContent.PARTICLE_ACCELERATOR.get(), generator);
         createNonTemplateHorizontalBlock(BlockContent.ACCELERATOR_SENSOR.get(), generator);
         createNonTemplateModelBlock(BlockContent.BLACK_HOLE.get(), generator);

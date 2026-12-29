@@ -9,9 +9,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.TooltipProvider;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.redstone.Orientation;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
@@ -22,8 +27,24 @@ import java.util.function.Consumer;
 
 public class AcceleratorMotorBlock extends AcceleratorPassthroughBlock implements EntityBlock, TooltipProvider {
 
+    public static final BooleanProperty MODERATED = BooleanProperty.create("moderated");
+
     public AcceleratorMotorBlock(Properties settings) {
         super(settings);
+        registerDefaultState(defaultBlockState().setValue(MODERATED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
+        builder.add(MODERATED);
+    }
+
+    @Override
+    protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, @Nullable Orientation orientation, boolean movedByPiston) {
+        if (!level.isClientSide() && level.getBlockEntity(pos) instanceof AcceleratorMotorBlockEntity motor) {
+            motor.refreshModerator();
+        }
     }
 
     @Override

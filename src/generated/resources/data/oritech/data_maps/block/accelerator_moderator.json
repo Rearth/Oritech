@@ -1,0 +1,16 @@
+{
+  "values": {
+    "minecraft:copper_block": 2,
+    "minecraft:gold_block": 5,
+    "minecraft:iron_block": 3,
+    "minecraft:netherite_block": 40,
+    "minecraft:waxed_copper_block": 2,
+    "oritech:adamant": 50,
+    "oritech:biosteel": 20,
+    "oritech:duratium": 250,
+    "oritech:electrum": 10,
+    "oritech:nickel": 4,
+    "oritech:platinum": 15,
+    "oritech:steel": 8
+  }
+}

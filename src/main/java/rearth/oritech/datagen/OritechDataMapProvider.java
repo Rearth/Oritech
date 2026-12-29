@@ -27,6 +27,20 @@ public class OritechDataMapProvider extends DataMapProvider {
 
     @Override
     protected void gather(HolderLookup.Provider provider) {
+        var moderators = builder(DataMapContent.ACCELERATOR_MODERATOR);
+        moderators.add(Blocks.COPPER_BLOCK.builtInRegistryHolder(), 2, false);
+        moderators.add(Blocks.WAXED_COPPER_BLOCK.builtInRegistryHolder(), 2, false);
+        moderators.add(Blocks.IRON_BLOCK.builtInRegistryHolder(), 3, false);
+        moderators.add(BlockContent.NICKEL.getId(), 4, false);
+        moderators.add(Blocks.GOLD_BLOCK.builtInRegistryHolder(), 5, false);
+        moderators.add(BlockContent.STEEL.getId(), 8, false);
+        moderators.add(BlockContent.ELECTRUM.getId(), 10, false);
+        moderators.add(BlockContent.PLATINUM.getId(), 15, false);
+        moderators.add(BlockContent.BIOSTEEL.getId(), 20, false);
+        moderators.add(Blocks.NETHERITE_BLOCK.builtInRegistryHolder(), 40, false);
+        moderators.add(BlockContent.ADAMANT.getId(), 50, false);
+        moderators.add(BlockContent.DURATIUM.getId(), 250, false);
+
         var crops = builder(DataMapContent.DESTROYER_CROP_HEIGHT);
         crops.add(Blocks.BAMBOO.builtInRegistryHolder(), new DestroyerCrop(2, Optional.empty()), false);
         crops.add(Blocks.CACTUS.builtInRegistryHolder(), new DestroyerCrop(3, Optional.empty()), false);

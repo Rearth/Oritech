@@ -90,6 +90,12 @@ public class AcceleratorParticleLogic {
                 // calculate next gate direction
                 var reachedGate = particle.nextGate;
                 var nextDirection = getGateExitDirection(particle.lastGate, particle.nextGate);
+                // A motor also boosts the final shot and can put the next gate within reach.
+                var gateBlock = getCachedGate(reachedGate).getBlock();
+                if (gateBlock == BlockContent.ACCELERATOR_MOTOR.get() && level.getBlockEntity(reachedGate) instanceof AcceleratorMotorBlockEntity motor) {
+                    particle.velocity = motor.accelerate(particle.velocity);
+                }
+
                 // try find next valid gate
                 var nextGate = findNextGateCached(reachedGate, nextDirection, particle.velocity);
 
@@ -125,11 +131,7 @@ public class AcceleratorParticleLogic {
                     particle.lastBendDistance = 0;
                 }
 
-                // handle gate interaction (e.g. motor or sensor)
-                var gateBlock = getCachedGate(reachedGate).getBlock();
-                if (gateBlock.equals(BlockContent.ACCELERATOR_MOTOR.get())) {
-                    entity.handleParticleMotorInteraction(reachedGate);
-                } else if (gateBlock.equals(BlockContent.ACCELERATOR_SENSOR.get()) && level.getBlockEntity(reachedGate) instanceof AcceleratorSensorBlockEntity sensorEntity) {
+                if (gateBlock == BlockContent.ACCELERATOR_SENSOR.get() && level.getBlockEntity(reachedGate) instanceof AcceleratorSensorBlockEntity sensorEntity) {
                     sensorEntity.measureParticle(particle);
                 }
 
@@ -274,14 +276,7 @@ public class AcceleratorParticleLogic {
         var incomingDir = new Vec3i(Math.clamp(incomingPath.getX(), -1, 1), 0, Math.clamp(incomingPath.getZ(), -1, 1));
 
         var targetState = getCachedGate(nextGate);
-        var targetBlock = targetState.getBlock();
-
-        // go straight through motors and sensors
-        if (targetBlock.equals(BlockContent.ACCELERATOR_MOTOR.get()) || targetBlock.equals(BlockContent.ACCELERATOR_SENSOR.get()))
-            return incomingDir;
-
-        // if the target gate has just been destroyed
-        if (!targetBlock.equals(BlockContent.ACCELERATOR_RING.get())) return incomingDir;
+        if (!targetState.is(BlockContent.ACCELERATOR_RING.get())) return incomingDir;
 
         var targetFacing = targetState.getValue(BlockStateProperties.HORIZONTAL_FACING);
         var targetBent = targetState.getValue(AcceleratorRingBlock.BENT);
