@@ -11,7 +11,7 @@
       "entries": [
         {
           "type": "minecraft:item",
-          "name": "oritech_space_age:ion_booster_rocket"
+          "name": "oritech:ion_thruster"
         }
       ],
       "rolls": 1.0

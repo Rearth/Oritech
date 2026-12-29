@@ -89,7 +89,7 @@ public record RocketHardware(int basic, int ion, int scanners, int antennas, int
 
     public double fuelCost(double seconds) {
 
-        return seconds * SpaceBalance.CHEMICAL_FUEL_PER_SECOND * (basic + 3 * elite);
+        return seconds * SpaceBalance.CHEMICAL_FUEL_PER_SECOND * (basic + SpaceBalance.ELITE_FUEL_MULTIPLIER * elite);
     }
 
     public double rfCost(double seconds) {

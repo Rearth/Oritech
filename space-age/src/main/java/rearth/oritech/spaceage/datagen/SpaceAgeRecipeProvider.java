@@ -208,16 +208,6 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .define('m', ItemContent.MOTOR)
                 .unlockedBy("has_flux_gate", has(ItemContent.FLUX_GATE))
                 .save(output);
-
-        shaped(RecipeCategory.MISC, SpaceAgeBlocks.ION_BOOSTER_ROCKET)
-                .pattern("ded")
-                .pattern("ete")
-                .pattern("ded")
-                .define('d', ItemContent.DURATIUM_INGOT)
-                .define('e', ItemContent.ION_THRUSTER)
-                .define('t', SpaceAgeBlocks.BASIC_BOOSTER_ROCKET)
-                .unlockedBy("has_basic_booster_rocket", has(SpaceAgeBlocks.BASIC_BOOSTER_ROCKET))
-                .save(output);
     }
 
     private void addLunarProcessing() {
@@ -428,7 +418,7 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .pattern("fsf").pattern("cec").pattern("pip")
                 .define('f', SpaceAgeBlocks.ASTRAL_FIBRE).define('p', BlockContent.CARBON_PLATING).define('s', BlockContent.SUPERCONDUCTOR)
                 .define('c', ItemContent.ADVANCED_COMPUTING_ENGINE).define('e', SpaceAgeBlocks.ELITE_BOOSTER_ROCKET)
-                .define('i', SpaceAgeBlocks.ION_BOOSTER_ROCKET)
+                .define('i', ItemContent.ION_THRUSTER)
                 .unlockedBy("has_astral_fibre", has(SpaceAgeBlocks.ASTRAL_FIBRE)).save(output);
         new AtomicForgeRecipeBuilder(registries).input(ItemContent.HEISENBERG_COMPENSATOR)
                 .input(ItemContent.OVERCHARGED_CRYSTAL).input(SpaceAgeBlocks.STELLAR_CORE)

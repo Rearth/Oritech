@@ -1,4 +1,5 @@
-// 26.1.2	2026-12-28T10:37:33.3085722	Model Definitions - oritech_space_age
+// 26.1.2	2026-12-29T16:30:01.7078706	Model Definitions - oritech_space_age
+9a80121097c518cf842ab95cfb087a569231c053 assets/oritech/items/ion_thruster.json
 597577c6775e192082d288d25e76f533b8c213d4 assets/oritech_space_age/blockstates/antenna.json
 84513150db63c4eeed32a416e1b18828a8cb84de assets/oritech_space_age/blockstates/asteroid_1.json
 0f11287d0cd41a8d8fad37660581672bab69775e assets/oritech_space_age/blockstates/asteroid_2.json
@@ -88,7 +89,6 @@ a29c18fd5dfd2e38f67754963851d6eabc767ab8 assets/oritech_space_age/items/gallery_
 99c58baf335b498cd7824cb4b920f1a332923813 assets/oritech_space_age/items/holo_controller.json
 40db91e3cdf5f8a18a37dadc72f811abd666c065 assets/oritech_space_age/items/holo_screen.json
 aa4e6b96b433c21ca3576f4f24c911cb4395b7d3 assets/oritech_space_age/items/industrial_vacuum_processor.json
-9a80121097c518cf842ab95cfb087a569231c053 assets/oritech_space_age/items/ion_booster_rocket.json
 215f0ef7307dc2a020064133481e63600c3530d4 assets/oritech_space_age/items/launch_ramp.json
 474317360aeae0d4d9080bff761d3e14673c0cd8 assets/oritech_space_age/items/lunar_bricks.json
 272d02a2479d3abac2710fb3da1b9195a4354410 assets/oritech_space_age/items/lunar_panel.json

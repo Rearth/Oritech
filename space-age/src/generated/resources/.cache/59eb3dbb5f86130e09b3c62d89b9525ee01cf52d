@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-27T16:42:33.9687915	Loot Tables
+// 26.1.2	2026-12-29T16:30:01.7108689	Loot Tables
 9cf3d538ff6d3f953de005ec955951ce7025392f data/oritech_space_age/loot_table/blocks/antenna.json
 7d5f0ef336c7df8eeea3125c846445c679dc39f3 data/oritech_space_age/loot_table/blocks/asteroid_1.json
 9857858861d3a43003daed63297fc864fcee5d70 data/oritech_space_age/loot_table/blocks/asteroid_2.json
@@ -16,7 +16,7 @@ e088e9c74f3d5b869445b6bc90d3621be5064a5c data/oritech_space_age/loot_table/block
 3d1646df2feafabdd89ce970e8f16912f99ecb3e data/oritech_space_age/loot_table/blocks/holo_controller.json
 91b5beb7eb3732c41b654bbd00bc6886809a2fda data/oritech_space_age/loot_table/blocks/holo_screen.json
 545de74c7af7c4ebb810a2a984ce38e2d7b372a2 data/oritech_space_age/loot_table/blocks/industrial_vacuum_processor.json
-66b879b15718bdc57faf4a41c72d14d8f34e5513 data/oritech_space_age/loot_table/blocks/ion_booster_rocket.json
+a6170e1b4b439da40041a774ab2bc5703a2f3aea data/oritech_space_age/loot_table/blocks/ion_booster_rocket.json
 3ee984f17f7ae558d6d529ccad47e2f16c6e0815 data/oritech_space_age/loot_table/blocks/launch_ramp.json
 715c19b9481ff9a840489171ecdb2d649820e6b0 data/oritech_space_age/loot_table/blocks/lunar_bricks.json
 41452bb99fdc8feb8815dbedd07c3d3241c94dec data/oritech_space_age/loot_table/blocks/lunar_panel.json

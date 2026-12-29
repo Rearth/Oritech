@@ -30,6 +30,7 @@ import rearth.oritech.spaceage.client.robot_arm.RobotWorkArea;
 import rearth.oritech.spaceage.client.rocket.ExhaustParticle;
 import rearth.oritech.spaceage.client.rocket.RocketClientController;
 import rearth.oritech.spaceage.client.rocket.RocketEffects;
+import rearth.oritech.spaceage.client.rocket.RocketPartTooltips;
 import rearth.oritech.spaceage.client.rocket.RocketRenderer;
 import rearth.oritech.spaceage.client.StellarCoreRenderer;
 import rearth.oritech.spaceage.client.rocket.ThrusterRenderer;
@@ -61,26 +62,13 @@ public final class OritechSpaceAgeClient {
         NeoForge.EVENT_BUS.addListener((ItemTooltipEvent event) -> {
             if (event.getItemStack().getItem() instanceof BlockItem item) {
                 var block = item.getBlock();
-                if (block == SpaceAgeBlocks.VACUUM_CRAFTER.get() || block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get()) {
-                    var industrial = block == SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get();
-                    event.getToolTip().add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial" : "tooltip.oritech_space_age.basic"));
-                    event.getToolTip().add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial_cells" : "screen.oritech_space_age.pair.faces"));
-                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.zero_g"));
-                } else if (block == SpaceAgeBlocks.CARGO.get()) {
-                    event.getToolTip().add(Component.translatable("screen.oritech_space_age.pair.faces"));
-                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.cargo"));
-                } else if (block == SpaceAgeBlocks.LUNAR_REGOLITH.get())
+                RocketPartTooltips.append(block, event.getToolTip());
+                if (block == SpaceAgeBlocks.LUNAR_REGOLITH.get())
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.lunar_regolith"));
                 else if (block == SpaceAgeBlocks.VOID_REGOLITH.get())
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.void_regolith"));
                 else if (block == SpaceAgeBlocks.CRYSTAL_GLASS.get() || block == SpaceAgeBlocks.STELLAR_GEMS.get())
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.stellar_growth"));
-                else if (block == SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get())
-                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.exotic"));
-                else if (block == SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get())
-                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.elite"));
-                else if (block == SpaceAgeBlocks.ION_BOOSTER_ROCKET.get())
-                    event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.ion"));
                 var dense = DenseOres.family(BuiltInRegistries.BLOCK.getKey(item.getBlock()));
                 if (dense != null) {
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.superdense_yield", new ItemStack(dense.output()).getHoverName()));
@@ -90,10 +78,6 @@ public final class OritechSpaceAgeClient {
                 if (quality != null && quality > 0)
                     event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.aperture_glass",
                             String.format(Locale.ROOT, "%.2f", quality), TooltipHelper.getEnergyText((long) (quality * SpaceBalance.BEAM_RF_PER_GLASS))));
-            }
-            if (event.getItemStack().is(SpaceAgeBlocks.BEAM_APERTURE.get().asItem())) {
-                event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.beam_aperture.structure"));
-                event.getToolTip().add(Component.translatable("tooltip.oritech_space_age.beam_aperture.operation"));
             }
         });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> FleetViewPreferences.clearWorld());

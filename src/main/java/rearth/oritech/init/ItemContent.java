@@ -1,6 +1,8 @@
 package rearth.oritech.init;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.food.FoodProperties;
@@ -20,7 +22,6 @@ import rearth.oritech.block.logistics.PipeCore.PipeKind;
 import rearth.oritech.block.logistics.PipeCoreBlockItem;
 import rearth.oritech.item.SchrodingersSafeItem;
 import rearth.oritech.item.other.*;
-import rearth.oritech.item.other.DroneVehicleItem;
 import rearth.oritech.item.tools.LaserTargetDesignator;
 import rearth.oritech.item.tools.ResonatorItem;
 import rearth.oritech.item.tools.WeedKiller;
@@ -164,7 +165,6 @@ public class ItemContent {
     public static final DeferredItem<Item> PLASTIC_SHEET = ITEMS.registerSimpleItem("plastic_sheet");
     public static final DeferredItem<Item> PROCESSING_UNIT = ITEMS.registerSimpleItem("processing_unit");
     public static final DeferredItem<Item> REINFORCED_CARBON_SHEET = ITEMS.registerSimpleItem("reinforced_carbon_sheet");
-    public static final DeferredItem<Item> ION_THRUSTER = ITEMS.registerSimpleItem("ion_thruster");
     public static final DeferredItem<Item> ADVANCED_COMPUTING_ENGINE = ITEMS.registerSimpleItem("advanced_computing_engine");
     public static final DeferredItem<Item> SILICON_WAFER = ITEMS.registerSimpleItem("silicon_wafer");
     public static final DeferredItem<Item> DUBIOUS_CONTAINER = ITEMS.registerItem("dubious_container", MobCaptureItem::new, props -> props.stacksTo(16));
@@ -178,6 +178,12 @@ public class ItemContent {
     @Compostable(1.0F)
     public static final DeferredItem<Item> PACKED_WHEAT = ITEMS.registerSimpleItem("packed_wheat");
     public static final DeferredItem<Item> QUARTZ_DUST = ITEMS.registerSimpleItem("quartz_dust");
+
+    // block item for the space age block if present
+    public static final DeferredItem<Item> ION_THRUSTER = ITEMS.registerItem("ion_thruster", props -> {
+        var engine = BuiltInRegistries.BLOCK.getOptional(Identifier.parse("oritech_space_age:ion_booster_rocket"));
+        return engine.isPresent() ? new BlockItem(engine.get(), props) : new Item(props);
+    });
 
     @ItemGroupTarget(Groups.MACHINES)
     public static final DeferredItem<Item> SCHRODINGERS_SAFE = ITEMS.registerItem("schrodingers_safe", props -> new SchrodingersSafeItem(props.stacksTo(1)));

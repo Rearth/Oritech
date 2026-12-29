@@ -5,7 +5,7 @@
     "c": "oritech:advanced_computing_engine",
     "e": "oritech_space_age:elite_booster_rocket",
     "f": "oritech_space_age:astral_fibre",
-    "i": "oritech_space_age:ion_booster_rocket",
+    "i": "oritech:ion_thruster",
     "p": "oritech:carbon_plating",
     "s": "oritech:superconductor"
   },

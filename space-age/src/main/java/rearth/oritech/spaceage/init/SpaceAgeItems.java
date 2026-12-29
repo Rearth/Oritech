@@ -54,6 +54,8 @@ public final class SpaceAgeItems {
             if (field.isAnnotationPresent(BlockContent.NoBlockItem.class)) return;
 
             var block = (DeferredBlock<? extends Block>) value;
+            // Oritech's ion thruster already places this block.
+            if (block == SpaceAgeBlocks.ION_BOOSTER_ROCKET) return;
             var name = block.unwrapKey().orElseThrow().identifier().getPath();
             // Each cube-sat holds a whole rocket.
             if (block == SpaceAgeBlocks.CUBE_SAT)
