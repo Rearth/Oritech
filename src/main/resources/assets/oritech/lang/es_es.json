@@ -745,7 +745,7 @@
   "title.oritech.mutations": "Mutations",
   "title.oritech.mutation_options": "Available mutations",
   "title.oritech.mutation_locked": "Mutation locked",
-  "title.oritech.insert_plant": "Place a seed in the top slot to see mutations.",
+  "title.oritech.insert_plant": "Place a plant or seed in the top slot to see mutations.",
   "title.oritech.no_mutations": "No mutations available",
   "button.oritech.mutation_auto": "Automatic",
   "tooltip.oritech.mutation_auto": "Use the mutation that matches the supplied ingredients.",
