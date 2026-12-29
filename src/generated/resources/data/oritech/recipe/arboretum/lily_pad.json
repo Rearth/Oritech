@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:kelp",
+    "minecraft:slime_ball",
+    "minecraft:clay_ball"
+  ],
+  "result": {
+    "id": "minecraft:lily_pad"
+  },
+  "time": 20
+}

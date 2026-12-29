@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:oak_sapling",
+    "minecraft:cocoa_beans",
+    "minecraft:vine",
+    "oritech:biomass"
+  ],
+  "result": {
+    "id": "minecraft:jungle_sapling"
+  },
+  "time": 30
+}

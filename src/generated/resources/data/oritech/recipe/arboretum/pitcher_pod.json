@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "minecraft:slime_ball",
+    "minecraft:prismarine_shard",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:pitcher_pod"
+  },
+  "time": 60
+}

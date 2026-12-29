@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:moss_block",
+    "minecraft:oak_sapling",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:azalea"
+  },
+  "time": 25
+}

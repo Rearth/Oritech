@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:sugar_cane",
+    "minecraft:stick",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:bamboo"
+  },
+  "time": 20
+}

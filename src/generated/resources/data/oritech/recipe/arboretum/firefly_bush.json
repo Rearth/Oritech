@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:tall_grass",
+    "minecraft:glow_ink_sac",
+    "minecraft:honeycomb",
+    "oritech:fluxite"
+  ],
+  "result": {
+    "id": "minecraft:firefly_bush"
+  },
+  "time": 30
+}

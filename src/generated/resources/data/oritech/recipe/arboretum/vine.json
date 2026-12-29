@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:oak_leaves",
+    "minecraft:string",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:vine"
+  },
+  "time": 15
+}

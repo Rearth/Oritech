@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:moss_block",
+    "minecraft:white_dye",
+    "minecraft:resin_clump"
+  ],
+  "result": {
+    "id": "minecraft:pale_moss_block"
+  },
+  "time": 35
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:red_mushroom",
+    "minecraft:crimson_nylium",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:crimson_fungus"
+  },
+  "time": 30
+}

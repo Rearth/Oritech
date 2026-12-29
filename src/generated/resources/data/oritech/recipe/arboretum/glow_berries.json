@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:sweet_berries",
+    "minecraft:glowstone_dust",
+    "minecraft:vine"
+  ],
+  "result": {
+    "id": "minecraft:glow_berries"
+  },
+  "time": 30
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "minecraft:sugar",
+    "minecraft:apple"
+  ],
+  "result": {
+    "id": "minecraft:sweet_berries"
+  },
+  "time": 20
+}

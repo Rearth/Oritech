@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "minecraft:brown_mushroom",
+    "minecraft:sugar",
+    "oritech:starch"
+  ],
+  "result": {
+    "id": "minecraft:cocoa_beans"
+  },
+  "time": 25
+}

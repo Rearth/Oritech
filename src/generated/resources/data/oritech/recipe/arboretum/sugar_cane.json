@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:short_grass",
+    "minecraft:clay_ball",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:sugar_cane"
+  },
+  "time": 20
+}

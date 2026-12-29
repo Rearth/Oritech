@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:brown_mushroom",
+    "minecraft:warped_nylium",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:warped_fungus"
+  },
+  "time": 30
+}

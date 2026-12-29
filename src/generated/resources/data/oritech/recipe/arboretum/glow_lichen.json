@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:vine",
+    "minecraft:glow_ink_sac",
+    "minecraft:bone_meal",
+    "oritech:fluxite"
+  ],
+  "result": {
+    "id": "minecraft:glow_lichen"
+  },
+  "time": 25
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:azalea",
+    "minecraft:pink_dye",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "minecraft:flowering_azalea"
+  },
+  "time": 25
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:vine",
+    "minecraft:dirt",
+    "oritech:husk_fibre"
+  ],
+  "result": {
+    "id": "minecraft:hanging_roots"
+  },
+  "time": 15
+}

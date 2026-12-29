@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "minecraft:blaze_powder",
+    "minecraft:honeycomb",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "minecraft:torchflower_seeds"
+  },
+  "time": 60
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:cactus",
+    "minecraft:pink_dye",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "minecraft:cactus_flower"
+  },
+  "time": 25
+}

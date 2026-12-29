@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:cactus",
+    "minecraft:end_stone",
+    "minecraft:ender_pearl",
+    "oritech:enderic_compound"
+  ],
+  "result": {
+    "id": "minecraft:chorus_flower"
+  },
+  "time": 60
+}

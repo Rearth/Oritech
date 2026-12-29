@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:oak_sapling",
+    "minecraft:pink_petals",
+    "minecraft:honeycomb"
+  ],
+  "result": {
+    "id": "minecraft:cherry_sapling"
+  },
+  "time": 30
+}

@@ -383,15 +383,7 @@ public class RecipeGenerator extends RecipeProvider {
                 .define('p', ItemContent.PROCESSING_UNIT).define('m', ItemContent.MOTOR)
                 .unlockedBy("has_processor", has(ItemContent.PROCESSING_UNIT)).save(output, "oritech:crafting/arboretum");
 
-        // Each outcome has a stable recipe ID for saved locks. The screen groups them by plant.
-        var corn = ItemContent.CORN_TALL.seeds();
-        mutation("corn", Items.WHEAT_SEEDS, corn, 20, ItemContent.BIOMASS, Items.BONE_MEAL);
-        mutation("grass", Items.WHEAT_SEEDS, Blocks.SHORT_GRASS, 13, Blocks.DIRT, Items.MOSS_BLOCK);
-
-        mutation("red_corn", corn, ItemContent.CORN_RED.seeds(), 27, Items.BEETROOT_SEEDS, Items.REDSTONE);
-        mutation("golden_corn", corn, ItemContent.CORN_GOLDEN.seeds(), 40, Items.GOLD_INGOT, Items.GOLDEN_CARROT);
-        mutation("astral_corn", corn, ItemContent.CORN_ASTRAL.seeds(), 67,
-                ItemContent.OVERCHARGED_CRYSTAL, Items.ENDER_PEARL, ItemContent.ENDERIC_COMPOUND);
+        addArboretumMutations();
 
         new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_TALL.ear())
                 .result(ItemContent.STARCH).export(output, "corn_starch");
@@ -410,6 +402,59 @@ public class RecipeGenerator extends RecipeProvider {
     private static RecipeOutput standalone(RecipeOutput output) {
 
         return output.withConditions(new NotCondition(new ModLoadedCondition("oritech_space_age")));
+    }
+
+    private void addArboretumMutations() {
+        // Keep the recipe IDs stable across changes to ingredients. Machines save their lock by ID.
+        var corn = ItemContent.CORN_TALL.seeds();
+        mutation("corn", Items.WHEAT_SEEDS, corn, 20, ItemContent.BIOMASS, Items.BONE_MEAL);
+        mutation("red_corn", corn, ItemContent.CORN_RED.seeds(), 27, Items.BEETROOT_SEEDS, Items.REDSTONE);
+        mutation("golden_corn", corn, ItemContent.CORN_GOLDEN.seeds(), 40, Items.GOLD_INGOT, Items.GOLDEN_CARROT);
+        mutation("astral_corn", corn, ItemContent.CORN_ASTRAL.seeds(), 67,
+                ItemContent.OVERCHARGED_CRYSTAL, Items.ENDER_PEARL, ItemContent.ENDERIC_COMPOUND);
+
+        // Starter plants. Grass leads to both the moss and sugar cane branches.
+        mutation("grass", Items.WHEAT_SEEDS, Items.SHORT_GRASS, 13, Items.DIRT, Items.BONE_MEAL);
+        mutation("sweet_berries", Items.WHEAT_SEEDS, Items.SWEET_BERRIES, 20, Items.SUGAR, Items.APPLE);
+        mutation("cocoa_beans", Items.WHEAT_SEEDS, Items.COCOA_BEANS, 25, Items.BROWN_MUSHROOM, Items.SUGAR, ItemContent.STARCH);
+
+        mutation("moss_block", Items.SHORT_GRASS, Items.MOSS_BLOCK, 15, Items.DIRT, Items.BONE_MEAL);
+        mutation("cactus", Items.SHORT_GRASS, Items.CACTUS, 20, Items.SAND, Items.SLIME_BALL);
+        mutation("sugar_cane", Items.SHORT_GRASS, Items.SUGAR_CANE, 20, Items.CLAY_BALL, Items.BONE_MEAL);
+        mutation("bamboo", Items.SUGAR_CANE, Items.BAMBOO, 20, Items.STICK, Items.BONE_MEAL);
+        mutation("vine", Items.OAK_LEAVES, Items.VINE, 15, Items.STRING, Items.BONE_MEAL);
+
+        // Aquatic plants
+        mutation("kelp", Items.SUGAR_CANE, Items.KELP, 15, ItemContent.BIOMASS, Items.CLAY_BALL);
+        mutation("lily_pad", Items.KELP, Items.LILY_PAD, 20, Items.SLIME_BALL, Items.CLAY_BALL);
+        mutation("sea_pickle", Items.KELP, Items.SEA_PICKLE, 30, Items.GLOWSTONE_DUST, Items.SLIME_BALL, ItemContent.CLAY_CATALYST_BEADS);
+
+        // Lush caves
+        mutation("azalea", Items.MOSS_BLOCK, Items.AZALEA, 25, Items.OAK_SAPLING, Items.BONE_MEAL);
+        mutation("flowering_azalea", Items.AZALEA, Items.FLOWERING_AZALEA, 25, Items.PINK_DYE, Items.HONEYCOMB);
+        mutation("spore_blossom", Items.FLOWERING_AZALEA, Items.SPORE_BLOSSOM, 40, Items.PINK_DYE, Items.SLIME_BALL, Items.BONE_MEAL);
+        mutation("small_dripleaf", Items.MOSS_BLOCK, Items.SMALL_DRIPLEAF, 30, Items.CLAY_BALL, Items.LILY_PAD);
+        mutation("big_dripleaf", Items.LILY_PAD, Items.BIG_DRIPLEAF, 25, Items.BONE_MEAL, Items.VINE);
+
+        mutation("glow_berries", Items.SWEET_BERRIES, Items.GLOW_BERRIES, 30, Items.GLOWSTONE_DUST, Items.VINE);
+        mutation("glow_lichen", Items.VINE, Items.GLOW_LICHEN, 25, Items.GLOW_INK_SAC, Items.BONE_MEAL, ItemContent.FLUXITE);
+        mutation("hanging_roots", Items.VINE, Items.HANGING_ROOTS, 15, Items.DIRT, ItemContent.HUSK_FIBRE);
+
+        // Saplings and biome-specific foliage
+        mutation("mangrove_propagule", Items.OAK_SAPLING, Items.MANGROVE_PROPAGULE, 30, Items.MUD, Items.VINE);
+        mutation("cherry_sapling", Items.OAK_SAPLING, Items.CHERRY_SAPLING, 30, Items.PINK_PETALS, Items.HONEYCOMB);
+        mutation("jungle_sapling", Items.OAK_SAPLING, Items.JUNGLE_SAPLING, 30, Items.COCOA_BEANS, Items.VINE, ItemContent.BIOMASS);
+        mutation("pale_moss_block", Items.MOSS_BLOCK, Items.PALE_MOSS_BLOCK, 35, Items.WHITE_DYE, Items.RESIN_CLUMP);
+        mutation("firefly_bush", Items.TALL_GRASS, Items.FIREFLY_BUSH, 30, Items.GLOW_INK_SAC, Items.HONEYCOMB, ItemContent.FLUXITE);
+        mutation("cactus_flower", Items.CACTUS, Items.CACTUS_FLOWER, 25, Items.PINK_DYE, Items.HONEYCOMB);
+
+        // Ancient plants and dimensional flora
+        mutation("torchflower_seeds", Items.WHEAT_SEEDS, Items.TORCHFLOWER_SEEDS, 60, Items.BLAZE_POWDER, Items.HONEYCOMB, Items.BONE_MEAL);
+        mutation("pitcher_pod", Items.WHEAT_SEEDS, Items.PITCHER_POD, 60, Items.SLIME_BALL, Items.PRISMARINE_SHARD, Items.BONE_MEAL);
+        mutation("nether_wart", Items.BROWN_MUSHROOM, Items.NETHER_WART, 50, Items.SOUL_SAND, Items.BLAZE_POWDER, ItemContent.BIOMASS);
+        mutation("warped_fungus", Items.BROWN_MUSHROOM, Items.WARPED_FUNGUS, 30, Items.WARPED_NYLIUM, Items.BONE_MEAL);
+        mutation("crimson_fungus", Items.RED_MUSHROOM, Items.CRIMSON_FUNGUS, 30, Items.CRIMSON_NYLIUM, Items.BONE_MEAL);
+        mutation("chorus_flower", Items.CACTUS, Items.CHORUS_FLOWER, 60, Items.END_STONE, Items.ENDER_PEARL, ItemContent.ENDERIC_COMPOUND);
     }
 
     private void mutation(String name, ItemLike plant, ItemLike result, int ticks, ItemLike... extras) {

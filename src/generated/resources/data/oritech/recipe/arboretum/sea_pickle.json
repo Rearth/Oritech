@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:kelp",
+    "minecraft:glowstone_dust",
+    "minecraft:slime_ball",
+    "oritech:clay_catalyst_beads"
+  ],
+  "result": {
+    "id": "minecraft:sea_pickle"
+  },
+  "time": 30
+}

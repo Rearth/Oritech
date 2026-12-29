@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:lily_pad",
+    "minecraft:bone_meal",
+    "minecraft:vine"
+  ],
+  "result": {
+    "id": "minecraft:big_dripleaf"
+  },
+  "time": 25
+}

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:oak_sapling",
+    "minecraft:mud",
+    "minecraft:vine"
+  ],
+  "result": {
+    "id": "minecraft:mangrove_propagule"
+  },
+  "time": 30
+}

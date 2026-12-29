@@ -3,7 +3,7 @@
   "itemInputs": [
     "minecraft:wheat_seeds",
     "minecraft:dirt",
-    "minecraft:moss_block"
+    "minecraft:bone_meal"
   ],
   "result": {
     "id": "minecraft:short_grass"

@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:short_grass",
+    "minecraft:sand",
+    "minecraft:slime_ball"
+  ],
+  "result": {
+    "id": "minecraft:cactus"
+  },
+  "time": 20
+}

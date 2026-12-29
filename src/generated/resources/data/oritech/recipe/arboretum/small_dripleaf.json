@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:moss_block",
+    "minecraft:clay_ball",
+    "minecraft:lily_pad"
+  ],
+  "result": {
+    "id": "minecraft:small_dripleaf"
+  },
+  "time": 30
+}
