@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "g": "minecraft:glass",
+    "m": "oritech:motor",
+    "p": "oritech:processing_unit",
+    "s": "oritech:steel_ingot"
+  },
+  "pattern": [
+    "sgs",
+    "gpg",
+    "sms"
+  ],
+  "result": {
+    "id": "oritech:arboretum"
+  }
+}

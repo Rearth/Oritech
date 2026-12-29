@@ -13,9 +13,11 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
@@ -60,6 +62,7 @@ import rearth.oritech.datagen.tags.EntityTagGenerator;
 import rearth.oritech.datagen.tags.FluidTagGenerator;
 import rearth.oritech.datagen.tags.ItemTagGenerator;
 import rearth.oritech.init.ToolsContent;
+import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.item.tools.EndericRailgunItem;
 import rearth.oritech.item.tools.harvesting.PromethiumPickaxeItem;
 import rearth.oritech.item.tools.util.ClientTickableItem;
@@ -100,6 +103,10 @@ public final class OritechClient {
         neoEventBus.addListener(this::onMouseClicked);
         neoEventBus.addListener(this::onBlockOutlinesRendered);
         neoEventBus.addListener(this::onPlayerLoggingIn);
+
+        // Update the shared recipes before JEI handles the same event.
+        neoEventBus.addListener(EventPriority.HIGHEST, (RecipesReceivedEvent event) -> RecipeContent.setClientRecipes(event.getRecipeMap()));
+        neoEventBus.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> RecipeContent.setClientRecipes(RecipeMap.EMPTY));
 
         neoEventBus.addListener(PipeMovementRenderer::tick);
         neoEventBus.addListener(PipeMovementRenderer::extract);

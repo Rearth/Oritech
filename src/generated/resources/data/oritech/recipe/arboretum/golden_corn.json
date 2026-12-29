@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "oritech:corn_tall_seeds",
+    "minecraft:gold_ingot",
+    "minecraft:golden_carrot"
+  ],
+  "result": {
+    "id": "oritech:corn_golden_seeds"
+  },
+  "time": 40
+}

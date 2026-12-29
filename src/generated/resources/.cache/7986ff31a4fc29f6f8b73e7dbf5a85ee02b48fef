@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-27T11:20:53.1609567	Tags for minecraft:block mod id oritech
+// 26.1.2	2026-12-28T16:56:40.9396779	Tags for minecraft:block mod id oritech
 21cbe2cdb90402a19550a1e8446fcf0da46ea989 data/c/tags/block/budding_blocks.json
 db22d0db071efe480dee805390904217f01a586e data/c/tags/block/buds.json
 defb6e7e401af9151818226e55ea213c6737fc87 data/c/tags/block/ores.json
@@ -29,7 +29,7 @@ b91231802354b103a5e685b0b77734021dd9c0b6 data/c/tags/block/storage_blocks/steel.
 70be097129d030c18b7779419a037c27b36162b7 data/minecraft/tags/block/happy_ghast_avoids.json
 aa49c88b5e4cf1d8cdc73dcca6787985f9707870 data/minecraft/tags/block/maintains_farmland.json
 fd57a8e65f796270f36e3db3b0b34dff72dd0863 data/minecraft/tags/block/mineable/axe.json
-3b9b1e5d3d01b3a2860cfe52319bd7af9030ccc1 data/minecraft/tags/block/mineable/pickaxe.json
+48cb05d0816449e27fbc5223dcaa51da40ef1ecc data/minecraft/tags/block/mineable/pickaxe.json
 6499afafaa6c9fc053d961c115de6ee6983f14fd data/minecraft/tags/block/mineable/shovel.json
 d0bbb280b3d1db02d1d4d4db79da013422f05d8c data/minecraft/tags/block/needs_iron_tool.json
 4d1703385c7aa74f453c913e85d6533af9243af8 data/minecraft/tags/block/needs_stone_tool.json

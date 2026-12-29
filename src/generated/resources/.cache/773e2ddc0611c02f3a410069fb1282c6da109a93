@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-27T11:20:53.1546157	Model Definitions - oritech
+// 26.1.2	2026-12-28T16:56:40.934678	Model Definitions - oritech
 b8b37358e4d70ec779b1f47c535f8e6b29ec7bca assets/oritech/blockstates/accelerator_motor.json
 930df7944fce4884e9bf6cc3db2c00f286b1647b assets/oritech/blockstates/accelerator_ring.json
 a0801733923625bd92b1a26db46a868174771600 assets/oritech/blockstates/accelerator_sensor.json
@@ -6,6 +6,7 @@ a0801733923625bd92b1a26db46a868174771600 assets/oritech/blockstates/accelerator_
 6b19224ff8d4e4380c25d59bcdf76e9bc4b85df8 assets/oritech/blockstates/addon_indicator.json
 7eb395cd65df72caf43bedc54067cbf53940fd6c assets/oritech/blockstates/addon_splicer.json
 0748c79b98055f98c22f953fe32bc5adc0664d3c assets/oritech/blockstates/aluminum_resource_node.json
+7eb395cd65df72caf43bedc54067cbf53940fd6c assets/oritech/blockstates/arboretum.json
 57bb20dcd7335d93020bfc7a7d50419769f12cbe assets/oritech/blockstates/arcane_augment_station.json
 7eb395cd65df72caf43bedc54067cbf53940fd6c assets/oritech/blockstates/arcane_catalyst.json
 7eb395cd65df72caf43bedc54067cbf53940fd6c assets/oritech/blockstates/arcane_generator.json
@@ -192,6 +193,7 @@ bc475e15238be39606efa29c6e937af9ae3dee32 assets/oritech/items/adamant_ingot.json
 6b814559ee17b9cdf8dac7954863ca4c2260dbcf assets/oritech/items/advanced_battery.json
 01aa7d4ae18225eedc003bd311daedd5d8520437 assets/oritech/items/advanced_computing_engine.json
 8edbbc8bf16446e1427fb5c0d1c349095ec2c8a2 assets/oritech/items/aluminum_resource_node.json
+58124ba0e43b26f7ae2319b792e8d84623e1d69c assets/oritech/items/arboretum.json
 6014a846b3673f7942c4b5b942c655045df6f38b assets/oritech/items/arcane_augment_station.json
 5ceeb9468cd63eec236ecf2902607f034298b17c assets/oritech/items/arcane_catalyst.json
 da7b1454b33b1e5bf29f39f81c59e66cdcbed3d8 assets/oritech/items/arcane_generator.json

@@ -271,6 +271,7 @@ public class ModelGenerator extends ModelProvider {
         createNonTemplateModelBlock(BlockContent.PULVERIZER.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.FRAGMENT_FORGE.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.ASSEMBLER.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
+        createNonTemplateModelBlock(BlockContent.ARBORETUM.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.FOUNDRY.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.REFINERY.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);
         createNonTemplateModelBlock(BlockContent.TAINTED_REFINERY.get(), BlockContent.MACHINE_SPEED_ADDON.get(), generator);

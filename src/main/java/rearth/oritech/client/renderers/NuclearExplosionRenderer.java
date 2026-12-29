@@ -39,7 +39,7 @@ import java.util.function.Function;
 public final class NuclearExplosionRenderer extends GeoObjectRenderer<NuclearExplosionRenderer.Blast, Void, GeoRenderState> {
     private static final NuclearExplosionRenderer RENDERER = new NuclearExplosionRenderer();
     private static final RawAnimation DETONATE = RawAnimation.begin().thenPlayAndHold("detonate");
-    private static final int DURATION_SECONDS = 10;
+    private static final int DURATION_SECONDS = 7;
     private static final Function<Identifier, RenderType> SMOKE = Util.memoize(texture ->
             RenderType.create("oritech_explosion_smoke", RenderSetup.builder(RenderPipelines.ENTITY_TRANSLUCENT_CULL)
                     .withTexture("Sampler0", texture).useLightmap().useOverlay().sortOnUpload().createRenderSetup()));
@@ -149,8 +149,8 @@ public final class NuclearExplosionRenderer extends GeoObjectRenderer<NuclearExp
                         case "ground_zero" -> seconds < 3.5f ? 1f : 0f;
                         case "dust_leading" -> fade(seconds, 1.3f, 4.8f);
                         case "dust_trailing" -> fade(seconds, 2f, 6f);
-                        case "column" -> fade(seconds, 8f, 9.5f);
-                        default -> fade(seconds, 8.25f, DURATION_SECONDS);
+                        case "column" -> fade(seconds, 5f, 6.5f);
+                        default -> fade(seconds, 5.25f, DURATION_SECONDS);
                     };
                     if (alpha > 0)
                         root.positionAndRender(pass, vertices, light, pass.packedOverlay(), ARGB.white(alpha));

@@ -250,12 +250,11 @@ public abstract class MachineBlockEntity extends NetworkedBlockEntity
     // If input is missing, return false. This needs to be overridden if fluids are part of the input.
     protected boolean removeCraftingInputs(Transaction transaction) {
 
-        var recipeIngredients = currentRecipe.itemInputs();
         var inputInv = inventory.getInputContainer();
 
         // Use the same assignment as recipe matching. A separate greedy pass can choose differently for
         // overlapping ingredients and fail even though the recipe was previously verified as craftable.
-        var matchedSlots = OritechRecipe.findMatchingInputSlots(recipeIngredients, getInputView());
+        var matchedSlots = currentRecipe.findMatchingInputSlots(getInputView());
         if (matchedSlots == null) return false;
 
         for (var slot : matchedSlots) {
@@ -628,11 +627,22 @@ public abstract class MachineBlockEntity extends NetworkedBlockEntity
         }
     }
 
+    // The GUI, automation and the machine's own output insertion all use this check.
+    // Machines with dedicated input slots should leave output slots available for crafting.
+    protected boolean isValidInventoryItem(int slot, ItemResource resource) {
+        return true;
+    }
+
     // basic in out storage, but with option for sided / fill even input mode
     public class MachineInventoryStorage extends InOutInventoryStorage {
 
         public MachineInventoryStorage(int size, Runnable onUpdate, ContainerSlotAssignment slotAssignment) {
             super(size, onUpdate, slotAssignment);
+        }
+
+        @Override
+        public boolean isValid(int index, ItemResource resource) {
+            return isValidInventoryItem(index, resource);
         }
 
         // fill evenly tries to insert it in the best matching slots (fills the lowest ones evenly)

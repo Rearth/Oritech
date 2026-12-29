@@ -3,14 +3,18 @@ package rearth.oritech.init.recipes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeMap;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.Oritech;
 
-import java.util.function.Supplier;
+import java.util.Collection;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
 
@@ -22,6 +26,7 @@ public class RecipeContent {
     public static final Supplier<RecipeType<OritechRecipe>> PULVERIZER = CreateRecipeType("pulverizer");
     public static final Supplier<RecipeType<OritechRecipe>> FRAGMENT_FORGE = CreateRecipeType("fragment_forge");
     public static final Supplier<RecipeType<OritechRecipe>> ASSEMBLER = CreateRecipeType("assembler");
+    public static final Supplier<RecipeType<OritechRecipe>> ARBORETUM = CreateRecipeType("arboretum", OritechRecipe::CreateArboretumSerializer);
     public static final Supplier<RecipeType<OritechRecipe>> REFINERY = CreateRecipeType("refinery");
     public static final Supplier<RecipeType<OritechRecipe>> FOUNDRY = CreateRecipeType("foundry");
     public static final Supplier<RecipeType<OritechRecipe>> CENTRIFUGE = CreateRecipeType("centrifuge");
@@ -39,6 +44,28 @@ public class RecipeContent {
     public static final Supplier<RecipeType<OritechRecipe>> LASER = CreateRecipeType("laser");
     public static final Supplier<RecipeType<OritechRecipe>> HYDRAULIC_PRESS_ADAPTER = CreateRecipeType("hydraulic_press_adapter");
     public static final Supplier<RecipeType<OritechRecipe>> FURNACE_ADAPTER = CreateRecipeType("furnace_adapter");
+
+    // Client levels don't expose full recipes. Machine screens and JEI share the latest server snapshot.
+    private static volatile RecipeMap clientRecipes = RecipeMap.EMPTY;
+
+    public static void onDatapackSync(OnDatapackSyncEvent event) {
+        for (var entry : RECIPE_TYPES.getEntries()) {
+            var type = entry.get();
+
+            // These machines adapt other recipes at runtime.
+            if (type == HYDRAULIC_PRESS_ADAPTER.get() || type == FURNACE_ADAPTER.get()) continue;
+
+            event.sendRecipes(type);
+        }
+    }
+
+    public static void setClientRecipes(RecipeMap recipes) {
+        clientRecipes = recipes;
+    }
+
+    public static Collection<RecipeHolder<OritechRecipe>> getClientRecipes(RecipeType<OritechRecipe> type) {
+        return clientRecipes.byType(type);
+    }
 
     private static Supplier<RecipeType<OritechRecipe>> CreateRecipeType(String path) {
         return CreateRecipeType(path, OritechRecipe::CreateSerializerForType);

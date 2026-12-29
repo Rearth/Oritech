@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "minecraft:dirt",
+    "minecraft:moss_block"
+  ],
+  "result": {
+    "id": "minecraft:short_grass"
+  },
+  "time": 13
+}

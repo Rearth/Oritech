@@ -158,6 +158,8 @@ public class BlockContent {
     public static final DeferredBlock<Block> FRAGMENT_FORGE = BLOCKS.registerBlock("fragment_forge", FragmentForge::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)
     public static final DeferredBlock<Block> ASSEMBLER = BLOCKS.registerBlock("assembler", AssemblerBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
+    @UseGeoBlockItem(scale = 0.7f, defaultColor = ColorableMachine.ColorVariant.CAMO)
+    public static final DeferredBlock<Block> ARBORETUM = BLOCKS.registerBlock("arboretum", ArboretumBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)
     public static final DeferredBlock<Block> FOUNDRY = BLOCKS.registerBlock("foundry", FoundryBlock::new, () -> BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion());
     @UseGeoBlockItem(scale = 0.7f)

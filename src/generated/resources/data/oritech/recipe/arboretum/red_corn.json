@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "oritech:corn_tall_seeds",
+    "minecraft:beetroot_seeds",
+    "minecraft:redstone"
+  ],
+  "result": {
+    "id": "oritech:corn_red_seeds"
+  },
+  "time": 27
+}

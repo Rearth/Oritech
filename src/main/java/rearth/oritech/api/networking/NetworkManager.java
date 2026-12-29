@@ -42,6 +42,7 @@ import rearth.oritech.api.splicer.SplicerPreview;
 import rearth.oritech.block.entity.interaction.AddonSplicerBlockEntity;
 import rearth.oritech.block.entity.pipes.ItemFilterBlockEntity;
 import rearth.oritech.block.entity.pipes.ItemPipeInterfaceEntity;
+import rearth.oritech.block.entity.processing.ArboretumBlockEntity;
 import rearth.oritech.block.entity.processing.CentrifugeBlockEntity;
 import rearth.oritech.block.entity.processing.TaintedRefineryBlockEntity;
 import rearth.oritech.block.entity.reactor.NuclearReactorControllerBlockEntity;
@@ -99,6 +100,7 @@ public class NetworkManager {
     public static void initServerBound(PayloadRegistrar registrar) {
         registrar.playToServer(DestroyerBlockEntity.FluidRemovalPacket.PACKET_ID, getAutoCodec(DestroyerBlockEntity.FluidRemovalPacket.class), DestroyerBlockEntity::receiveFluidRemovalPacket);
         registrar.playToServer(DestroyerBlockEntity.CropHarvestPacket.PACKET_ID, getAutoCodec(DestroyerBlockEntity.CropHarvestPacket.class), DestroyerBlockEntity::receiveCropHarvestPacket);
+        registrar.playToServer(ArboretumBlockEntity.SelectMutationPacket.PACKET_ID, getAutoCodec(ArboretumBlockEntity.SelectMutationPacket.class), ArboretumBlockEntity::selectMutation);
         registrar.playToServer(CentrifugeBlockEntity.FluidRecipesOnlyPacket.PACKET_ID, getAutoCodec(CentrifugeBlockEntity.FluidRecipesOnlyPacket.class), CentrifugeBlockEntity::receiveFluidRecipesOnlyPacket);
         registrar.playToServer(ItemFilterBlockEntity.ItemFilterPayload.FILTER_PACKET_ID, ItemFilterBlockEntity.ItemFilterPayload.PACKET_CODEC, ItemFilterBlockEntity::handleClientUpdate);
         registrar.playToServer(StabilizedEnchanterBlockEntity.SelectEnchantingPacket.PACKET_ID, getAutoCodec(StabilizedEnchanterBlockEntity.SelectEnchantingPacket.class), StabilizedEnchanterBlockEntity::receiveEnchantmentSelection);

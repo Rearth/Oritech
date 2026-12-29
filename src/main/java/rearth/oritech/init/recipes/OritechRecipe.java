@@ -37,6 +37,17 @@ public record OritechRecipe(List<Ingredient> itemInputs, List<ItemStackTemplate>
         return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
     }
 
+    // Each mutation has one plant followed by one to three extras and produces a single result.
+    public static RecipeSerializer<OritechRecipe> CreateArboretumSerializer(RecipeType<OritechRecipe> recipeType) {
+        var codec = RecordCodecBuilder.<OritechRecipe>mapCodec(instance -> instance.group(
+                Ingredient.CODEC.listOf(2, 4).fieldOf("itemInputs").forGetter(OritechRecipe::itemInputs),
+                ItemStackTemplate.CODEC.fieldOf("result").forGetter(recipe -> recipe.itemResults().getFirst()),
+                ExtraCodecs.POSITIVE_INT.fieldOf("time").forGetter(OritechRecipe::time)
+        ).apply(instance, (inputs, result, time) ->
+                new OritechRecipe(inputs, List.of(result), Optional.empty(), List.of(), time, recipeType)));
+        return new RecipeSerializer<>(codec, ByteBufCodecs.fromCodecWithRegistries(codec.codec()));
+    }
+
     public static RecipeSerializer<OritechRecipe> CreateSqueezingSerializer(RecipeType<OritechRecipe> recipeType) {
         var codec = RecordCodecBuilder.<OritechRecipe>mapCodec(instance -> instance.group(
                 Ingredient.CODEC.fieldOf("input").forGetter(recipe -> recipe.itemInputs().getFirst()),
@@ -55,11 +66,27 @@ public record OritechRecipe(List<Ingredient> itemInputs, List<ItemStackTemplate>
     public boolean matches(OritechRecipeInput input, Level level) {
         // compare items and fluids. This will not modify any inputs.
 
-        // iemless recipes must not shadow variants that use an item catalyst.
-        var itemsMatching = itemInputs.isEmpty() ? input.itemsEmpty() : itemsMatch(itemInputs, input);
+        // Itemless recipes must not shadow variants that use an item catalyst.
+        var itemsMatching = itemInputs.isEmpty() ? input.itemsEmpty() : findMatchingInputSlots(input.getStacks()) != null;
         var fluidsMatching = fluidInput.isEmpty() || fluidsMatch(input, level);
 
         return itemsMatching && fluidsMatching;
+    }
+
+    @Nullable
+    public int[] findMatchingInputSlots(List<ItemStack> stacks) {
+        if (recipeType != RecipeContent.ARBORETUM.get()) return findMatchingInputSlots(itemInputs, stacks);
+
+        // Reserve the first slot for the plant, even when an extra ingredient could match it too.
+        if (stacks.isEmpty() || !itemInputs.getFirst().test(stacks.getFirst())) return null;
+
+        // The zero-initialized first entry already maps the plant to slot 0. Exclude the whole
+        // stack from the shared matcher and start it at the first extra ingredient.
+        var matchedSlots = new int[itemInputs.size()];
+        var remaining = stacks.stream().mapToInt(ItemStack::getCount).toArray();
+        remaining[0] = 0;
+
+        return findMatchingInputSlots(itemInputs, stacks, remaining, matchedSlots, 1) ? matchedSlots : null;
     }
 
     public static boolean itemsMatch(List<Ingredient> recipeIngredients, OritechRecipeInput input) {

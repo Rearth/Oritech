@@ -20,6 +20,7 @@ import rearth.oritech.block.entity.generators.FuelGeneratorEntity;
 import rearth.oritech.block.entity.generators.LavaGeneratorEntity;
 import rearth.oritech.block.entity.generators.SteamEngineEntity;
 import rearth.oritech.block.entity.processing.AssemblerBlockEntity;
+import rearth.oritech.block.entity.processing.ArboretumBlockEntity;
 import rearth.oritech.block.entity.processing.CentrifugeBlockEntity;
 import rearth.oritech.block.entity.processing.IndustrialChillerBlockEntity;
 import rearth.oritech.block.entity.processing.FoundryBlockEntity;
@@ -27,6 +28,7 @@ import rearth.oritech.block.entity.processing.HydraulicPressBlockEntity;
 import rearth.oritech.block.entity.processing.FragmentForgeBlockEntity;
 import rearth.oritech.block.entity.processing.PulverizerBlockEntity;
 import rearth.oritech.block.entity.processing.RefineryBlockEntity;
+import rearth.oritech.client.ui.ArboretumScreenHandler;
 import rearth.oritech.client.ui.ItemFilterScreen;
 import rearth.oritech.client.ui.CentrifugeScreenHandler;
 import rearth.oritech.client.ui.HydraulicPressScreenHandler;
@@ -70,6 +72,8 @@ public final class OritechJeiPlugin implements IModPlugin {
                 FragmentForgeBlockEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.ASSEMBLER, BlockContent.ASSEMBLER.get(),
                 AssemblerBlockEntity.class);
+        registerMachineCategory(registration, OritechJeiRecipeTypes.ARBORETUM, BlockContent.ARBORETUM.get(),
+                ArboretumBlockEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.FOUNDRY, BlockContent.FOUNDRY.get(),
                 FoundryBlockEntity.class);
         registerMachineCategory(registration, OritechJeiRecipeTypes.REFINERY, BlockContent.REFINERY.get(),
@@ -123,6 +127,7 @@ public final class OritechJeiPlugin implements IModPlugin {
         registerRecipes(registration, OritechJeiRecipeTypes.PULVERIZER, RecipeContent.PULVERIZER);
         registerRecipes(registration, OritechJeiRecipeTypes.FRAGMENT_FORGE, RecipeContent.FRAGMENT_FORGE);
         registerRecipes(registration, OritechJeiRecipeTypes.ASSEMBLER, RecipeContent.ASSEMBLER);
+        registerRecipes(registration, OritechJeiRecipeTypes.ARBORETUM, RecipeContent.ARBORETUM);
         registerRecipes(registration, OritechJeiRecipeTypes.FOUNDRY, RecipeContent.FOUNDRY);
         registerRecipes(registration, OritechJeiRecipeTypes.REFINERY, RecipeContent.REFINERY);
         registerRecipes(registration, OritechJeiRecipeTypes.INDUSTRIAL_CHILLER, RecipeContent.INDUSTRIAL_CHILLER);
@@ -156,7 +161,7 @@ public final class OritechJeiPlugin implements IModPlugin {
                                         Supplier<RecipeType<OritechRecipe>> recipeType) {
         registration.addRecipes(
                 jeiRecipeType,
-                List.copyOf(OritechJeiRecipeSync.getRecipes(recipeType.get()))
+                List.copyOf(RecipeContent.getClientRecipes(recipeType.get()))
         );
     }
 
@@ -171,6 +176,9 @@ public final class OritechJeiPlugin implements IModPlugin {
         registration.addRecipeTransferHandler(
                 UpgradableOritechScreenHandler.class, ModScreens.ASSEMBLER_SCREEN.get(),
                 OritechJeiRecipeTypes.ASSEMBLER, 0, 4, 5, 36);
+        registration.addRecipeTransferHandler(
+                ArboretumScreenHandler.class, ModScreens.ARBORETUM_SCREEN.get(),
+                OritechJeiRecipeTypes.ARBORETUM, 0, 4, 5, 36);
         registration.addRecipeTransferHandler(
                 UpgradableOritechScreenHandler.class, ModScreens.FOUNDRY_SCREEN.get(),
                 OritechJeiRecipeTypes.FOUNDRY, 0, 2, 3, 36);
@@ -199,6 +207,7 @@ public final class OritechJeiPlugin implements IModPlugin {
         registerCraftingStations(registration, OritechJeiRecipeTypes.PULVERIZER, BlockContent.PULVERIZER.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.FRAGMENT_FORGE, BlockContent.FRAGMENT_FORGE.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.ASSEMBLER, BlockContent.ASSEMBLER.get());
+        registerCraftingStations(registration, OritechJeiRecipeTypes.ARBORETUM, BlockContent.ARBORETUM.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.FOUNDRY, BlockContent.FOUNDRY.get());
         registerCraftingStations(registration, OritechJeiRecipeTypes.REFINERY,
                 BlockContent.REFINERY.get(), BlockContent.TAINTED_REFINERY.get());

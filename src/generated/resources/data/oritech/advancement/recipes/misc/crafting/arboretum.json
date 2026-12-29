@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_base_seed": {
+    "has_processor": {
       "conditions": {
         "items": [
           {
-            "items": "minecraft:wheat_seeds"
+            "items": "oritech:processing_unit"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "oritech:corn_tall_seeds"
+        "recipe": "oritech:crafting/arboretum"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_base_seed"
+      "has_processor"
     ]
   ],
   "rewards": {
     "recipes": [
-      "oritech:corn_tall_seeds"
+      "oritech:crafting/arboretum"
     ]
   }
 }

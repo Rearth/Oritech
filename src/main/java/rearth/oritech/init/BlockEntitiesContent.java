@@ -59,6 +59,10 @@ public class BlockEntitiesContent {
 
     @AssignSidedInventory
     @AssignSidedEnergy
+    public static final Supplier<BlockEntityType<ArboretumBlockEntity>> ARBORETUM = BLOCK_ENTITY_TYPES.register("arboretum", () -> new BlockEntityType<>(ArboretumBlockEntity::new, BlockContent.ARBORETUM.get()));
+
+    @AssignSidedInventory
+    @AssignSidedEnergy
     public static final Supplier<BlockEntityType<FoundryBlockEntity>> FOUNDRY = BLOCK_ENTITY_TYPES.register("foundry", () -> new BlockEntityType<>(FoundryBlockEntity::new, BlockContent.FOUNDRY.get()));
 
     @AssignSidedInventory

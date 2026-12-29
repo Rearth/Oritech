@@ -19,6 +19,7 @@ public class ModRenderers {
         event.registerBlockEntityRenderer(BlockEntitiesContent.PULVERIZER.get(), ctx -> new MachineRenderer<>(ctx, "models/pulverizer"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.FRAGMENT_FORGE.get(), ctx -> new MachineRenderer<>(ctx, "models/fragment_forge"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.ASSEMBLER.get(), ctx -> new MachineRenderer<>(ctx, "models/assembler", false));
+        event.registerBlockEntityRenderer(BlockEntitiesContent.ARBORETUM.get(), ArboretumRenderer::new);
         event.registerBlockEntityRenderer(BlockEntitiesContent.FOUNDRY.get(), ctx -> new MachineRenderer<>(ctx, "models/foundry"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.INDUSTRIAL_CHILLER.get(), ctx -> new MachineRenderer<>(ctx, "models/industrial_chiller"));
         event.registerBlockEntityRenderer(BlockEntitiesContent.HYDRAULIC_PRESS.get(), HydraulicPressRenderer::new);

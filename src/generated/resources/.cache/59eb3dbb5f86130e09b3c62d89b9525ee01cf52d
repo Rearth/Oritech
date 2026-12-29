@@ -1,10 +1,11 @@
-// 26.1.2	2026-12-27T16:42:27.6514796	Loot Tables
+// 26.1.2	2026-12-28T16:56:40.9326695	Loot Tables
 2deb5f4438cc29f103dceec24d82ce621d2d9a97 data/minecraft/loot_table/blocks/jungle_leaves.json
 0f38535e0b2d03d37b02448fb3d0d370aced84ae data/oritech/loot_table/blocks/accelerator_motor.json
 10b4a8414099f038d75d04c5b02c0a145226d10f data/oritech/loot_table/blocks/accelerator_ring.json
 8022c2545d516729db163460428f5af1fb1a5ee0 data/oritech/loot_table/blocks/accelerator_sensor.json
 0499d41a6385eac2db681868e0ba7720dd91997d data/oritech/loot_table/blocks/adamant.json
 5352e25a1ace18c5d4f71ffb6948c99aa8169162 data/oritech/loot_table/blocks/addon_splicer.json
+a88bb60d95b037d97446a31aa7b171526893682e data/oritech/loot_table/blocks/arboretum.json
 ee2b1f40fd8b2f96077395b6beb21ee9c476480b data/oritech/loot_table/blocks/arcane_augment_station.json
 556bde8dbbbcc3af3aae7a2e76a0b116e777e12c data/oritech/loot_table/blocks/arcane_catalyst.json
 14537ec1a81d1212328741fc8fa52d6a57d0ae29 data/oritech/loot_table/blocks/arcane_generator.json

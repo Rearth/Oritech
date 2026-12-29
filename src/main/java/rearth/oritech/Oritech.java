@@ -88,6 +88,7 @@ public final class Oritech {
         neoEventBus.addListener(this::onPlayerMinedEvent);
         neoEventBus.addListener(this::onPlayerDamaged);
         neoEventBus.addListener(this::onEquipmentChanged);
+        neoEventBus.addListener(RecipeContent::onDatapackSync);
         neoEventBus.addListener(LaserMachinePlayer::collectDrops);
         neoEventBus.addListener(LaserMachinePlayer::suppressExperienceDrops);
 

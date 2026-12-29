@@ -26,6 +26,7 @@ public class ModScreens {
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> PULVERIZER_SCREEN = MENUS.register("pulverizer_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> FRAGMENT_FORGE_SCREEN = MENUS.register("fragment_forge", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> ASSEMBLER_SCREEN = MENUS.register("assembler_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
+    public static final Supplier<MenuType<ArboretumScreenHandler>> ARBORETUM_SCREEN = MENUS.register("arboretum_screen", () -> IMenuTypeExtension.create(ArboretumScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> FOUNDRY_SCREEN = MENUS.register("foundry_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<UpgradableOritechScreenHandler>> INDUSTRIAL_CHILLER_SCREEN = MENUS.register("industrial_chiller_screen", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
     public static final Supplier<MenuType<LimitedEnergyStorageScreenHandler>> STORAGE_SCREEN = MENUS.register("storage_screen", () -> IMenuTypeExtension.create(LimitedEnergyStorageScreenHandler::new));
@@ -77,6 +78,7 @@ public class ModScreens {
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(PULVERIZER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(FRAGMENT_FORGE_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(ASSEMBLER_SCREEN.get(), UpgradableOritechScreen::new);
+        event.register(ARBORETUM_SCREEN.get(), ArboretumScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(FOUNDRY_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(INDUSTRIAL_CHILLER_SCREEN.get(), UpgradableOritechScreen::new);
         event.<UpgradableOritechScreenHandler, UpgradableOritechScreen<UpgradableOritechScreenHandler>>register(POWERED_FURNACE_SCREEN.get(), UpgradableOritechScreen::new);

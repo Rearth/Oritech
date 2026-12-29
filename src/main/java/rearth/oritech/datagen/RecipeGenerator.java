@@ -26,6 +26,7 @@ import rearth.oritech.init.*;
 import rearth.oritech.init.recipes.OritechRecipe;
 import rearth.oritech.init.recipes.RecipeContent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -376,14 +377,21 @@ public class RecipeGenerator extends RecipeProvider {
                 .define('c', Items.COPPER_INGOT).define('f', Items.BONE_MEAL)
                 .unlockedBy("has_biomass", has(ItemContent.BIOMASS)).save(output);
 
-        cornSeedRecipe(ItemContent.CORN_TALL, Items.WHEAT_SEEDS);
-        cornSeedRecipe(ItemContent.CORN_RED, Items.BEETROOT_SEEDS);
-        new AssemblerRecipeBuilder(registries).input(ItemContent.CORN_TALL.seeds())
-                .input(Items.GOLD_NUGGET).input(Items.GOLD_NUGGET).input(Items.GOLD_NUGGET)
-                .result(ItemContent.CORN_GOLDEN.seeds()).export(output, "golden_corn_seeds");
-        shapeless(RecipeCategory.MISC, ItemContent.CORN_ASTRAL.seeds())
-                .requires(ItemContent.CORN_GOLDEN.seeds()).requires(ItemContent.OVERCHARGED_CRYSTAL)
-                .unlockedBy("has_golden_seeds", has(ItemContent.CORN_GOLDEN.seeds())).save(output);
+        shaped(RecipeCategory.MISC, BlockContent.ARBORETUM)
+                .pattern("sgs").pattern("gpg").pattern("sms")
+                .define('s', ItemContent.STEEL_INGOT).define('g', Blocks.GLASS)
+                .define('p', ItemContent.PROCESSING_UNIT).define('m', ItemContent.MOTOR)
+                .unlockedBy("has_processor", has(ItemContent.PROCESSING_UNIT)).save(output, "oritech:crafting/arboretum");
+
+        // Each outcome has a stable recipe ID for saved locks. The screen groups them by plant.
+        var corn = ItemContent.CORN_TALL.seeds();
+        mutation("corn", Items.WHEAT_SEEDS, corn, 20, ItemContent.BIOMASS, Items.BONE_MEAL);
+        mutation("grass", Items.WHEAT_SEEDS, Blocks.SHORT_GRASS, 13, Blocks.DIRT, Items.MOSS_BLOCK);
+
+        mutation("red_corn", corn, ItemContent.CORN_RED.seeds(), 27, Items.BEETROOT_SEEDS, Items.REDSTONE);
+        mutation("golden_corn", corn, ItemContent.CORN_GOLDEN.seeds(), 40, Items.GOLD_INGOT, Items.GOLDEN_CARROT);
+        mutation("astral_corn", corn, ItemContent.CORN_ASTRAL.seeds(), 67,
+                ItemContent.OVERCHARGED_CRYSTAL, Items.ENDER_PEARL, ItemContent.ENDERIC_COMPOUND);
 
         new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_TALL.ear())
                 .result(ItemContent.STARCH).export(output, "corn_starch");
@@ -404,11 +412,13 @@ public class RecipeGenerator extends RecipeProvider {
         return output.withConditions(new NotCondition(new ModLoadedCondition("oritech_space_age")));
     }
 
-    private void cornSeedRecipe(ItemContent.CornItems corn, Item ingredient) {
+    private void mutation(String name, ItemLike plant, ItemLike result, int ticks, ItemLike... extras) {
+        var inputs = new ArrayList<Ingredient>();
+        inputs.add(Ingredient.of(plant));
+        for (var extra : extras) inputs.add(Ingredient.of(extra));
 
-        var baseSeed = corn == ItemContent.CORN_TALL ? Items.WHEAT_SEEDS : ItemContent.CORN_TALL.seeds().get();
-        shapeless(RecipeCategory.MISC, corn.seeds()).requires(baseSeed).requires(ingredient)
-                .unlockedBy("has_base_seed", has(baseSeed)).save(output);
+        output.accept(recipeKey("arboretum/" + name), new OritechRecipe(inputs, List.of(new ItemStackTemplate(result.asItem())),
+                Optional.empty(), List.of(), ticks, RecipeContent.ARBORETUM.get()), null);
     }
 
     private void addCornProcessing() {

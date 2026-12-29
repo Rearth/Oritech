@@ -353,6 +353,7 @@ public class OritechConfig {
     public static class ProcessingMachines {
         public final ModConfigSpec.IntValue machineFrameMaxLength;
         public final BasicMachineConfig assemblerData;
+        public final BasicMachineConfig arboretumData;
         public final BasicMachineConfig atomicForgeData;
         public final CentrifugeConfig centrifugeData;
         public final BasicMachineConfig foundryData;
@@ -367,6 +368,7 @@ public class OritechConfig {
             b.push("processingMachines");
             machineFrameMaxLength = b.comment("Maximum machine frame chain length").worldRestart().defineInRange("machineFrameMaxLength", 64, 1, Integer.MAX_VALUE);
             assemblerData = new BasicMachineConfig(b, "assemblerData", 50_000, 128 * 8, 0, 128);
+            arboretumData = new BasicMachineConfig(b, "arboretumData", 500_000, 8_192 * 8, 0, 8_192);
             atomicForgeData = new BasicMachineConfig(b, "atomicForgeData", 1024, 0, 0, 1024);
             centrifugeData = new CentrifugeConfig(b);
             foundryData = new BasicMachineConfig(b, "foundryData", 50_000, 128 * 8, 0, 128);

@@ -10,6 +10,7 @@ final class OritechJeiRecipeTypes {
     static final IRecipeHolderType<OritechRecipe> PULVERIZER = create("pulverizer");
     static final IRecipeHolderType<OritechRecipe> FRAGMENT_FORGE = create("fragment_forge");
     static final IRecipeHolderType<OritechRecipe> ASSEMBLER = create("assembler");
+    static final IRecipeHolderType<OritechRecipe> ARBORETUM = create("arboretum");
     static final IRecipeHolderType<OritechRecipe> REFINERY = create("refinery");
     static final IRecipeHolderType<OritechRecipe> FOUNDRY = create("foundry");
     static final IRecipeHolderType<OritechRecipe> CENTRIFUGE = create("centrifuge");

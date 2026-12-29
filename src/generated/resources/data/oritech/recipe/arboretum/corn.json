@@ -1,0 +1,12 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "minecraft:wheat_seeds",
+    "oritech:biomass",
+    "minecraft:bone_meal"
+  ],
+  "result": {
+    "id": "oritech:corn_tall_seeds"
+  },
+  "time": 20
+}

@@ -62,8 +62,12 @@ public class OritechMachineScreen<T extends OritechScreenHandler> extends Oritec
         if (menu.armorSlots != null)
             buildEquipmentPanel();
 
-        addOracleButton(-10, imageHeight - 13, Oritech.MOD_ID, menu.machineBlock.getBlock(), menu.screenData.getWikiLink());
+        addOracleButton(getInventoryPanelX() - 10, imageHeight - 13, Oritech.MOD_ID, menu.machineBlock.getBlock(), menu.screenData.getWikiLink());
         addExtraComponents();
+    }
+
+    protected int getInventoryPanelX() {
+        return 0;
     }
 
     private void addItemSlots() {
