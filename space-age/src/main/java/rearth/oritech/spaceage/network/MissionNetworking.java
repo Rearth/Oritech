@@ -90,7 +90,7 @@ public final class MissionNetworking {
                 return;
             var data = MissionSavedData.get(player.level().getServer());
             var state = data.craft.get(payload.id());
-            if (state == null || !state.owner.equals(player.getUUID()) || !state.canUpdateMission()) return;
+            if (state == null || !state.owner.equals(SpaceSimulationSavedData.networkOf(player)) || !state.canUpdateMission()) return;
             RocketProcessingService.cancel(data, payload.id());
             sendFleet(player);
         });
@@ -98,7 +98,7 @@ public final class MissionNetworking {
             if (!(context.player() instanceof ServerPlayer player)
                     || !(player.containerMenu instanceof MissionControlMenu menu) || !menu.stillValid(player)) return;
             var data = MissionSavedData.get(player.level().getServer());
-            if (!data.dismiss(player.getUUID(), payload.id())) return;
+            if (!data.dismiss(SpaceSimulationSavedData.networkOf(player), payload.id())) return;
             data.setDirty();
             sendFleet(player);
         });
@@ -106,7 +106,7 @@ public final class MissionNetworking {
             if (!(context.player() instanceof ServerPlayer player)
                     || !(player.containerMenu instanceof MissionControlMenu menu) || !menu.stillValid(player)) return;
             var server = player.level().getServer();
-            var removed = MissionSavedData.get(server).deleteCrafts(player.getUUID(), payload.ids());
+            var removed = MissionSavedData.get(server).deleteCrafts(SpaceSimulationSavedData.networkOf(player), payload.ids());
             RocketSimulationController.discard(server, removed);
             sendFleet(player);
         });
@@ -115,7 +115,8 @@ public final class MissionNetworking {
                     || !(player.containerMenu instanceof MissionControlMenu menu) || !menu.stillValid(player)) return;
             var server = player.level().getServer();
             var data = MissionSavedData.get(server);
-            var stations = RocketDocking.targets(data, player.getUUID());
+            var network = SpaceSimulationSavedData.networkOf(player);
+            var stations = RocketDocking.targets(data, network);
             if (!payload.target().equals(SpaceObjects.EARTH_ID)
                     && stations.stream().noneMatch(station -> station.id().equals(payload.target()))) return;
             var system = SpaceSimulationSavedData.getForPlayer(player);
@@ -124,7 +125,7 @@ public final class MissionNetworking {
             var changed = 0;
             for (var id : payload.ids().stream().distinct().toList()) {
                 var state = data.craft.get(id);
-                if (state != null && state.owner.equals(player.getUUID())
+                if (state != null && state.owner.equals(network)
                         && MissionController.redirectBeam(state, payload.target(), payload.x(), payload.z(), system, recipes, stations))
                     changed++;
             }
@@ -167,33 +168,39 @@ public final class MissionNetworking {
                     details.add(action.settings().processing().host());
                 });
         }
-        var stations = RocketDocking.targets(data, player.getUUID(), details);
+        var network = SpaceSimulationSavedData.networkOf(player);
+        var stations = RocketDocking.targets(data, network, details);
 
         // Build station snapshots once for the packet, rather than copying every station per fleet entry.
-        var entries = data.craft.values().stream().filter(m -> m.owner.equals(player.getUUID())).map(mission ->
+        var entries = data.craft.values().stream().filter(m -> m.owner.equals(network)).map(mission ->
                 new FleetEntry(mission.rocket.getRocketId(), player.containerMenu instanceof MissionControlMenu menu
                         && mission.rocket.getRocketId().equals(menu.selected) ? mission.telemetry(tick) : mission.summary(tick), mission.canUpdateMission(),
                         mission.canDismiss() && !RocketDocking.linked(data, mission.rocket.getRocketId()),
                         mission.route, mission.communication, mission.navigationForecast(recipes))).toList();
-        var nodes = data.networkNodes.stream().filter(n -> n.owner().equals(player.getUUID())).toList();
+        var nodes = data.networkNodes.stream().filter(n -> n.owner().equals(network)).toList();
         return new FleetPayload(entries, system.id(), system.createMapObjectData(), tick, data.debugSpeed,
-                SpaceCommunications.network(player.getUUID(), nodes), nodes, stations);
+                SpaceCommunications.network(network, nodes), nodes, stations);
     }
 
     public static void sendSurveyResults(MinecraftServer server, UUID owner, int discovered, int updated) {
 
-        var player = server.getPlayerList().getPlayer(owner);
-        if (player != null && discovered + updated > 0)
-            PacketDistributor.sendToPlayer(player, new SurveyResultsPayload(discovered, updated));
+        if (discovered + updated == 0) return;
+        var systems = SpaceSimulationSavedData.get(server);
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (owner.equals(systems.network(player.getUUID())))
+                PacketDistributor.sendToPlayer(player, new SurveyResultsPayload(discovered, updated));
+        }
     }
 
     public static void sendEarthReports(MinecraftServer server, UUID owner) {
 
-        var player = server.getPlayerList().getPlayer(owner);
-        if (player == null) return;
-        PacketDistributor.sendToPlayer(player, new SurveyNotice(SurveyNotice.Kind.EARTH_RECEIVED));
-        if (player.containerMenu instanceof MissionControlMenu menu && menu.stillValid(player))
-            sendEarthReports(player, menu);
+        var systems = SpaceSimulationSavedData.get(server);
+        for (var player : server.getPlayerList().getPlayers()) {
+            if (!owner.equals(systems.network(player.getUUID()))) continue;
+            PacketDistributor.sendToPlayer(player, new SurveyNotice(SurveyNotice.Kind.EARTH_RECEIVED));
+            if (player.containerMenu instanceof MissionControlMenu menu && menu.stillValid(player))
+                sendEarthReports(player, menu);
+        }
     }
 
     private static void sendEarthReports(ServerPlayer player, MissionControlMenu menu) {
@@ -235,16 +242,17 @@ public final class MissionNetworking {
 
         if (!(context.player() instanceof ServerPlayer player) || !(player.containerMenu instanceof MissionControlMenu menu) || !menu.stillValid(player))
             return;
+        var network = SpaceSimulationSavedData.networkOf(player);
         if (payload.edit) menu.selected = payload.selected;
         else {
             var target = MissionSavedData.get(player.level().getServer()).craft.get(payload.selected);
-            if (target != null && target.owner.equals(player.getUUID())) menu.detailTarget = payload.selected;
+            if (target != null && target.owner.equals(network)) menu.detailTarget = payload.selected;
         }
         sendFleet(player);
         if (!payload.edit) return;
         var data = MissionSavedData.get(player.level().getServer());
         var mission = data.craft.get(payload.selected);
-        if (mission == null || !mission.owner.equals(player.getUUID())) return;
+        if (mission == null || !mission.owner.equals(network)) return;
         var connected = mission.canUpdateMission();
         var known = mission.telemetry(MissionController.missionTime(player.level().getServer()));
         menu.selected = payload.selected;
@@ -252,7 +260,7 @@ public final class MissionNetworking {
         var system = SpaceSimulationSavedData.getForPlayer(player);
         PacketDistributor.sendToPlayer(player, new SelectedPayload(known.position(),
                 new SpaceSimulation.FlightPlannerSnapshot(system.id(), known.rocket().getRocketId(), system.createMapObjectData(), known.plan(),
-                        RocketDocking.targets(data, player.getUUID(), Set.of(payload.selected))),
+                        RocketDocking.targets(data, network, Set.of(payload.selected))),
                 known.rocket(), known.completed(), known.status(), connected));
     }
 
@@ -261,14 +269,15 @@ public final class MissionNetworking {
         var data = MissionSavedData.get(player.level().getServer());
         var system = SpaceSimulationSavedData.getForPlayer(player);
         var recipes = VacuumRecipe.all(player.level().getServer());
-        var stations = RocketDocking.targets(data, player.getUUID());
+        var network = SpaceSimulationSavedData.networkOf(player);
+        var stations = RocketDocking.targets(data, network);
         var mission = data.craft.get(menu.selected);
-        var accepted = mission != null && mission.owner.equals(player.getUUID())
+        var accepted = mission != null && mission.owner.equals(network)
                 && MissionController.replace(mission,
-                MissionController.resolveOrbitSlots(plan, data, player.getUUID(), mission.rocket.getRocketId()), system, recipes, stations);
+                MissionController.resolveOrbitSlots(plan, data, network, mission.rocket.getRocketId()), system, recipes, stations);
         player.sendOverlayMessage(Component.translatable(accepted ? "message.oritech_space_age.mission_update_accepted"
                 : "message.oritech_space_age.mission_update_rejected"));
-        if (!accepted && mission != null && mission.owner.equals(player.getUUID()) && mission.canUpdateMission()) {
+        if (!accepted && mission != null && mission.owner.equals(network) && mission.canUpdateMission()) {
             var finished = mission.completed.stream().map(SpaceSimulation.FlightPlanAction::id).collect(Collectors.toSet());
             var remaining = plan.withBranches(plan.branches().stream().map(b -> b.withActions(b.actions().stream().filter(a -> !finished.contains(a.id())).toList())).toList());
             var issues = RocketFlightPlanRules.inspect(remaining, mission.rocket, system.knownObjects(mission.knowledge),
@@ -316,7 +325,7 @@ public final class MissionNetworking {
             }
             PacketDistributor.sendToPlayer(player, new RocketNetworking.FlightPlannerPayload(menu.blockPos,
                     new SpaceSimulation.FlightPlannerSnapshot(system.id(), menu.getRocket().getRocketId(), system.createMapObjectData(), plan,
-                            RocketDocking.targets(MissionSavedData.get(player.level().getServer()), player.getUUID())), true));
+                            RocketDocking.targets(MissionSavedData.get(player.level().getServer()), SpaceSimulationSavedData.networkOf(player))), true));
         }
     }
 

@@ -36,6 +36,7 @@ public final class SpaceAgeAdvancements {
         var server = player.level().getServer();
         var advancement = server.getAdvancements().get(FULL_ORBIT);
         if (advancement == null || player.getAdvancements().getOrStartProgress(advancement).isDone()) return;
+        if (SpaceSimulationSavedData.networkOf(player) == null) return;
         var orbit = SpaceSimulationSavedData.getForPlayer(player).completedOrbit.orElse(null);
         if (orbit != null && player.getAdvancements().award(advancement, CRITERION)) giveTrophy(player, orbit);
     }

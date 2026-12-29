@@ -1,5 +1,7 @@
 package rearth.oritech.spaceage.init;
 
+import rearth.oritech.spaceage.block.NetworkMenu;
+import rearth.oritech.spaceage.client.NetworkScreen;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -32,6 +34,9 @@ public final class SpaceAgeMenus {
     public static final Supplier<MenuType<RobotMenu>> ROBOT =
             MENUS.register("robot_arm", () -> IMenuTypeExtension.create(RobotMenu::new));
 
+    public static final Supplier<MenuType<NetworkMenu>> NETWORK =
+            MENUS.register("network", () -> IMenuTypeExtension.create(NetworkMenu::new));
+
     private SpaceAgeMenus() {
     }
 
@@ -40,6 +45,7 @@ public final class SpaceAgeMenus {
 
     public static void registerScreens(RegisterMenuScreensEvent event) {
 
+        event.register(NETWORK.get(), NetworkScreen::create);
         event.register(HOLO_CONTROLLER.get(), HoloControllerScreen::new);
         event.register(LAUNCH_RAMP.get(), LaunchRampScreen::new);
 

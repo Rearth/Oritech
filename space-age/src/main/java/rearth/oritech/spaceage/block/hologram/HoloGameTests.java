@@ -48,7 +48,8 @@ public final class HoloGameTests {
         var station = (GroundStationBlockEntity) level.getBlockEntity(stationPos);
         var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "HoloOwner"));
         player.setPos(controllerPos.getX() + .5, controllerPos.getY() + .5, controllerPos.getZ() + .5);
-        station.owner = player.getUUID();
+        var network = SpaceSimulationSavedData.get(level.getServer()).join(player.getUUID(), player.getGameProfile().name(), null);
+        station.bindNetwork(network);
         var menu = new HoloControllerMenu(1, player.getInventory(), controllerPos);
         player.containerMenu = menu;
         var system = SpaceSimulationSavedData.getForPlayer(player);
@@ -58,7 +59,7 @@ public final class HoloGameTests {
         var position = new MissionState.Position(-3_100_000, 0, 0, 0, SpaceObjects.EARTH_ID, SpaceSimulation.OrbitBand.LOW,
                 -1, 1, SpaceSimulation.FlightPlanAction.NO_TARGET, new SpaceSimulation.SegmentRef(BlockPos.ZERO), 0, 1);
         var missions = MissionSavedData.get(level.getServer());
-        missions.craft.put(rocket.getRocketId(), new MissionState(player.getUUID(), rocket, SpaceSimulation.FlightPlan.empty(),
+        missions.craft.put(rocket.getRocketId(), new MissionState(network, rocket, SpaceSimulation.FlightPlan.empty(),
                 position, system.earthKnowledge.copy(), stationPos));
         var snapshot = controller.buildSnapshot();
         test.assertTrue(snapshot.craft().getFirst().model() == SpacecraftModel.ALTERNATE
@@ -80,9 +81,9 @@ public final class HoloGameTests {
         var tag = controller.saveWithFullMetadata(level.registryAccess());
         var restored = (HoloControllerBlockEntity) BlockEntity.loadStatic(controllerPos, controller.getBlockState(), tag, level.registryAccess());
         test.assertTrue(restored != null && restored.settings.equals(controller.settings), "Projector settings survive a block-entity save/reload");
-        station.owner = UUID.randomUUID();
+        station.bindNetwork(UUID.randomUUID());
         test.assertTrue(!HoloNetworking.configure(player, new Configure(controllerPos, HoloSettings.DEFAULT, true)), "Another player's station cannot be reconfigured");
-        station.owner = player.getUUID();
+        station.bindNetwork(network);
         level.setBlockAndUpdate(origin.offset(3, 0, 2), Blocks.AIR.defaultBlockState());
         test.assertTrue(controller.buildSnapshot().surface().width() * controller.buildSnapshot().surface().depth() == 9,
                 "Removing panels recalculates the solid projection footprint");

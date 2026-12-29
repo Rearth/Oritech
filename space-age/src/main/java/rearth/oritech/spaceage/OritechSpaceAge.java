@@ -45,6 +45,7 @@ import rearth.oritech.spaceage.network.RocketNetworking;
 import rearth.oritech.spaceage.simulation.ResourceBodies;
 import rearth.oritech.spaceage.simulation.SpaceAgeAdvancements;
 import rearth.oritech.spaceage.simulation.SpaceAgeGameTests;
+import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
 import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
 import rearth.oritech.spaceage.simulation.mission.MissionController;
 import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
@@ -135,6 +136,7 @@ public final class OritechSpaceAge {
 
         if (event.getEntity() instanceof ServerPlayer serverPlayer) {
             RocketSimulationController.syncActiveRocketsToPlayer(serverPlayer);
+            SpaceSimulationSavedData.get(serverPlayer.level().getServer()).refreshName(serverPlayer);
             MissionNetworking.sendEarthBiomes(serverPlayer);
         }
     }

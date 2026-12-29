@@ -6,7 +6,6 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -18,6 +17,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.jetbrains.annotations.Nullable;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
@@ -35,11 +35,11 @@ import rearth.oritech.spaceage.simulation.rocket.RocketStructureScan;
 import java.util.List;
 import java.util.UUID;
 
-public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvider {
+public class RocketAssemblerBlockEntity extends BlockEntity implements SpaceMachine {
 
     private SpacecraftModel modelChoice = SpacecraftModel.AUTO;
     private String scanIssue = "";
-    // The plan of a redstone launch comes from this player's simulation, as the last one to save or launch a plan here.
+    // The plan of a redstone launch comes from the bound network, even when nobody is online.
     private @Nullable UUID owner;
     private boolean powered;
 
@@ -53,10 +53,16 @@ public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvi
         return scanIssue;
     }
 
-    public void setOwner(ServerPlayer player) {
+    @Override
+    public @Nullable UUID networkId() {
 
-        if (player.getUUID().equals(owner)) return;
-        owner = player.getUUID();
+        return owner;
+    }
+
+    @Override
+    public void bindNetwork(@Nullable UUID network) {
+
+        owner = network;
         setChanged();
     }
 
@@ -69,7 +75,9 @@ public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvi
         powered = signal;
         setChanged();
         if (!signal || owner == null || !(level instanceof ServerLevel serverLevel)) return;
-        var plan = SpaceSimulationSavedData.get(serverLevel.getServer()).getOrCreate(owner)
+        var systems = SpaceSimulationSavedData.get(serverLevel.getServer());
+        if (activeNetwork(systems) == null) return;
+        var plan = systems.getOrCreate(owner)
                 .flightPlan(GlobalPos.of(serverLevel.dimension(), worldPosition));
         if (plan.root().actions().isEmpty()) return;
         assemble(owner, null, plan);
@@ -77,8 +85,7 @@ public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvi
 
     public boolean assemble(ServerPlayer player, SpaceSimulation.FlightPlan plan) {
 
-        setOwner(player);
-        return assemble(player.getUUID(), player, plan);
+        return SpaceMachine.canUse(player, worldPosition) && assemble(owner, player, plan);
     }
 
     /**
@@ -154,7 +161,7 @@ public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvi
 
         super.saveAdditional(output);
         if (modelChoice != SpacecraftModel.AUTO) output.store("spacecraft_model", SpacecraftModel.CODEC, modelChoice);
-        if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
+        if (owner != null) output.store("network", UUIDUtil.CODEC, owner);
         output.putBoolean("powered", powered);
     }
 
@@ -163,7 +170,7 @@ public class RocketAssemblerBlockEntity extends BlockEntity implements MenuProvi
 
         super.loadAdditional(input);
         modelChoice = input.read("spacecraft_model", SpacecraftModel.CODEC).orElse(SpacecraftModel.AUTO);
-        owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
+        owner = input.read("network", UUIDUtil.CODEC).orElse(null);
         powered = input.getBooleanOr("powered", false);
     }
 

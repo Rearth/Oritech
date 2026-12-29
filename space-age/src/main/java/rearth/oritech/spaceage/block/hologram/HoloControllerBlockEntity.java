@@ -16,7 +16,6 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.neoforge.network.PacketDistributor;
 import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
-import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.network.HoloNetworking.Projection;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
@@ -58,8 +57,7 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
         if (level == null) return null;
         for (var direction : Direction.values()) {
             var pos = worldPosition.relative(direction);
-            if (level.hasChunkAt(pos) && level.getBlockState(pos).is(SpaceAgeBlocks.MISSION_CONTROL)
-                    && level.getBlockEntity(pos) instanceof GroundStationBlockEntity station) return station;
+            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof GroundStationBlockEntity station) return station;
         }
         return null;
     }
@@ -78,14 +76,15 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
         var station = station();
         var surface = HoloSurface.scan(level, worldPosition);
         var facing = (int) getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot();
-        if (station == null || !(level instanceof ServerLevel server))
+        if (station == null || !(level instanceof ServerLevel server)
+                || station.activeNetwork(SpaceSimulationSavedData.get(server.getServer())) == null)
             return new HoloSnapshot(settings, surface, List.of(), List.of(), HoloSnapshot.EMPTY.categories(), 0, 1, facing, "no_station");
-        var system = SpaceSimulationSavedData.get(server.getServer()).getOrCreate(station.owner);
+        var system = SpaceSimulationSavedData.get(server.getServer()).getOrCreate(station.networkId());
         var missions = MissionSavedData.get(server.getServer());
         var tick = MissionController.missionTime(server.getServer());
         var crafts = new ArrayList<Craft>();
         for (var mission : missions.craft.values()) {
-            if (!mission.owner.equals(station.owner)) continue;
+            if (!mission.owner.equals(station.networkId())) continue;
             var pos = mission.position;
             var id = mission.rocket.getRocketId();
             var category = system.fleetCategories.category(id, pos.target().equals(SpaceSimulation.SUN_ID)

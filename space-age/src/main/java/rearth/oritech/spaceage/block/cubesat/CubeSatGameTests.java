@@ -157,6 +157,8 @@ public final class CubeSatGameTests {
         test.assertTrue(ramp.initMultiblock(ramp.getBlockState()), "Above and above-forward cores assemble the launcher");
         test.assertTrue(ramp.getConnectedCores().size() == 2, "Exactly two cores belong to the launcher");
         var player = FakePlayerFactory.getMinecraft(level);
+        var network = SpaceSimulationSavedData.get(level.getServer()).join(player.getUUID(), player.getGameProfile().name(), null);
+        ramp.bindNetwork(network);
         test.assertTrue(ramp.createMenu(1, player.getInventory(), player) instanceof LaunchRampMenu,
                 "The standalone launcher provides its planner menu");
         test.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, rampPos, null) == null,
@@ -256,6 +258,7 @@ public final class CubeSatGameTests {
             }
         };
         slotRamp.setLevel(level);
+        slotRamp.bindNetwork(network);
         slotRamp.pattern.setItem(0, CubeSatBlock.createStack(ionCube));
         slotRamp.savePlan(player, slotRamp.createPreview().getRocketId(), plan);
         var system = SpaceSimulationSavedData.getForPlayer(player);
@@ -276,7 +279,7 @@ public final class CubeSatGameTests {
             if (slot == blockedSlot) continue;
             var satellite = ionCube.unfold(UUID.randomUUID(), null);
             var position = MissionState.Position.surface().placed(SpaceObjects.EARTH_X, 0, 0, 0, SpaceObjects.EARTH_ID, OrbitBand.LOW, slot);
-            missions.craft.put(satellite.getRocketId(), new MissionState(player.getUUID(), satellite, FlightPlan.empty(), position,
+            missions.craft.put(satellite.getRocketId(), new MissionState(network, satellite, FlightPlan.empty(), position,
                     system.earthKnowledge.copy(), ramp.launchPosition()));
             testMissions.add(satellite.getRocketId());
         }
@@ -289,6 +292,10 @@ public final class CubeSatGameTests {
         fallback.forEach(state -> testMissions.add(state.rocket.getRocketId()));
         testMissions.forEach(missions.craft::remove);
 
+        ramp.pattern.setItem(0, CubeSatBlock.createStack(pattern));
+        ramp.bindNetwork(UUID.randomUUID());
+        test.assertTrue(ramp.savedPattern() == null && ramp.savedPlan().root().actions().isEmpty() && !ramp.pattern.isEmpty(),
+                "Overriding the launcher's network clears the old program but keeps its physical pattern");
         var brokenCore = rampPos.above().east();
         var coreState = level.getBlockState(brokenCore);
         coreState.getBlock().playerWillDestroy(level, brokenCore, coreState, FakePlayerFactory.getMinecraft(level));

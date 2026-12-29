@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.block.assembler;
 
+import rearth.oritech.spaceage.block.NetworkMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.core.GlobalPos;
@@ -10,7 +11,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
-import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
@@ -173,10 +174,12 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
      */
     public SpaceSimulation.FlightPlannerSnapshot createFlightPlannerSnapshot(ServerPlayer player) {
 
+        var missions = MissionSavedData.get(player.level().getServer());
+        var network = SpaceSimulationSavedData.networkOf(player);
         return SpaceSimulationSavedData.getForPlayer(player)
                 .createFlightPlannerSnapshot(GlobalPos.of(player.level().dimension(), blockPos), rocket.getRocketId())
-                .withStations(RocketDocking.targets(MissionSavedData.get(player.level().getServer()), player.getUUID()))
-                .withOrbitSlots(MissionController.orbitSlots(MissionSavedData.get(player.level().getServer()), player.getUUID(), rocket.getRocketId()));
+                .withStations(RocketDocking.targets(missions, network))
+                .withOrbitSlots(MissionController.orbitSlots(missions, network, rocket.getRocketId()));
     }
 
     public boolean canLaunch() {
@@ -191,7 +194,14 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
 
         if (rocket == null) return;
         SpaceSimulationSavedData.updateFlightPlan(player, GlobalPos.of(player.level().dimension(), blockPos), plan, rocket);
-        player.level().getBlockEntity(blockPos, SpaceAgeBlockEntities.ROCKET_ASSEMBLER.get()).ifPresent(assembler -> assembler.setOwner(player));
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int button) {
+
+        if (button != NetworkMenu.SETTINGS || !(player instanceof ServerPlayer server) || !stillValid(player)) return false;
+        NetworkMenu.settings(server, blockPos);
+        return true;
     }
 
     @Override
@@ -203,7 +213,7 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
     @Override
     public boolean stillValid(Player player) {
 
-        return player.level().getBlockState(blockPos).is(SpaceAgeBlocks.ROCKET_ASSEMBLER)
+        return SpaceMachine.canUse(player, blockPos) && player.level().getBlockState(blockPos).is(SpaceAgeBlocks.ROCKET_ASSEMBLER)
                 && player.distanceToSqr(blockPos.getX() + 0.5, blockPos.getY() + 0.5, blockPos.getZ() + 0.5) <= 64.0;
     }
 }

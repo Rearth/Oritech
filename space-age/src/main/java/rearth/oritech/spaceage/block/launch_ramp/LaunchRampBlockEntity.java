@@ -17,7 +17,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Containers;
-import net.minecraft.world.MenuProvider;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +35,7 @@ import rearth.oritech.api.networking.NetworkedBlockEntity;
 import rearth.oritech.api.networking.SyncField;
 import rearth.oritech.api.networking.SyncType;
 import rearth.oritech.api.transfer.energy.DynamicEnergyStorage;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlock;
 import rearth.oritech.spaceage.client.launch_ramp.ParticleLauncherEffects;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
@@ -67,16 +67,15 @@ import rearth.oritech.util.MultiblockMachineController;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static rearth.oritech.block.base.block.MultiblockMachine.ASSEMBLED;
 
 /**
  * Shoots cube-sats arriving as accelerator particles into space. The block stores its plan and a design preview;
- * the last editor owns the simulation targets. The physical pattern item can be removed after saving.
+ * the bound network owns the simulation targets. The physical pattern item can be removed after saving.
  */
-public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBlockEntity, MenuProvider, MultiblockMachineController {
+public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBlockEntity, SpaceMachine, MultiblockMachineController {
 
     public static final double ELEVATION = Math.toRadians(40);
     public static final int BEAM_TICKS = 60;
@@ -279,6 +278,24 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         return lastOutcome;
     }
 
+    @Override
+    public @Nullable UUID networkId() {
+
+        return owner;
+    }
+
+    @Override
+    public void bindNetwork(@Nullable UUID network) {
+
+        if (owner != null && !owner.equals(network)) {
+            savedPattern = null;
+            savedPlan = FlightPlan.empty();
+            ownerName = "";
+        }
+        owner = network;
+        setChanged();
+    }
+
     public String ownerName() {
 
         return ownerName;
@@ -296,7 +313,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     public FlightPlannerSnapshot createFlightPlannerSnapshot(ServerPlayer player, UUID previewId) {
 
         var showingSaved = savedPattern != null && previewId.equals(previewId(savedPattern));
-        var planOwner = showingSaved && owner != null ? owner : player.getUUID();
+        var planOwner = SpaceSimulationSavedData.networkOf(player);
         var system = SpaceSimulationSavedData.get(player.level().getServer()).getOrCreate(planOwner);
         var plan = showingSaved ? savedPlan : FlightPlan.empty();
         return new FlightPlannerSnapshot(system.id(), previewId, system.createMapObjectData(), plan,
@@ -306,8 +323,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
 
     public List<OrbitSlot> orbitSlots(ServerPlayer player, UUID previewId) {
 
-        var showingSaved = savedPattern != null && previewId.equals(previewId(savedPattern));
-        var planOwner = showingSaved && owner != null ? owner : player.getUUID();
+        var planOwner = SpaceSimulationSavedData.networkOf(player);
         return MissionController.orbitSlots(MissionSavedData.get(player.level().getServer()), planOwner, previewId);
     }
 
@@ -372,11 +388,9 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         return rocket;
     }
 
-    /**
-     * Saving a plan makes the player the owner, since the plan's targets come from their solar system.
-     */
     public void savePlan(ServerPlayer player, UUID previewId, FlightPlan plan) {
 
+        if (owner == null || !owner.equals(SpaceSimulationSavedData.networkOf(player))) return;
         var data = previewPattern(false);
         if ((data == null || !previewId(data).equals(previewId)) && savedPattern != null && previewId(savedPattern).equals(previewId))
             data = savedPattern;
@@ -391,7 +405,6 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         var system = SpaceSimulationSavedData.getForPlayer(player);
         savedPlan = RocketFlightPlanRules.inspect(plan, unfold(data, previewId), system.createObjectData(), true, null).plan();
         savedPattern = data;
-        owner = player.getUUID();
         ownerName = player.getName().getString();
         setChanged();
     }
@@ -411,8 +424,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             return;
         }
         var server = serverLevel.getServer();
-        var launcher = owner != null ? owner : Optional.ofNullable(serverLevel.getNearestPlayer(worldPosition.getX(), worldPosition.getY(),
-                worldPosition.getZ(), -1, false)).map(Player::getUUID).orElse(null);
+        var launcher = activeNetwork(SpaceSimulationSavedData.get(server));
         if (launcher == null) {
             Containers.dropItemStack(serverLevel, worldPosition.getX() + .5, worldPosition.getY() + 1, worldPosition.getZ() + .5, CubeSatBlock.createStack(cube));
             record(particleSpeed, Outcome.DROPPED);
@@ -490,7 +502,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         if (modelChoice != SpacecraftModel.AUTO) output.store("spacecraft_model", SpacecraftModel.CODEC, modelChoice);
         serializeMultiblock(output);
         if (!pattern.isEmpty()) output.store("pattern", ItemStack.CODEC, pattern.getItem(0));
-        if (owner != null) output.store("owner", UUIDUtil.CODEC, owner);
+        if (owner != null) output.store("network", UUIDUtil.CODEC, owner);
         output.putString("owner_name", ownerName);
         if (savedPattern != null) {
             output.store("saved_pattern", CubeSatData.CODEC, savedPattern);
@@ -507,14 +519,10 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         modelChoice = input.read("spacecraft_model", SpacecraftModel.CODEC).orElse(SpacecraftModel.AUTO);
         deserializeMultiblock(input);
         pattern.setItem(0, input.read("pattern", ItemStack.CODEC).orElse(ItemStack.EMPTY));
-        owner = input.read("owner", UUIDUtil.CODEC).orElse(null);
+        owner = input.read("network", UUIDUtil.CODEC).orElse(null);
         ownerName = input.getStringOr("owner_name", "");
         savedPattern = input.read("saved_pattern", CubeSatData.CODEC).orElse(null);
         savedPlan = input.read("saved_plan", FlightPlan.CODEC).orElse(FlightPlan.empty());
-        if (savedPattern == null) {
-            owner = null;
-            ownerName = "";
-        }
         lastSpeed = input.getLongOr("last_speed", 0);
         lastOutcome = Outcome.valueOf(input.getStringOr("last_outcome", Outcome.NONE.name()));
     }

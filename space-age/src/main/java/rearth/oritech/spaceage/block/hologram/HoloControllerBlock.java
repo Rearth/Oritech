@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.block.hologram;
 
+import rearth.oritech.spaceage.block.NetworkMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -67,7 +68,7 @@ public final class HoloControllerBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 
         if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof HoloControllerBlockEntity controller)
-            server.openMenu(controller, pos);
+            NetworkMenu.openMachine(server, controller);
         return InteractionResult.SUCCESS;
     }
 }

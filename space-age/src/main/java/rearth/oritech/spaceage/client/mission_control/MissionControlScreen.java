@@ -1,5 +1,7 @@
 package rearth.oritech.spaceage.client.mission_control;
 
+import rearth.oritech.spaceage.block.NetworkMenu;
+import rearth.oritech.spaceage.client.NetworkScreen;
 import rearth.oritech.spaceage.simulation.FleetCategories;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -345,7 +347,8 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         addComponent(new SurfaceWidget(0, 0, w, h, OritechSurface.PANEL));
         var title = Component.translatable("block.oritech_space_age.mission_control");
         var speedWidth = w < 420 ? 96 : 140;
-        var speedX = w - speedWidth - 12;
+        addComponent(NetworkScreen.gear(w - 30, 7, () -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NetworkMenu.SETTINGS)));
+        var speedX = w - speedWidth - 34;
         var rangeWidth = Math.min(105, (speedX - 20) / 2);
         var rangeX = speedX - rangeWidth - 4;
         addComponent(new LabelWidget(12, 10, rangeX - 16, fit(title, rangeX - 16)).withDarkColor().withTooltip(title));

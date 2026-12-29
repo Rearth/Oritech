@@ -6,7 +6,7 @@ version = "${space_age_mod_version}"
 displayName = "${space_age_mod_name}"
 authors = "rearth"
 description = '''
-A deeply integrated space-age expansion for Oritech.
+Build rockets, plan missions and harvest resources in space.
 '''
 
 [[mixins]]

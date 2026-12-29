@@ -5,10 +5,15 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.PipeBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.ScheduledTickAccess;
 import net.minecraft.util.RandomSource;
+import rearth.oritech.spaceage.block.NetworkMenu;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -25,7 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Map;
 import java.util.function.Function;
 
-public class MissionControlBlock extends SurveyModuleBlock {
+public class MissionControlBlock extends Block implements EntityBlock {
 
     // Approximate the tilted screens in the idle model with boxes inside the block footprint.
     private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateHorizontal(Shapes.or(
@@ -101,10 +106,22 @@ public class MissionControlBlock extends SurveyModuleBlock {
     }
 
     @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+
+        return new GroundStationBlockEntity(pos, state);
+    }
+
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+
+        return level.isClientSide() ? null : (world, pos, block, entity) -> ((GroundStationBlockEntity) entity).tick();
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof GroundStationBlockEntity station) {
-            serverPlayer.openMenu(station, pos);
+            NetworkMenu.openMachine(serverPlayer, station);
         }
         return InteractionResult.SUCCESS;
     }

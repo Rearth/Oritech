@@ -4,16 +4,9 @@ import com.mojang.math.OctahedralGroup;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.FaceAttachedHorizontalDirectionalBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityTicker;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -23,7 +16,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Map;
 
-public class SpaceScannerBlock extends FaceAttachedHorizontalDirectionalBlock implements EntityBlock {
+public class SpaceScannerBlock extends FaceAttachedHorizontalDirectionalBlock {
 
     public static final MapCodec<SpaceScannerBlock> CODEC = simpleCodec(SpaceScannerBlock::new);
     private static final VoxelShape FLOOR_SHAPE = Shapes.or(
@@ -67,24 +60,5 @@ public class SpaceScannerBlock extends FaceAttachedHorizontalDirectionalBlock im
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
 
         return SHAPES.get(state.getValue(FACE)).get(state.getValue(FACING));
-    }
-
-    @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-
-        return new GroundStationBlockEntity(pos, state);
-    }
-
-    @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-
-        super.setPlacedBy(level, pos, state, placer, stack);
-        SurveyModuleBlock.assignOwner(level, pos, placer);
-    }
-
-    @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-
-        return SurveyModuleBlock.stationTicker(level);
     }
 }

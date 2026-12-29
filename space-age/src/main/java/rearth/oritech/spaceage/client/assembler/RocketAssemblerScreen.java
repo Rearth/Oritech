@@ -1,5 +1,6 @@
 package rearth.oritech.spaceage.client.assembler;
 
+import rearth.oritech.spaceage.block.NetworkMenu;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -27,6 +28,7 @@ import rearth.oritech.spaceage.block.assembler.RocketAssemblerMenu;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampMenu;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
+import rearth.oritech.spaceage.client.NetworkScreen;
 import rearth.oritech.spaceage.client.SpaceAgeButtons;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
 import rearth.oritech.spaceage.client.launch_ramp.LaunchRampScreen;
@@ -136,8 +138,14 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             }));
             addComponent(SpaceAgeButtons.panel(92, 9, 92, 20, Component.translatable("screen.oritech_space_age.flight_plan"),
                     ignored -> openFlightPlanner()));
-        } else SpaceAgeButtons.assemblerTabs(0, () -> {
-        }, this::openFlightPlanner).forEach(this::addComponent);
+        } else {
+            SpaceAgeButtons.assemblerTabs(0, () -> {
+            }, this::openFlightPlanner).forEach(this::addComponent);
+            addComponent(NetworkScreen.gear(panelWidth - 30, 10, () -> {
+                RocketAssemblerClientController.submitFlightPlanIfDirty(menu);
+                minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NetworkMenu.SETTINGS);
+            }));
+        }
 
         buildRocketPanel();
         if (selectedSegment != null) addSegmentConfigurationPopup();
@@ -159,7 +167,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
         var nameX = 205;
         var headerControlSize = 18;
-        var nameWidth = Math.clamp(panelWidth - nameX - headerControlSize - 16, 1, 220);
+        var nameWidth = Math.clamp(panelWidth - nameX - headerControlSize - (menu instanceof LaunchRampMenu ? 16 : 38), 1, 220);
         rocketNameField = addRenderableWidget(new EditBox(font, leftPos + nameX, topPos + 10,
                 nameWidth, headerControlSize, Component.translatable("screen.oritech_space_age.rocket_name")));
         rocketNameField.setMaxLength(RocketFlightPlanRules.MAX_ROCKET_NAME_LENGTH);

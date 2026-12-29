@@ -109,19 +109,20 @@ public final class SpaceTrophyGameTests {
 
         var server = test.getLevel().getServer();
         var player = rewardPlayer(test.getLevel());
+        var network = SpaceSimulationSavedData.get(server).join(player.getUUID(), player.getGameProfile().name(), null);
         var missions = MissionSavedData.get(server);
         try {
             var advancement = server.getAdvancements().get(SpaceAgeAdvancements.FULL_ORBIT);
             test.assertTrue(advancement != null, "The generated advancement is loaded");
             for (int slot = 0; slot < SpaceBalance.LOW_ORBIT_SLOTS; slot++) {
-                var mission = new MissionState(player.getUUID(), new ActiveRocketData(Map.of(), Map.of()), FlightPlan.empty(),
+                var mission = new MissionState(network, new ActiveRocketData(Map.of(), Map.of()), FlightPlan.empty(),
                         new MissionState.Position(0, 0, 0, 0, SpaceObjects.EARTH_ID, OrbitBand.LOW, slot, 1,
                                 FlightPlanAction.NO_TARGET, new SegmentRef(BlockPos.ZERO)), new SurveyKnowledge(), BlockPos.ZERO);
                 missions.craft.put(mission.rocket.getRocketId(), mission);
             }
             SpaceAgeAdvancements.recordCompletedOrbits(missions, SpaceSimulationSavedData.get(server));
             // The saved completion can be awarded after the fleet has left, including after an offline completion.
-            missions.craft.values().removeIf(craft -> craft.owner.equals(player.getUUID()));
+            missions.craft.values().removeIf(craft -> craft.owner.equals(network));
             SpaceAgeAdvancements.checkPlayer(player);
             test.assertTrue(player.getAdvancements().getOrStartProgress(advancement).isDone(), "A full orbit awards the advancement");
             var inscription = new TrophyInscription(player.getGameProfile().name(), OrbitBand.LOW);
@@ -139,7 +140,7 @@ public final class SpaceTrophyGameTests {
             var count = player.getInventory().countItem(SpaceAgeBlocks.SPACE_TROPHY.asItem());
             test.assertTrue(count == 1, "An already completed advancement does not award another trophy");
         } finally {
-            missions.craft.values().removeIf(craft -> craft.owner.equals(player.getUUID()));
+            missions.craft.values().removeIf(craft -> craft.owner.equals(network));
             player.getTextFilter().leave();
         }
         test.succeed();

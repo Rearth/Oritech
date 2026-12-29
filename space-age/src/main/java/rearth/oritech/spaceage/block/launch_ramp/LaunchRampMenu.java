@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerMenu;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlock;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampBlockEntity.Outcome;
@@ -128,7 +129,7 @@ public class LaunchRampMenu extends RocketAssemblerMenu {
     public void broadcastChanges() {
 
         super.broadcastChanges();
-        if (ramp == null || !(player instanceof ServerPlayer serverPlayer)) return;
+        if (ramp == null || !(player instanceof ServerPlayer serverPlayer) || !stillValid(player)) return;
         var data = ramp.previewPattern(viewingSaved);
         if (!isPreviewLoaded() || !Objects.equals(data, sentPattern) || sentSaved != viewingSaved || !ramp.savedPlan().equals(sentPlan)) {
             sentPattern = data;
@@ -210,7 +211,7 @@ public class LaunchRampMenu extends RocketAssemblerMenu {
     @Override
     public boolean stillValid(Player player) {
 
-        return player.level().getBlockState(blockPos).is(SpaceAgeBlocks.LAUNCH_RAMP)
+        return SpaceMachine.canUse(player, blockPos) && player.level().getBlockState(blockPos).is(SpaceAgeBlocks.LAUNCH_RAMP)
                 && player.distanceToSqr(blockPos.getX() + .5, blockPos.getY() + .5, blockPos.getZ() + .5) <= 64;
     }
 

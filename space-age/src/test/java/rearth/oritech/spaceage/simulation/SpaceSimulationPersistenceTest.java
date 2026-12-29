@@ -36,6 +36,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpaceSimulationPersistenceTest {
 
     @Test
+    void membershipSurvivesReloadAndLastDepartureResetsTheSystem() {
+
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var data = new SpaceSimulationSavedData();
+        var alice = UUID.randomUUID();
+        var bob = UUID.randomUUID();
+        var network = data.join(alice, "Alice", null);
+        var other = data.join(UUID.randomUUID(), "Casey", null);
+        var system = data.getOrCreate(network).id();
+        assertEquals(network, data.join(bob, "Bob", network));
+        assertEquals(network, data.join(bob, "Bob", other), "Conflicts never switch a player's membership");
+        var saved = SpaceSimulationSavedData.CODEC.encodeStart(NbtOps.INSTANCE, data).getOrThrow();
+        var loaded = SpaceSimulationSavedData.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
+        assertEquals(List.of("Alice", "Bob"), loaded.names(network));
+        assertEquals(system, loaded.getOrCreate(loaded.network(bob)).id());
+        assertFalse(loaded.removeMember(alice));
+        assertTrue(loaded.exists(network));
+        assertEquals(other, loaded.join(alice, "Alice", other));
+        assertTrue(loaded.removeMember(bob));
+        assertFalse(loaded.exists(network));
+        assertTrue(loaded.exists(other));
+        assertNotEquals(network, loaded.join(bob, "Bob", network), "A stale block cannot resurrect a deleted network");
+    }
+
+    @Test
     void savesSettingsTargetsAndBranches(@TempDir Path directory) throws Exception {
 
         SharedConstants.tryDetectVersion();

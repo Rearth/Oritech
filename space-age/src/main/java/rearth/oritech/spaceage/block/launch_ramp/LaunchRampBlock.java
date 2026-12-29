@@ -29,6 +29,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+import rearth.oritech.spaceage.block.NetworkMenu;
 import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.util.CollisionShapes;
 import rearth.oritech.util.TooltipHelper;
@@ -98,7 +99,7 @@ public class LaunchRampBlock extends Block implements EntityBlock, TooltipProvid
                 player.sendSystemMessage(Component.translatable("message.oritech.machine.missing_core"));
             return InteractionResult.SUCCESS;
         }
-        serverPlayer.openMenu(launcher, pos);
+        NetworkMenu.openMachine(serverPlayer, launcher);
         return InteractionResult.SUCCESS;
     }
 

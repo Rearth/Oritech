@@ -37,7 +37,7 @@ import java.util.Random;
 import java.util.UUID;
 
 /**
- * Generates each player's finite asteroid system once, then persists the resolved objects.
+ * Generates each network's finite asteroid system once, then persists the resolved objects.
  */
 public final class AsteroidGenerator {
 

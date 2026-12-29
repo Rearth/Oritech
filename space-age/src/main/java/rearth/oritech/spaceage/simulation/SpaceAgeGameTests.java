@@ -43,6 +43,7 @@ import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.NetworkGameTests;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
@@ -135,6 +136,7 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("launch_ramp", () -> CubeSatGameTests::launchRamp);
 
         // Ground stations, surveys and power
+        FUNCTIONS.register("space_network", () -> NetworkGameTests::membership);
         FUNCTIONS.register("mission_control_initial", () -> SpaceAgeGameTests::missionControlInitial);
         FUNCTIONS.register("space_scanner_mount", () -> SpaceAgeGameTests::spaceScannerMount);
         FUNCTIONS.register("earth_scan", () -> SpaceAgeGameTests::earthScan);
@@ -525,6 +527,8 @@ public final class SpaceAgeGameTests {
         level.setBlock(pos, SpaceAgeBlocks.MISSION_CONTROL.get().defaultBlockState(), 3);
         var player = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "FleetWorldTest"));
         player.setPos(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        var station = (GroundStationBlockEntity) level.getBlockEntity(pos);
+        station.bindNetwork(SpaceSimulationSavedData.get(level.getServer()).join(player.getUUID(), player.getGameProfile().name(), null));
         var menu = new MissionControlMenu(1, player.getInventory(), pos);
         player.containerMenu = menu;
         var fleet = MissionNetworking.fleetPayload(player);
@@ -556,7 +560,6 @@ public final class SpaceAgeGameTests {
         test.assertTrue(level.getBlockEntity(pos.above()) == null, "Antenna is a passive block without storage or a menu");
         test.assertTrue(level.getCapability(Capabilities.Energy.BLOCK, pos.above(), null) == null, "Antenna exposes no energy capability");
 
-        var station = (GroundStationBlockEntity) level.getBlockEntity(pos);
         test.runAfterDelay(21, () -> {
             test.assertTrue(station.connectedAntennas == 1, "An antenna on Mission Control works without any RF source");
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
@@ -663,7 +666,7 @@ public final class SpaceAgeGameTests {
             var shape = state.getShape(level, pos);
             test.assertTrue(scannerBaseAt(shape, support) && !scannerBaseAt(shape, support.getOpposite()),
                     "The scanner shape has its base against the support");
-            test.assertTrue(level.getBlockEntity(pos) instanceof GroundStationBlockEntity, "The scanner still has its station block entity");
+            test.assertTrue(level.getBlockEntity(pos) == null, "A mounted scanner is passive until launched");
             level.removeBlock(supportPos, false);
             test.assertTrue(level.getBlockState(pos).isAir(), "Removing the support detaches the scanner");
         }

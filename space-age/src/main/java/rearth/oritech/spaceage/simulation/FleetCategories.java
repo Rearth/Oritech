@@ -13,7 +13,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Per-player fleet organization saved with the world; the client edits a synchronized copy.
+ * Fleet categories are shared by the network. The client edits a synchronized copy.
  */
 public final class FleetCategories {
 

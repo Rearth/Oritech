@@ -9,6 +9,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import rearth.oritech.api.networking.NetworkManager;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.block.hologram.HoloControllerBlockEntity;
 import rearth.oritech.spaceage.block.hologram.HoloControllerMenu;
 import rearth.oritech.spaceage.block.hologram.HoloSettings;
@@ -42,7 +43,7 @@ public final class HoloNetworking {
                 || !(player.level().getBlockEntity(payload.pos()) instanceof HoloControllerBlockEntity controller))
             return false;
         var station = controller.station();
-        if (station == null || !station.owner.equals(player.getUUID()) && !player.isCreative()) return false;
+        if (station == null || !SpaceMachine.canUse(player, menu.pos)) return false;
         controller.settings = payload.settings().normalized();
         controller.setChanged();
         return true;

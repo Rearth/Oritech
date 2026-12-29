@@ -5,6 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import rearth.oritech.spaceage.block.SpaceMachine;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerMenu;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
@@ -164,7 +165,7 @@ public class MissionControlMenu extends RocketAssemblerMenu {
     @Override
     public boolean stillValid(Player player) {
 
-        return player.level().getBlockState(blockPos).is(SpaceAgeBlocks.MISSION_CONTROL)
+        return SpaceMachine.canUse(player, blockPos) && player.level().getBlockState(blockPos).is(SpaceAgeBlocks.MISSION_CONTROL)
                 && player.distanceToSqr(blockPos.getX() + .5, blockPos.getY() + .5, blockPos.getZ() + .5) <= 64;
     }
 }

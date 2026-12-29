@@ -1,39 +1,55 @@
 package rearth.oritech.spaceage.simulation;
 
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.RegistryAccess;
-import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
-import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator.Definitions;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
-import rearth.oritech.spaceage.simulation.mission.MissionState;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import org.jetbrains.annotations.Nullable;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator.Definitions;
+import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
+import rearth.oritech.spaceage.simulation.mission.MissionSavedData;
+import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
+import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 
-import java.util.HashMap;
 import java.util.Collection;
-import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * Saves each player's system and assembler plans together so asteroid targets keep their IDs.
+ * Saves each network's system and assembler plans together so asteroid targets keep their IDs.
  */
 public class SpaceSimulationSavedData extends SavedData {
 
-    public static final Codec<SpaceSimulationSavedData> CODEC =
-            Codec.unboundedMap(UUIDUtil.STRING_CODEC, SpaceSimulation.CODEC)
-                    .xmap(SpaceSimulationSavedData::new, data -> data.simulations);
+    private record Member(UUID network, String name) {
+
+        private static final Codec<Member> CODEC = RecordCodecBuilder.create(i -> i.group(
+                UUIDUtil.STRING_CODEC.fieldOf("network").forGetter(Member::network),
+                Codec.STRING.fieldOf("name").forGetter(Member::name)
+        ).apply(i, Member::new));
+    }
+
+    private static final Codec<Map<UUID, SpaceSimulation>> SYSTEMS = Codec.unboundedMap(UUIDUtil.STRING_CODEC, SpaceSimulation.CODEC);
+    public static final Codec<SpaceSimulationSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
+            SYSTEMS.fieldOf("systems").forGetter(data -> data.simulations),
+            Codec.unboundedMap(UUIDUtil.STRING_CODEC, Member.CODEC).fieldOf("members").forGetter(data -> data.members)
+    ).apply(i, SpaceSimulationSavedData::new));
     private static final SavedDataType<SpaceSimulationSavedData> TYPE = new SavedDataType<>(
             OritechSpaceAge.id("space_simulations"), SpaceSimulationSavedData::new, CODEC, null);
 
+    private final Map<UUID, Member> members = new HashMap<>();
     private final Map<UUID, SpaceSimulation> simulations = new HashMap<>();
     private List<SpaceSimulation.SpaceObjectData> resourceBodies = List.of();
     private Definitions generation = AsteroidGenerator.defaults();
@@ -43,8 +59,9 @@ public class SpaceSimulationSavedData extends SavedData {
     public SpaceSimulationSavedData() {
     }
 
-    private SpaceSimulationSavedData(Map<UUID, SpaceSimulation> simulations) {
+    private SpaceSimulationSavedData(Map<UUID, SpaceSimulation> simulations, Map<UUID, Member> members) {
 
+        this.members.putAll(members);
         this.simulations.putAll(simulations);
         this.simulations.values().forEach(simulation -> simulation.fleetCategories.onChange(saved -> setDirty()));
     }
@@ -52,8 +69,8 @@ public class SpaceSimulationSavedData extends SavedData {
     public static SpaceSimulationSavedData get(MinecraftServer server) {
 
         var data = server.overworld().getDataStorage().computeIfAbsent(TYPE);
-        data.resourceBodies = ResourceBodies.objects(server.registryAccess());
         if (data.generationRegistries != server.registryAccess()) {
+            data.resourceBodies = ResourceBodies.objects(server.registryAccess());
             data.generation = AsteroidGenerator.definitions(server.registryAccess());
             data.generation.validateBlocks();
             data.generationRegistries = server.registryAccess();
@@ -67,23 +84,84 @@ public class SpaceSimulationSavedData extends SavedData {
         return get(player.level().getServer());
     }
 
+    public @Nullable UUID network(UUID player) {
+
+        var member = members.get(player);
+        return member == null ? null : member.network();
+    }
+
+    public static @Nullable UUID networkOf(ServerPlayer player) {
+
+        return get(player).network(player.getUUID());
+    }
+
+    public boolean exists(@Nullable UUID network) {
+
+        return network != null && simulations.containsKey(network);
+    }
+
+    public List<String> names(UUID network) {
+
+        return members.values().stream().filter(member -> member.network().equals(network))
+                .map(Member::name).sorted(String.CASE_INSENSITIVE_ORDER).toList();
+    }
+
+    public void refreshName(ServerPlayer player) {
+
+        var id = network(player.getUUID());
+        if (id != null) join(player.getUUID(), player.getGameProfile().name(), id);
+    }
+
+    // Only a deliberate machine interaction may create a membership.
+    public UUID join(UUID player, String name, @Nullable UUID machine) {
+
+        var id = network(player);
+        if (id == null) id = exists(machine) ? machine : UUID.randomUUID();
+        getOrCreate(id);
+        var member = new Member(id, name);
+        if (!member.equals(members.put(player, member))) setDirty();
+        return id;
+    }
+
+    // Returns true only when the network was deleted.
+    boolean removeMember(UUID player) {
+
+        var member = members.remove(player);
+        if (member == null) return false;
+        setDirty();
+        if (members.values().stream().anyMatch(other -> other.network().equals(member.network()))) return false;
+        simulations.remove(member.network());
+        return true;
+    }
+
+    public void leave(ServerPlayer player) {
+
+        var id = network(player.getUUID());
+        if (!removeMember(player.getUUID())) return;
+        var server = player.level().getServer();
+        var missions = MissionSavedData.get(server);
+        var removed = missions.deleteCrafts(id, List.copyOf(missions.craft.keySet()));
+        RocketSimulationController.discard(server, removed);
+    }
+
     public static SpaceSimulation getForPlayer(ServerPlayer player) {
 
-        return get(player).getOrCreate(player.getUUID());
+        var data = get(player);
+        return data.getOrCreate(Objects.requireNonNull(data.network(player.getUUID())));
     }
 
     public static void updateFlightPlan(ServerPlayer player, GlobalPos assembler,
                                         SpaceSimulation.FlightPlan plan, ActiveRocketData rocket) {
 
-        get(player).updateFlightPlan(player.getUUID(), assembler, plan, rocket);
+        get(player).updateFlightPlan(Objects.requireNonNull(networkOf(player)), assembler, plan, rocket);
     }
 
-    public SpaceSimulation getOrCreate(UUID player) {
+    public SpaceSimulation getOrCreate(UUID network) {
 
-        var simulation = simulations.get(player);
+        var simulation = simulations.get(network);
         if (simulation == null) {
-            simulation = new SpaceSimulation(AsteroidGenerator.seed(worldSeed, player), generation);
-            simulations.put(player, simulation);
+            simulation = new SpaceSimulation(AsteroidGenerator.seed(worldSeed, network), generation);
+            simulations.put(network, simulation);
             simulation.fleetCategories.onChange(saved -> setDirty());
             setDirty();
         }
@@ -98,8 +176,8 @@ public class SpaceSimulationSavedData extends SavedData {
         simulations.forEach((owner, system) -> system.tickAsteroids(level, attached.getOrDefault(owner, Set.of())));
     }
 
-    void updateFlightPlan(UUID player, GlobalPos assembler, SpaceSimulation.FlightPlan plan, ActiveRocketData rocket) {
+    void updateFlightPlan(UUID network, GlobalPos assembler, SpaceSimulation.FlightPlan plan, ActiveRocketData rocket) {
 
-        if (getOrCreate(player).updateFlightPlan(assembler, plan, rocket)) setDirty();
+        if (getOrCreate(network).updateFlightPlan(assembler, plan, rocket)) setDirty();
     }
 }
