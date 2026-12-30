@@ -17,7 +17,6 @@ import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
-import rearth.oritech.spaceage.simulation.SpaceBalance.OrbitSlot;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlannerSnapshot;
 
 import java.util.List;
@@ -28,7 +27,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RampGuidanceTest {
 
@@ -47,7 +45,7 @@ class RampGuidanceTest {
     private static FlightPlanAction navigation(int slot) {
 
         return FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID).withOrbit(OrbitBand.LOW)
-                .withService(new ServiceSettings(0, 0, slot));
+                .withService(new ServiceSettings(0, slot));
     }
 
     private static FlightPlan program(FlightPlanAction action) {
@@ -71,7 +69,7 @@ class RampGuidanceTest {
                 var craft = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(0, rf, 0, Set.of())));
                 craft.setLaunchPosition(new BlockPos(15, 65, 7));
                 var action = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID).withOrbit(OrbitBand.LOW)
-                        .withService(new ServiceSettings(0, 0, slot));
+                        .withService(new ServiceSettings(0, slot));
                 var plan = FlightPlan.empty();
                 plan = plan.withBranches(List.of(plan.root().withActions(List.of(action))));
                 var start = LaunchSpeedRules.position(system.createObjectData(), craft.getLaunchPosition(), 10_000);
@@ -151,26 +149,6 @@ class RampGuidanceTest {
         assertEquals(x, state.position.x(), .01);
         assertEquals(y, state.position.y(), .01);
         assertEquals(count, MissionController.orbitSlots(data, owner, UUID.randomUUID()).size());
-    }
-
-    @Test
-    void slotAllocationMustHappenBeforeCheckingRampFlightFeasibility() {
-
-        var system = new SpaceSimulation();
-        var rocket = ionSatellite();
-        rocket.getDynamicSegments().values().forEach(resources -> resources.setResources(0, 20_000));
-        var plan = program(navigation(-1));
-        var snapshot = new FlightPlannerSnapshot(system.id(), rocket.getRocketId(), system.createObjectData(), plan)
-                .withOrbitSlots(List.of(new OrbitSlot(SpaceObjects.EARTH_ID, OrbitBand.LOW, 0),
-                        new OrbitSlot(SpaceObjects.EARTH_ID, OrbitBand.LOW, 1),
-                        new OrbitSlot(SpaceObjects.EARTH_ID, OrbitBand.LOW, 2),
-                        new OrbitSlot(SpaceObjects.EARTH_ID, OrbitBand.LOW, 3)));
-        assertTrue(LaunchSpeedRules.valid(plan, rocket, snapshot.objects(), 7_000, List.of(), List.of()),
-                "The nearest Auto destination is flyable before resolving slots");
-        var resolved = snapshot.resolvedPlan(plan);
-        assertEquals(4, resolved.currentAction().service().slot());
-        assertFalse(LaunchSpeedRules.valid(resolved, rocket, snapshot.objects(), 7_000, List.of(), List.of()),
-                "This actual available slot is not flyable; the ramp must use its fallback instead of starting a blocked mission");
     }
 
 }

@@ -5,10 +5,14 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
+import rearth.oritech.spaceage.simulation.SpaceBalance;
+import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
+import rearth.oritech.spaceage.simulation.SpaceSimulation.OrbitBand;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentConfiguration;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
+import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.CraftPath;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.FlightPath;
 import rearth.oritech.spaceage.simulation.mission.MissionState.Telemetry;
 
@@ -37,7 +41,6 @@ public final class ActiveTransfer {
     long ticks;
     BlockPos landing;
     private FlightPlan forecastPlan;
-    private Collection<RecipeHolder<VacuumRecipe>> forecastRecipes;
     private MissionForecast.Navigation forecast = MissionForecast.Navigation.EMPTY;
 
     ActiveTransfer(Telemetry start, List<SpaceObjectData> objects, List<DockingTarget> stations) {
@@ -55,9 +58,38 @@ public final class ActiveTransfer {
         this.landing = landing.orElse(null);
     }
 
+    CraftPath rootPath() {
+
+        if (path == null) return null;
+        var id = start.plan().root().id();
+        for (var craft : path.paths())
+            if (craft.branchId().equals(id)) return craft;
+        return null;
+    }
+
+    // Stop a movement batch at the next physical event on this branch.
+    long nextStepDelay(long interval) {
+
+        var root = rootPath();
+        if (root == null) return interval;
+        var arrival = (long) Math.ceil(root.durationSeconds() * SpaceBalance.TICKS_PER_SECOND - 1e-7) - ticks;
+        if (arrival > 0) interval = Math.min(interval, arrival);
+        var action = start.plan().currentAction();
+        if (action.targetId().equals(SpaceObjects.EARTH_ID) && action.orbit() == OrbitBand.SURFACE) {
+            var reentry = arrival - SpaceBalance.REENTRY_SECONDS * SpaceBalance.TICKS_PER_SECOND;
+            if (reentry > 0) interval = Math.min(interval, reentry);
+        }
+        for (var event : path.boosterEvents()) {
+            if (!event.branchId().equals(root.branchId())) continue;
+            var remaining = (long) Math.ceil(event.timeSeconds() * SpaceBalance.TICKS_PER_SECOND) - ticks;
+            if (remaining > 0) interval = Math.min(interval, remaining);
+        }
+        return interval;
+    }
+
     MissionForecast.Navigation forecast(FlightPlan plan, Collection<RecipeHolder<VacuumRecipe>> recipes) {
 
-        if (!plan.equals(forecastPlan) || forecastRecipes != recipes) {
+        if (!plan.equals(forecastPlan)) {
             // Detached stages still existed at the transfer start and must retain their original firing rules.
             var configurations = new ArrayList<>(plan.segmentConfigurations());
             var configured = configurations.stream().map(SegmentConfiguration::segment).collect(Collectors.toSet());
@@ -65,7 +97,6 @@ public final class ActiveTransfer {
             var flight = RocketFlightPathCalculator.calculateFrom(start.rocket(), objects, plan.withSegmentConfigurations(configurations), start.position(), recipes, stations);
             forecast = MissionForecast.Navigation.forClient(flight);
             forecastPlan = plan;
-            forecastRecipes = recipes;
         }
         return forecast;
     }

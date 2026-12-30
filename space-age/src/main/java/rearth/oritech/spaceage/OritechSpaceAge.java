@@ -104,7 +104,8 @@ public final class OritechSpaceAge {
         SpaceAgeMenus.MENUS.register(modEventBus);
         SpaceAgeCreativeTabs.TABS.register(modEventBus);
         modEventBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
-            if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) event.accept(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get());
+            if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS)
+                event.accept(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get());
         });
         SpaceAgeSounds.SOUND_EVENTS.register(modEventBus);
     }

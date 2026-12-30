@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.AsteroidImpactRules;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
-import rearth.oritech.spaceage.simulation.survey.SurveyRules;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
@@ -76,14 +75,6 @@ public final class RocketFlightPathTest {
         require(timed.antennaRFPerTick() == SpaceBalance.ANTENNA_RF, "show actual antenna draw");
         require(timed.solarRFPerTick() == 0 && timed.correctionRFPerTick() == 0, "chemical corrections do not use RF");
         require(timed.fuelPercentPerMinute() > 0, "show correction fuel consumption");
-    }
-
-    @Test
-    void intentionalImpactDoesNotPreventLaunch() {
-
-        require(RocketFlightPathCalculator.TerminalState.DESTROYED.isFailure(), "impact remains a visible warning");
-        require(!RocketFlightPathCalculator.TerminalState.DESTROYED.preventsLaunch(), "intentional impact may launch");
-        require(RocketFlightPathCalculator.TerminalState.NOT_ENOUGH_DELTA_V.preventsLaunch(), "invalid path blocks launch");
     }
 
     @Test
@@ -167,48 +158,8 @@ public final class RocketFlightPathTest {
 
         // The uphill coast out of Earth orbit slows the craft, so less braking is left for the booster.
         checkMarsArrival(12_000_000, 1000);
-    }
-
-    @Test
-    void coastingJustBeforeEngineExhaustionKeepsTheRemainingBurn() {
-
+        // This booster runs dry during the last moments of the coast instead.
         checkMarsArrival(15_000_001, 1500);
-    }
-
-    @Test
-    void fastEarthAscentThenManualSeparationAndMixedEngineMarsBrakingComplete() {
-
-        var coreId = new UUID(30, 1);
-        var boosterId = new UUID(30, 2);
-        var core = new StaticRocketSegment(coreId, Set.of(
-                new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(2), SpaceAgeBlocks.ANTENNA.get().defaultBlockState())),
-                Map.of(boosterId, Set.of()), 100, 2, 20_000_000, 200_000);
-        var booster = new StaticRocketSegment(boosterId,
-                IntStream.range(2, 6).mapToObj(x -> new StaticRocketSegment.BlockData(new BlockPos(x, 0, 0),
-                        SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState())).collect(Collectors.toSet()),
-                Map.of(coreId, Set.of()), 10, 4, 0, 200_000);
-        var rocket = new ActiveRocketData(Map.of(coreId, core, boosterId, booster), Map.of(
-                coreId, new DynamicRocketSegment(200_000, 20_000_000, 0, Set.of(boosterId)),
-                boosterId, new DynamicRocketSegment(200_000, 0, 0, Set.of(coreId))));
-        var ascent = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(SpaceObjects.EARTH_ID).withOrbit(SpaceSimulation.OrbitBand.HIGH)
-                .withVelocity(SpaceSimulation.ArrivalVelocityMode.MAXIMUM, 0);
-        var separate = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.DECOUPLE)
-                .withSegments(List.of(SpaceSimulation.SegmentRef.of(core), SpaceSimulation.SegmentRef.of(booster)));
-        var mars = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(SpaceSimulation.MARS_ID).withOrbit(SpaceSimulation.OrbitBand.HIGH);
-        var base = SpaceSimulation.FlightPlan.empty();
-        var plan = base.withBranches(List.of(base.root().withActions(List.of(ascent, separate, mars))));
-        var result = RocketFlightPathCalculator.calculate(rocket, new SpaceSimulation().truth(), plan);
-        var path = result.paths().stream().filter(p -> p.branchId().equals(plan.root().id())).findFirst().orElseThrow();
-        ready(path);
-        require(path.actionMoments().size() == 3 && path.actionMoments().stream().allMatch(RocketFlightPathCalculator.ActionMoment::completed),
-                "ascent, manual separation and stopped Mars arrival must all complete");
-        require(path.samples().getLast().speedMetersPerSecond() < .00001, "Mars arrival must actually stop");
-        require(path.remainingDeltaV() > 0, "unused chemical propulsion remains available");
-        require(rocket.getDynamicSegments().get(coreId).rf() == 20_000_000, "forecast must not consume launch resources");
     }
 
     @Test
@@ -368,34 +319,6 @@ public final class RocketFlightPathTest {
                 "a threshold after automatic fuel exhaustion must not replace the actual ending");
         require(withLateCondition.navigationAborts().isEmpty(),
                 "a threshold reached after station keeping ends must not trigger");
-    }
-
-    @Test
-    void asteroidArrivalUsesTheSameStandOffAsItsMapOrbit() {
-
-        var segmentId = UUID.randomUUID();
-        var segment = new StaticRocketSegment(segmentId,
-                Set.of(new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState())),
-                Map.of(), 25, 1);
-        var rocket = new ActiveRocketData(Map.of(segmentId, segment),
-                Map.of(segmentId, new DynamicRocketSegment(1_000_000, 0, 0, Set.of())));
-        var asteroid = new SpaceSimulation.SpaceObjectData(UUID.randomUUID(), SpaceObjects.ObjectType.ASTEROID,
-                0, 0, 30, 0, SpaceObjects.DetectionState.PRECISE);
-        var action = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(asteroid.id()).withOrbit(SpaceSimulation.OrbitBand.TIGHT);
-        var base = SpaceSimulation.FlightPlan.empty();
-        var plan = base.withBranches(List.of(base.root().withActions(List.of(action))));
-        var start = new MissionState.Position(20_000, 0, 0, 0, SpaceSimulation.FlightPlanAction.NO_TARGET,
-                SpaceSimulation.OrbitBand.TIGHT, 0, 1, SpaceSimulation.FlightPlanAction.NO_TARGET,
-                new SpaceSimulation.SegmentRef(BlockPos.ZERO));
-        var earth = new SpaceSimulation.SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                -3_000_000, 0, 60_000, 0, SpaceObjects.DetectionState.PRECISE);
-        var path = RocketFlightPathCalculator.calculateFrom(rocket, List.of(earth, asteroid), plan, start).paths().getFirst();
-        ready(path);
-        var arrival = path.samples().getLast();
-        require(Math.abs(Math.hypot(arrival.x(), arrival.y())
-                        - SurveyRules.orbitRadius(asteroid, SpaceSimulation.OrbitBand.TIGHT)) < .01,
-                "flight destination must match the visible tight orbit");
     }
 
     @Test

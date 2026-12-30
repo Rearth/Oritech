@@ -159,10 +159,9 @@ final class FlightPlannerCards {
             var branchPath = screen.calculatedFlight().paths().stream()
                     .filter(path -> path.branchId().equals(branch.id())).findFirst().orElse(null);
             if (branchPath != null && branchPath.terminalState().isFailure()) {
-                var reason = branchPath.failure().<Component>map(failure -> failure.description().withStyle(FlightPlannerLabels.terminalStyle(branchPath.terminalState())))
-                        .orElseGet(() -> FlightPlannerLabels.blockedTooltip(branchPath.terminalState()));
+                var reason = FlightPlannerLabels.blockedTooltip(branchPath, branchPath.terminalState());
                 branchButton.withTooltip(reason);
-                scroll.addChild(cardBorder(branchX, rowY + 5, BRANCH_CARD_WIDTH, 58, List.of(reason),
+                scroll.addChild(cardBorder(branchX, rowY + 5, BRANCH_CARD_WIDTH, 58, reason,
                         0xFF000000 | FlightPlannerLabels.terminalStyle(branchPath.terminalState()).getColor()));
             }
             screen.registerPowerTooltip(branchButton);
@@ -309,10 +308,11 @@ final class FlightPlannerCards {
             card.addTooltipLine(Component.translatable("screen.oritech_space_age.mission.accepted_read_only"));
         var issues = screen.computerIssues().stream().filter(issue -> issue.branchId().equals(branch.id())
                 && (issue.actionId().equals(action.id()) || issue.actionId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET))).toList();
-        issues.forEach(issue -> card.addTooltipLine(issue.description()));
+        issues.forEach(issue -> issue.lines().forEach(card::addTooltipLine));
         scroll.addChild(card);
         if (!issues.isEmpty()) {
-            var tooltip = new ArrayList<Component>(issues.stream().map(RocketFlightPlanRules.Issue::description).toList());
+            var tooltip = new ArrayList<Component>();
+            issues.forEach(issue -> tooltip.addAll(issue.lines()));
             tooltip.addAll(screen.navigationContext(action.id()));
             scroll.addChild(blockedBorder(cursorX, rowY, NORMAL_CARD_WIDTH - 8, CARD_HEIGHT, tooltip));
         }

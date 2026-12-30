@@ -34,6 +34,11 @@ public final class SpaceBalance {
      */
     public static final int LAUNCH_ORBIT_HEIGHT_BLOCKS = 1_000;
     /**
+     * Height in world blocks and duration in seconds of the visible descent to Earth. Both set how early players spot it.
+     */
+    public static final int REENTRY_HEIGHT_BLOCKS = 1_600;
+    public static final int REENTRY_SECONDS = 15;
+    /**
      * Full-power thrust in newtons per chemical engine, in vacuum and atmosphere.
      */
     public static final double CHEMICAL_THRUST_NEWTONS = 500_000;
@@ -144,10 +149,6 @@ public final class SpaceBalance {
      */
     public static final long ANTENNA_RF = 10;
     /**
-     * Maximum distance in map metres for direct observation sharing between powered craft.
-     */
-    public static final double ANTENNA_RANGE = 300_000;
-    /**
      * Earth altitude in metres covered by connected ground antennas without an orbital relay ring.
      */
     public static final double GROUND_COMMAND_ALTITUDE = 10_000;
@@ -188,9 +189,21 @@ public final class SpaceBalance {
 
     // Impacts and asteroid handling.
     /**
-     * Joules per TNT block when accounting for explosive payload energy.
+     * Payload joules per TNT block, equal to 100 kg of TNT.
      */
-    public static final double TNT_ENERGY_JOULES = 4_184_000;
+    public static final double TNT_ENERGY_JOULES = 418_400_000;
+    /**
+     * Payload joules per low-yield nuclear device, equal to 500 t of TNT.
+     */
+    public static final double LOW_YIELD_NUKE_ENERGY_JOULES = 2.092e12;
+    /**
+     * Payload joules per Manhattan module, equal to 5 kt of TNT. A few shatter an ordinary asteroid.
+     */
+    public static final double MANHATTAN_ENERGY_JOULES = 2.092e13;
+    /**
+     * Impact joules matching a vanilla TNT explosion when craft hit the ground.
+     */
+    public static final double WORLD_EXPLOSION_ENERGY = 4_184_000;
     /**
      * Impact/explosion joules per stored chemical burn tick; does not set engine output or consumption.
      */
@@ -227,6 +240,22 @@ public final class SpaceBalance {
      * Impact joules per kilogram used to excavate asteroid chips.
      */
     public static final double ASTEROID_CHIP_ENERGY_PER_KILOGRAM = 3_000;
+    /**
+     * Share of an asteroid excavated at the plain chip cost. Deeper excavation has diminishing returns.
+     */
+    public static final double ASTEROID_EASY_CHIP_FRACTION = 0.2;
+    /**
+     * Share of an asteroid excavated just below the breakup energy.
+     */
+    public static final double ASTEROID_MAX_CHIP_FRACTION = 0.6;
+    /**
+     * Size ratio between consecutive impact chunks, so equal impacts always split the same way.
+     */
+    public static final double ASTEROID_FRAGMENT_SIZE_RATIO = 0.8;
+    /**
+     * Most blocks one impact excavates from an inexhaustible body. Keeps single chunks near natural asteroid sizes.
+     */
+    public static final int MAX_RESOURCE_BODY_BLOCKS = 800_000;
     /**
      * Reference minimum excavated mass in kg; small asteroids use a fraction of their mass instead.
      */

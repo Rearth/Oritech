@@ -14,7 +14,6 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -80,15 +79,14 @@ class ResourceBodiesTest {
         assertTrue(simulation.createObjectData().contains(body), "Fixed bodies are known without a survey");
         var initialCount = simulation.truth().stream().filter(object -> object.type() == ObjectType.ASTEROID).count();
         var expectedChunks = 0;
-        var counts = new HashSet<Integer>();
+        var expected = AsteroidImpactRules.predictArrival(20_000, body, 1_500, null, FlightPlanAction.create(ActionType.NAVIGATE_TO));
         for (int index = 0; index < 20; index++) {
             var action = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(body.id());
-            var impact = AsteroidImpactRules.predictArrival(20_000, body, 300, null, action);
-            assertEquals(impact, AsteroidImpactRules.predictArrival(20_000, body, 300, null, action));
+            var impact = AsteroidImpactRules.predictArrival(20_000, body, 1_500, null, action);
+            assertEquals(expected.fragments(), impact.fragments(), "Equal impacts always split the same way");
             assertEquals(AsteroidImpactRules.FragmentationMode.CHIPPING, impact.fragmentationMode());
-            assertTrue(impact.fragmentCount() >= 1 && impact.fragmentCount() <= 3);
-            counts.add(impact.fragmentCount());
-            assertEquals(300, impact.fragments().stream().mapToDouble(AsteroidImpactRules.AsteroidFragment::mass).sum());
+            assertEquals(3, impact.fragmentCount());
+            assertEquals(7_500, impact.fragments().stream().mapToDouble(AsteroidImpactRules.AsteroidFragment::mass).sum());
             for (var fragment : impact.fragments()) {
                 assertTrue(fragment.mass() > 0);
                 assertEquals(fragment.mass(), DenseOres.mass(fragment.materials()));
@@ -99,7 +97,6 @@ class ResourceBodiesTest {
             assertNotNull(simulation.applyAsteroidImpact(body.id(), impact));
             assertEquals(body, simulation.truth().stream().filter(object -> object.id().equals(body.id())).findFirst().orElseThrow());
         }
-        assertTrue(counts.size() > 1);
         assertEquals(initialCount + expectedChunks, simulation.truth().stream().filter(object -> object.type() == ObjectType.ASTEROID).count());
         var loaded = SpaceSimulation.CODEC.parse(NbtOps.INSTANCE,
                 SpaceSimulation.CODEC.encodeStart(NbtOps.INSTANCE, simulation).getOrThrow()).getOrThrow();
@@ -124,7 +121,10 @@ class ResourceBodiesTest {
         assertEquals(AsteroidImpactRules.ArrivalOutcome.SAFE_APPROACH, safe.outcome());
         assertTrue(safe.fragments().isEmpty());
         var tiny = AsteroidImpactRules.predictArrival(1, body, 13, null, action);
-        assertTrue(tiny.fragmentCount() >= 1 && tiny.fragmentCount() <= 3);
+        assertEquals(1, tiny.fragmentCount());
+        var nuclear = AsteroidImpactRules.predictArrival(20_000, body, 300, null, action, SpaceBalance.MANHATTAN_ENERGY_JOULES * 4);
+        assertEquals(SpaceBalance.MAX_RESOURCE_BODY_BLOCKS, blocks(nuclear));
+        assertEquals(5, nuclear.fragmentCount());
         assertTrue(tiny.fragments().stream().allMatch(fragment -> !fragment.materials().isEmpty()));
     }
 }

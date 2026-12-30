@@ -45,11 +45,11 @@ public record EarthScan(int x, int z, int radius, Target target) {
     public static final Identifier MAP_MODEL = OritechSpaceAge.id("earth_survey_map");
     public static final Codec<EarthScan> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.fieldOf("x").forGetter(EarthScan::x), Codec.INT.fieldOf("z").forGetter(EarthScan::z),
-            Codec.INT.optionalFieldOf("radius", 0).forGetter(EarthScan::radius), Target.CODEC.fieldOf("target").forGetter(EarthScan::target)
+            Codec.INT.fieldOf("radius").forGetter(EarthScan::radius), Target.CODEC.fieldOf("target").forGetter(EarthScan::target)
     ).apply(i, EarthScan::new));
+    public static final int PREVIEW_SIZE = 32;
     private static final int MIN_RADIUS = 64;
     private static final int MAX_RADIUS = 2048;
-    private static final int PREVIEW_SIZE = 32;
     private static final int MAX_STRUCTURE_CHECKS = 32;
     private static final int MAX_CHUNK_CHECKS = 8;
 
@@ -77,7 +77,7 @@ public record EarthScan(int x, int z, int radius, Target target) {
         var altitude = SpaceObjects.earthAltitude(craftX, craftY);
         if (!(altitude >= 1 && altitude <= SpaceBalance.SCAN_RANGE)) return Optional.empty();
         var blocks = Math.round(altitude / SpaceBalance.EARTH_SCAN_METRES_PER_BLOCK);
-        return Optional.of(new EarthScan(x, z, (int) Math.clamp(blocks, MIN_RADIUS, MAX_RADIUS), target));
+        return Optional.of(new EarthScan(x, z, Math.clamp(blocks, MIN_RADIUS, MAX_RADIUS), target));
     }
 
     public long energyCost() {
@@ -205,12 +205,9 @@ public record EarthScan(int x, int z, int radius, Target target) {
         public static final Target PLAINS = new Target(Identifier.withDefaultNamespace("plains"), true);
         public static final List<Target> STRUCTURES = List.of(VILLAGE, structure("monument"), structure("mansion"),
                 structure("desert_pyramid"), structure("shipwreck"), structure("trial_chambers"), structure("ancient_city"));
-        private static final Codec<Target> IDENTIFIED = RecordCodecBuilder.create(i -> i.group(
+        public static final Codec<Target> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Identifier.CODEC.fieldOf("id").forGetter(Target::id), Codec.BOOL.fieldOf("biome").forGetter(Target::biome)
         ).apply(i, Target::new));
-        // Old cards and reports used bare preset names. Read them without losing existing surveys.
-        public static final Codec<Target> CODEC = Codec.withAlternative(IDENTIFIED, Identifier.CODEC, id ->
-                STRUCTURES.stream().filter(target -> target.id.equals(id)).findFirst().orElseGet(() -> new Target(id, true)));
 
         private static Target structure(String path) {
 
@@ -233,18 +230,10 @@ public record EarthScan(int x, int z, int radius, Target target) {
                 Codec.LONG.fieldOf("tick").forGetter(Report::tick), Codec.STRING.fieldOf("preview").forGetter(Report::preview)
         ).apply(i, Report::new));
 
-        public int previewSize() {
-
-            // Existing reports carry a 16-by-16 preview in the same field.
-            return preview.length() == 16 * 16 ? 16 : PREVIEW_SIZE;
-        }
-
         public char previewAt(int column, int row) {
 
-            var size = previewSize();
-            if (column < 0 || column >= size || row < 0 || row >= size) return ' ';
-            var index = row * size + column;
-            return index < preview.length() ? preview.charAt(index) : ' ';
+            if (column < 0 || column >= PREVIEW_SIZE || row < 0 || row >= PREVIEW_SIZE) return ' ';
+            return preview.charAt(row * PREVIEW_SIZE + column);
         }
 
         public ItemStack createMap(ServerLevel level) {
@@ -287,7 +276,7 @@ public record EarthScan(int x, int z, int radius, Target target) {
 
         private int previewCoordinate(int offset) {
 
-            return Math.floorDiv((offset + scan.radius) * previewSize(), scan.radius * 2);
+            return Math.floorDiv((offset + scan.radius) * PREVIEW_SIZE, scan.radius * 2);
         }
     }
 

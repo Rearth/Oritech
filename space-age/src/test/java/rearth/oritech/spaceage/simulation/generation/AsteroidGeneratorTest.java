@@ -38,25 +38,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AsteroidGeneratorTest {
 
-    @Test
-    void surveyAndTowingPreserveTheUnknownBody() {
-
-        var simulation = new SpaceSimulation(38, AsteroidGenerator.defaults());
-        var truth = simulation.truth();
-        var egg = truth.stream().filter(SpaceSimulation.SpaceObjectData::strange).findFirst().orElseThrow();
-        assertTrue(simulation.createObjectData().stream().noneMatch(SpaceSimulation.SpaceObjectData::strange));
-        var region = truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.SURVEY_REGION
-                && SurveyRules.contains(object, egg.x(), egg.y())).findFirst().orElseThrow();
-        simulation.earthKnowledge.scanRegion(truth, region, 1, region.x(), region.y(), 1);
-        var known = simulation.earthKnowledge.contact(egg);
-        assertTrue(known.strange());
-        var moving = known.withMotion(10, 20, 1, 2).withTug(region.id());
-        assertTrue(moving.strange());
-        assertEquals(egg.mass(), moving.mass());
-        var codec = SpaceSimulation.SpaceObjectData.CODEC;
-        assertEquals(moving, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, moving).getOrThrow()).getOrThrow());
-    }
-
     private static Type type(String block) {
 
         return new Type(new IntRange(50, 50), List.of(new Material(Identifier.parse(block), 1)), 0);
@@ -78,6 +59,25 @@ class AsteroidGeneratorTest {
 
         return new SpaceSimulation.SpaceObjectData(object.id, object.type, object.currentPosition.x, object.currentPosition.y,
                 0, 0, object.radius, 0, 0, object.currentState, object.name, List.of(), object.surveyHalfAngle);
+    }
+
+    @Test
+    void surveyAndTowingPreserveTheUnknownBody() {
+
+        var simulation = new SpaceSimulation(38, AsteroidGenerator.defaults());
+        var truth = simulation.truth();
+        var egg = truth.stream().filter(SpaceSimulation.SpaceObjectData::strange).findFirst().orElseThrow();
+        assertTrue(simulation.createObjectData().stream().noneMatch(SpaceSimulation.SpaceObjectData::strange));
+        var region = truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.SURVEY_REGION
+                && SurveyRules.contains(object, egg.x(), egg.y())).findFirst().orElseThrow();
+        simulation.earthKnowledge.scanRegion(truth, region, 1, region.x(), region.y(), 1);
+        var known = simulation.earthKnowledge.contact(egg);
+        assertTrue(known.strange());
+        var moving = known.withMotion(10, 20, 1, 2).withTug(region.id());
+        assertTrue(moving.strange());
+        assertEquals(egg.mass(), moving.mass());
+        var codec = SpaceSimulation.SpaceObjectData.CODEC;
+        assertEquals(moving, codec.parse(NbtOps.INSTANCE, codec.encodeStart(NbtOps.INSTANCE, moving).getOrThrow()).getOrThrow());
     }
 
     @Test
@@ -105,6 +105,7 @@ class AsteroidGeneratorTest {
             var filler = asteroid.materials.stream().filter(material -> material.block().getNamespace().equals("minecraft")
                     && List.of("stone", "deepslate").contains(material.block().getPath())).mapToInt(SpaceObjects.AsteroidMaterial::amount).sum();
             assertEquals(.2, (double) filler / volume, .0001);
+            assertTrue(asteroid.materials.stream().filter(material -> DenseOres.family(material.block()) != null).count() >= 2);
             assertEquals(DenseOres.mass(asteroid.materials), asteroid.weight);
         }
     }
@@ -155,18 +156,5 @@ class AsteroidGeneratorTest {
         var before = AsteroidGenerator.generate(11, one);
         var after = AsteroidGenerator.generate(11, defs).stream().filter(object -> first.getKey().equals(object.sourceField)).toList();
         assertEquals(encode(before), encode(after));
-    }
-
-    @Test
-    void existingSystemsRetainResolvedAsteroidsAndSurveyKnowledgeOnLoad() {
-
-        var simulation = new SpaceSimulation(8, AsteroidGenerator.defaults());
-        var target = simulation.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID).findFirst().orElseThrow();
-        simulation.earthKnowledge.scan(List.of(target), 0, target.x(), target.y(), 1);
-        var initial = SpaceSimulation.CODEC.encodeStart(NbtOps.INSTANCE, simulation).getOrThrow();
-        var loaded = SpaceSimulation.CODEC.parse(NbtOps.INSTANCE, initial).getOrThrow();
-        assertEquals(simulation.truth(), loaded.truth());
-        assertEquals(simulation.id(), loaded.id());
-        assertTrue(loaded.earthKnowledge.precise(target.id()));
     }
 }

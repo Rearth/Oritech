@@ -65,11 +65,6 @@ public final class RocketPerformanceCalculator {
         return getLaunchReadiness(calculate(rocket, plan, 1));
     }
 
-    public static LaunchReadiness getLaunchReadiness(ActiveRocketData rocket) {
-
-        return getLaunchReadiness(calculate(rocket));
-    }
-
     public static LaunchReadiness getLaunchReadiness(RocketPerformance performance) {
 
         if (performance.engineCount() == 0) return LaunchReadiness.NO_ENGINES;

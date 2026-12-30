@@ -2,36 +2,34 @@ package rearth.oritech.spaceage.simulation.mission;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.GlobalPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import rearth.oritech.spaceage.OritechSpaceAge;
-import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
 import rearth.oritech.spaceage.simulation.power.SpacePowerService;
 import rearth.oritech.spaceage.simulation.service.RocketProcessingService;
 import rearth.oritech.spaceage.simulation.survey.SpaceCommunications;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class MissionSavedData extends SavedData {
 
     public static final Codec<MissionSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
             MissionState.CODEC.listOf().fieldOf("craft").forGetter(d -> List.copyOf(d.craft.values())),
-            Codec.LONG.optionalFieldOf("extra_ticks", 0L).forGetter(d -> d.extraTicks),
+            Codec.LONG.fieldOf("extra_ticks").forGetter(d -> d.extraTicks),
             DockingLink.CODEC.listOf().fieldOf("docking_links").forGetter(d -> d.dockingLinks)
     ).apply(i, MissionSavedData::new));
     private static final SavedDataType<MissionSavedData> TYPE = new SavedDataType<>(OritechSpaceAge.id("missions"), MissionSavedData::new, CODEC, null);
     public final List<DockingLink> dockingLinks = new ArrayList<>();
     public final Map<UUID, MissionState> craft = new LinkedHashMap<>();
-    public final Map<GlobalPos, GroundStationBlockEntity> stations = new HashMap<>();
+    public final SpaceCommunications communications = new SpaceCommunications();
     public final SpacePowerService power = new SpacePowerService();
-    public List<SpaceCommunications.Node> networkNodes = List.of();
+    public final MissionSchedule schedule = new MissionSchedule(this);
     public long extraTicks;
     public int debugSpeed = 1;
     long lastEarthScanTick = Long.MIN_VALUE;
@@ -51,15 +49,26 @@ public final class MissionSavedData extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
 
+    public void add(MissionState state) {
+
+        craft.put(state.rocket.getRocketId(), state);
+        schedule.register(state);
+        setDirty();
+    }
+
+    private void remove(UUID id) {
+
+        schedule.remove(craft.remove(id));
+        setDirty();
+    }
+
     public List<UUID> deleteCrafts(UUID owner, List<UUID> ids) {
 
         var owned = ids.stream().distinct().filter(id -> craft.containsKey(id) && craft.get(id).owner.equals(owner)).toList();
-        // Restore remote crafting inputs before either side and its docking links disappear.
-        owned.forEach(id -> RocketProcessingService.cancel(this, id));
-        dockingLinks.removeIf(link -> owned.contains(link.host()) || owned.contains(link.visitor()));
-        owned.forEach(craft::remove);
-        power.changed();
-        setDirty();
+        if (owned.isEmpty()) return owned;
+        // Restore remote inputs in one pass before either side and its docking links disappear.
+        RocketProcessingService.cancelJobs(this, Set.copyOf(owned));
+        owned.forEach(this::remove);
         return owned;
     }
 
@@ -68,8 +77,7 @@ public final class MissionSavedData extends SavedData {
         var mission = craft.get(craftId);
         if (mission == null || !mission.owner.equals(owner) || !mission.canDismiss() || RocketDocking.linked(this, craftId))
             return false;
-        power.changed();
-        craft.remove(craftId);
+        remove(craftId);
         return true;
     }
 }

@@ -9,12 +9,16 @@
       "weight": 15
     },
     {
+      "block": "oritech_space_age:superdense_lapis_ore",
+      "weight": 10
+    },
+    {
       "block": "minecraft:amethyst_block",
-      "weight": 30
+      "weight": 25
     },
     {
       "block": "minecraft:prismarine",
-      "weight": 25
+      "weight": 20
     },
     {
       "block": "oritech_space_age:void_regolith",

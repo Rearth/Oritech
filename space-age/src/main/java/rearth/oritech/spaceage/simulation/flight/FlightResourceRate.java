@@ -13,20 +13,19 @@ import java.util.stream.Collectors;
  */
 public record FlightResourceRate(double fuel, double rf, double strangeMatter) {
 
+    public static final Codec<FlightResourceRate> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.DOUBLE.fieldOf("fuel").forGetter(FlightResourceRate::fuel),
+            Codec.DOUBLE.fieldOf("rf").forGetter(FlightResourceRate::rf),
+            Codec.DOUBLE.fieldOf("strange_matter").forGetter(FlightResourceRate::strangeMatter)
+    ).apply(i, FlightResourceRate::new));
+    public static final Codec<Map<SegmentRef, FlightResourceRate>> MAP_CODEC = Entry.CODEC.listOf().xmap(
+            entries -> entries.stream().collect(Collectors.toMap(Entry::segment, Entry::rate)),
+            rates -> rates.entrySet().stream().map(entry -> new Entry(entry.getKey(), entry.getValue())).toList());
+
     public FlightResourceRate(double fuel, double rf) {
 
         this(fuel, rf, 0);
     }
-
-    public static final Codec<FlightResourceRate> CODEC = RecordCodecBuilder.create(i -> i.group(
-            Codec.DOUBLE.fieldOf("fuel").forGetter(FlightResourceRate::fuel),
-            Codec.DOUBLE.fieldOf("rf").forGetter(FlightResourceRate::rf),
-            Codec.DOUBLE.optionalFieldOf("strange_matter", 0d).forGetter(FlightResourceRate::strangeMatter)
-    ).apply(i, FlightResourceRate::new));
-
-    public static final Codec<Map<SegmentRef, FlightResourceRate>> MAP_CODEC = Entry.CODEC.listOf().xmap(
-            entries -> entries.stream().collect(Collectors.toMap(Entry::segment, Entry::rate)),
-            rates -> rates.entrySet().stream().map(entry -> new Entry(entry.getKey(), entry.getValue())).toList());
 
     public void apply(DynamicRocketSegment resources, double seconds) {
 

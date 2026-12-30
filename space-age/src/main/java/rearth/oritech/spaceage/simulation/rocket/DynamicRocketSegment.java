@@ -44,11 +44,11 @@ public class DynamicRocketSegment {
             LAYOUT_CODEC.fieldOf("reserved").forGetter(segment -> segment.reserved),
             CraftPass.CODEC.optionalFieldOf("craft_pass").forGetter(segment -> Optional.ofNullable(segment.pass)),
             RocketCargoTransfer.Result.CODEC.optionalFieldOf("exchange_report").forGetter(segment -> Optional.ofNullable(segment.lastExchange)),
-            Codec.DOUBLE.optionalFieldOf("fuel_fraction", 0.0).forGetter(segment -> segment.fuelFraction),
-            Codec.DOUBLE.optionalFieldOf("rf_fraction", 0.0).forGetter(segment -> segment.rf() - (long) segment.rf()),
+            Codec.DOUBLE.fieldOf("fuel_fraction").forGetter(segment -> segment.fuelFraction),
+            Codec.DOUBLE.fieldOf("rf_fraction").forGetter(segment -> segment.rf() - (long) segment.rf()),
             PAYLOADS_CODEC.optionalFieldOf("payloads", Map.of()).forGetter(segment -> segment.payloads),
-            Codec.DOUBLE.optionalFieldOf("strange_matter", 0d).forGetter(segment -> segment.strangeMatter),
-            Codec.LONG.optionalFieldOf("initial_strange_matter", 0L).forGetter(segment -> segment.initialStrangeMatter)
+            Codec.DOUBLE.fieldOf("strange_matter").forGetter(segment -> segment.strangeMatter),
+            Codec.LONG.fieldOf("initial_strange_matter").forGetter(segment -> segment.initialStrangeMatter)
     ).apply(instance, DynamicRocketSegment::new));
     // Only changed cells are stored here; unchanged cells come from the launch structure.
     public final Map<BlockPos, BlockState> layout = new HashMap<>();

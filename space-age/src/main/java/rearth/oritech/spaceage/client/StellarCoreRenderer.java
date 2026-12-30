@@ -42,6 +42,12 @@ public final class StellarCoreRenderer<R extends BlockEntityRenderState & GeoRen
         });
     }
 
+    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float u, float v, int color) {
+
+        buffer.addVertex(pose, x, y, 0).setUv(u, v).setColor(color)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(RenderHelpers.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
+    }
+
     @Override
     public void addRenderData(StellarCoreBlockEntity core, Void related, R state, float partialTick) {
 
@@ -94,12 +100,6 @@ public final class StellarCoreRenderer<R extends BlockEntityRenderState & GeoRen
             vertex(vertices, pose, .5f, .5f, 1, 0, SUNLIGHT);
             vertex(vertices, pose, -.5f, .5f, 0, 0, SUNLIGHT);
         });
-    }
-
-    private static void vertex(VertexConsumer buffer, PoseStack.Pose pose, float x, float y, float u, float v, int color) {
-
-        buffer.addVertex(pose, x, y, 0).setUv(u, v).setColor(color)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(RenderHelpers.FULL_BRIGHT).setNormal(pose, 0, 0, 1);
     }
 
     private static final class Model extends GeoModel<StellarCoreBlockEntity> {

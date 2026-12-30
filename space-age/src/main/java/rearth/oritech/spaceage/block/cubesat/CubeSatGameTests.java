@@ -265,7 +265,7 @@ public final class CubeSatGameTests {
         var ionPreview = slotRamp.createPreview();
         var blockedSlot = -1;
         for (var slot = 0; slot < SpaceBalance.slots(OrbitBand.LOW); slot++) {
-            var destination = orbit.withService(new ServiceSettings(0, 0, slot));
+            var destination = orbit.withService(new ServiceSettings(0, slot));
             var assigned = plan.withBranches(List.of(plan.root().withActions(List.of(destination))));
             if (!LaunchSpeedRules.valid(assigned, ionPreview, system.createObjectData(), 7_000, List.of(), List.of())) {
                 blockedSlot = slot;

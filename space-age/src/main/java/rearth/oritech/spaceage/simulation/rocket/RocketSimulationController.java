@@ -10,7 +10,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector2i;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.network.RocketNetworking;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
@@ -21,6 +20,7 @@ import rearth.oritech.spaceage.simulation.mission.MissionState;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
@@ -42,9 +42,8 @@ public final class RocketSimulationController {
         var performance = RocketPerformanceCalculator.calculate(rocket, plan, 1);
         var ascent = RocketAscent.launch(performance, launchSpeed);
         var ascentSeconds = ascent.secondsTo(ORBIT_HEIGHT_BLOCKS);
-        var flight = new RocketFlight(true, null, level.dimension(), performance, launchPosition,
-                launchPosition.above(ORBIT_HEIGHT_BLOCKS), launchPosition, new Vector2i(0, ORBIT_HEIGHT_BLOCKS),
-                0, 0, secondsToTicks(ascentSeconds), -1, -1, null, -1, ascent);
+        var flight = new RocketFlight(level.dimension(), performance, launchPosition,
+                launchPosition.above(ORBIT_HEIGHT_BLOCKS), launchPosition, 0, secondsToTicks(ascentSeconds), -1, -1, null, -1, ascent);
         flight = handleTakeoffCollisions(level, rocket, flight).scheduledAt(level.getGameTime());
         rocket.setFlight(flight);
         var saved = getSavedData(level);
@@ -53,13 +52,14 @@ public final class RocketSimulationController {
         sendTakeoffDataToClients(level, rocket);
     }
 
-    public static void beginReentry(ServerLevel level, ActiveRocketData rocket, BlockPos landing, long ticks, double speed) {
+    public static void beginReentry(ServerLevel level, ActiveRocketData rocket, BlockPos landing, long ticks, double speed,
+                                    Optional<CarriedAsteroid> asteroid) {
 
         var now = level.getGameTime();
-        if (speed <= 12) ticks = Math.max(200, ticks);
-        rocket.setFlight(new RocketFlight(true, null, level.dimension(), RocketPerformanceCalculator.calculate(rocket),
-                landing, landing.above(ORBIT_HEIGHT_BLOCKS), landing, new Vector2i(0, 0), 0, speed,
-                now - 1, now, now + ticks, null, -1, new RocketAscent(0, .1)));
+        if (speed <= 12) ticks = Math.max((long) SpaceBalance.REENTRY_SECONDS * TICKS_PER_SECOND, ticks);
+        rocket.setFlight(new RocketFlight(level.dimension(), RocketPerformanceCalculator.calculate(rocket),
+                landing, landing.above(SpaceBalance.REENTRY_HEIGHT_BLOCKS), landing, speed,
+                now - 1, now, now + ticks, null, -1, new RocketAscent(0, .1), asteroid));
         var data = getSavedData(level);
         data.rockets.put(rocket.getRocketId(), rocket);
         data.setDirty();
@@ -102,12 +102,6 @@ public final class RocketSimulationController {
         while (iterator.hasNext()) {
             var rocket = iterator.next().getValue();
             var flight = rocket.getFlight();
-            if (flight == null) {
-                // Saved-data codecs can retain a partial rocket when its physical flight cannot be decoded.
-                iterator.remove();
-                changed = true;
-                continue;
-            }
             var level = server.getLevel(flight.dimension());
             if (level == null) continue;
             var gameTime = level.getGameTime();
@@ -127,24 +121,16 @@ public final class RocketSimulationController {
                 if (mission != null) {
                     mission.ended = true;
                     mission.status = MissionState.STATUS_DESTROYED;
+                    MissionSavedData.get(server).schedule.remove(mission);
                 }
                 iterator.remove();
                 changed = true;
-            } else if (flight.canReachOrbit() && flight.impactTick() >= 0 && gameTime >= flight.impactTick()) {
+            } else if (flight.reentryTick() < 0 ? gameTime >= flight.orbitArrivalTick() : gameTime >= flight.impactTick()) {
+                // The visual ends in orbit after a launch, and on the ground after a reentry.
+                OritechSpaceAge.LOGGER.debug("Rocket {} finished its visible flight on tick {}", rocket.getRocketId(), gameTime);
                 unloadOrbitRocketFromClients(level, rocket);
                 iterator.remove();
                 changed = true;
-            } else if (flight.canReachOrbit()) {
-                if (gameTime >= flight.orbitArrivalTick() && flight.reentryTick() < 0) {
-                    OritechSpaceAge.LOGGER.debug("Rocket {} reached orbit {} on tick {}", rocket.getRocketId(), flight.targetOrbit(), gameTime);
-                    unloadOrbitRocketFromClients(level, rocket);
-                    iterator.remove();
-                    changed = true;
-                }
-                if (gameTime == flight.reentryTick()) {
-                    OritechSpaceAge.LOGGER.debug("Rocket {} began reentry toward {} on tick {}", rocket.getRocketId(), flight.impactPosition(), gameTime);
-                    sendReentryDataToClients(level, rocket);
-                }
             }
         }
 
@@ -176,10 +162,6 @@ public final class RocketSimulationController {
         var launchPosition = Vec3.atBottomCenterOf(flight.launchPosition());
         var orbitPosition = Vec3.atBottomCenterOf(flight.orbitPosition());
         var impactPosition = Vec3.atBottomCenterOf(flight.impactPosition());
-
-        if (!flight.canReachOrbit()) {
-            return launchPosition;
-        }
 
         if (gameTime < flight.orbitArrivalTick()) {
             var ascentHeight = Math.max(1, flight.orbitPosition().getY() - flight.launchPosition().getY());
@@ -285,7 +267,7 @@ public final class RocketSimulationController {
     private static void sendTakeoffCollisionDataToClients(ServerLevel level, ActiveRocketData rocket, BlockPos collisionPosition, double speed, float explosionStrength) {
 
         var recipients = sendToPlayersNearRocket(level, collisionPosition, player -> RocketNetworking.sendCollision(player, rocket.getRocketId(),
-                collisionPosition, speed, explosionStrength, false));
+                collisionPosition, speed, explosionStrength));
         logClientSelection("takeoff collision", rocket, collisionPosition, recipients);
     }
 
@@ -293,7 +275,7 @@ public final class RocketSimulationController {
 
         var flight = rocket.getFlight();
         var gameTime = player.level().getGameTime();
-        if (flight == null || !flight.canReachOrbit() || !flight.dimension().equals(player.level().dimension()) || flight.isInSpace(gameTime))
+        if (flight == null || !flight.dimension().equals(player.level().dimension()) || flight.isInSpace(gameTime))
             return false;
 
         var rocketPosition = BlockPos.containing(getRocketPosition(flight, gameTime));

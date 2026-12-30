@@ -66,6 +66,15 @@ public final class DeityEgg {
         return false;
     }
 
+    static boolean hatch(ServerLevel level, BlockPos origin) {
+
+        if (!level.hasChunkAt(origin)) return false;
+        var deity = SpaceAgeEntityTypes.ALIEN_DEITY.get().create(level, EntitySpawnReason.EVENT);
+        if (deity == null) return false;
+        deity.setPos(Vec3.atBottomCenterOf(origin.above(2)));
+        return level.addFreshEntity(deity);
+    }
+
     record Cell(BlockPos offset, int layer) {
 
         boolean place(ServerLevel level, BlockPos origin, boolean cracked) {
@@ -81,14 +90,5 @@ public final class DeityEgg {
             if (!old.is(block)) level.setBlock(pos, block.defaultBlockState(), Block.UPDATE_CLIENTS);
             return true;
         }
-    }
-
-    static boolean hatch(ServerLevel level, BlockPos origin) {
-
-        if (!level.hasChunkAt(origin)) return false;
-        var deity = SpaceAgeEntityTypes.ALIEN_DEITY.get().create(level, EntitySpawnReason.EVENT);
-        if (deity == null) return false;
-        deity.setPos(Vec3.atBottomCenterOf(origin.above(2)));
-        return level.addFreshEntity(deity);
     }
 }

@@ -4,13 +4,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionAddonType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
-import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
+import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.mission.MissionSavedData;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.mission.RocketDocking;
@@ -32,15 +32,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.WeakHashMap;
 
 /**
- * Piecewise-linear power network. Only boundary/input events settle batteries and solve new flow rates.
+ * Piecewise-linear power network. Only boundary events and change notifications settle batteries and solve new rates.
  */
 public final class SpacePowerService {
 
     private static final double EPSILON = 1e-6;
-    private final Map<UUID, Input> inputs = new LinkedHashMap<>();
+    // The beams each player currently renders, so only changes are sent.
+    public final Map<ServerPlayer, List<SurfaceBeam>> visibleBeams = new WeakHashMap<>();
     private final Map<UUID, Account> accounts = new LinkedHashMap<>();
+    private final List<Account> groundLinks = new ArrayList<>();
     private final Map<GroundLink, Double> groundEnergy = new LinkedHashMap<>();
     private double now;
     private double epoch;
@@ -60,10 +63,7 @@ public final class SpacePowerService {
             state.status = "status.oritech_space_age.beam_stationary_required";
             return;
         }
-        var timeout = action.addons().stream().filter(a -> a.type() == ActionAddonType.DURATION).findFirst().orElse(null);
-        var condition = action.addons().stream().filter(a -> a.type().isStationaryCondition()).findFirst().orElse(null);
-        if (timeout != null && state.actionTicks() >= timeout.value() * 20L
-                || condition != null && StationServiceRules.conditionReached(StationServiceRules.budgets(state.rocket), condition, 0, state.actionTicks() / 20d)) {
+        if (action.addons().stream().anyMatch(addon -> addon.type().isStationaryCondition() && StationServiceRules.reached(state, addon))) {
             state.complete();
             return;
         }
@@ -107,72 +107,89 @@ public final class SpacePowerService {
         now = tick;
     }
 
+    public void tick(MinecraftServer server, MissionSavedData data, long tick) {
+
+        if (speed != data.debugSpeed) changed();
+        // Check before spending any RF for the new world tick, including at accelerated speeds.
+        if (server != null && !groundLinks.isEmpty() && groundCheckTick != server.overworld().getGameTime()) {
+            groundCheckTick = server.overworld().getGameTime();
+            for (var account : groundLinks) {
+                if (account.loaded == SurfaceBeamData.loaded(server.overworld(), account.action.landingX(), account.action.landingZ(), account.radius))
+                    continue;
+                changed();
+                break;
+            }
+        }
+        update(server, data, tick - 1);
+        advance(tick);
+    }
+
+    /**
+     * Rebuilds the network after a change. An unchanged network only advances its clock.
+     */
     public void update(MinecraftServer server, MissionSavedData data, double tick) {
 
         this.context = data;
         this.server = server;
         advance(tick);
-        var next = new LinkedHashMap<UUID, Input>();
-        for (var state : data.craft.values().stream().sorted(Comparator.comparing(s -> s.rocket.getRocketId())).toList()) {
-            if (!SolarPower.stationary(state)) continue;
-            var jobs = new LinkedHashMap<HardwareRef, Job>();
-            for (var ref : state.rocket.processingModules()) {
-                var machine = RocketProcessingService.controller(state.rocket, ref);
-                if (machine.nextJob() != null && (server == null || VacuumProcessing.zeroG(state.position.x(), state.position.y(),
-                        SpaceSimulationSavedData.get(server).getOrCreate(state.owner).truth())))
-                    jobs.put(ref, machine.nextJob());
-            }
-            next.put(state.rocket.getRocketId(), new Input(state, state.rocket, state.position, state.action(), state.rocket.powerHardware(),
-                    state.rocket.hardware().values().stream().mapToInt(RocketHardware::antennas).sum(), Map.copyOf(jobs),
-                    state.rocket.getDynamicSegments().values().stream().mapToDouble(s -> s.rfCapacity).sum()));
-        }
-        if (!next.equals(inputs) || speed != data.debugSpeed) {
-            changed();
-            for (var entry : inputs.entrySet())
-                if (!next.containsKey(entry.getKey())) entry.getValue().state.powerReport = Report.EMPTY;
-            inputs.clear();
-            inputs.putAll(next);
-            speed = data.debugSpeed;
-        }
-        // World availability changes once per world tick, independently of Creative simulation speed.
-        if (server != null && groundCheckTick != server.overworld().getGameTime()) {
-            groundCheckTick = server.overworld().getGameTime();
-            var availabilityChanged = accounts.values().stream().anyMatch(account -> account.ground
-                    && account.loaded != SurfaceBeamData.loaded(server.overworld(), account.action.landingX(), account.action.landingZ(), account.radius));
-            if (availabilityChanged) changed();
-        }
         if (!dirty) return;
+        speed = data.debugSpeed;
+        SunOrbitRules.validate(data);
         // New links start now; never integrate them over the time before their first solve.
         accumulateGround();
         accounts.clear();
-        SunOrbitRules.validate(data);
-        for (var input : inputs.values()) {
-            if (input.state.ended || !SolarPower.stationary(input.state)) continue;
-            accounts.put(input.rocket.getRocketId(), new Account(input));
+        groundLinks.clear();
+
+        // Only parked craft take part. Everything else stops reporting power.
+        for (var state : data.craft.values().stream().sorted(Comparator.comparing(s -> s.rocket.getRocketId())).toList()) {
+            if (SolarPower.stationary(state)) accounts.put(state.rocket.getRocketId(), new Account(state));
+            else state.reportPower(Report.EMPTY);
         }
+
+        // Targets can only be resolved once every account exists.
         for (var account : accounts.values()) {
-            if (account.action == null || account.action.type() != ActionType.BEAM_POWER) continue;
-            account.ground = account.action.targetId().equals(SpaceObjects.EARTH_ID);
-            account.target = accounts.get(account.action.targetId());
-            if (!account.ground && (account.target == null || account.target == account
-                    || !account.target.state.owner.equals(account.state.owner))) continue;
-            var position = account.state.position;
-            var distance = account.ground ? SpaceObjects.earthAltitude(position.x(), position.y())
-                    : Math.hypot(position.x() - account.target.state.position.x(), position.y() - account.target.state.position.y());
-            account.radius = BeamAperture.footprint(distance, account.hardware.focus(), account.ground);
-            account.loaded = !account.ground || server != null && SurfaceBeamData.loaded(server.overworld(), account.action.landingX(), account.action.landingZ(), account.radius);
+            if (account.action != null && account.action.type() == ActionType.BEAM_POWER) aim(account);
         }
         solve();
     }
 
+    private void aim(Account account) {
+
+        account.ground = account.action.targetId().equals(SpaceObjects.EARTH_ID);
+        if (account.ground) groundLinks.add(account);
+        account.target = accounts.get(account.action.targetId());
+        if (!account.ground && (account.target == null || account.target == account
+                || !account.target.state.owner.equals(account.state.owner))) return;
+
+        var position = account.state.position;
+        var distance = account.ground ? SpaceObjects.earthAltitude(position.x(), position.y())
+                : Math.hypot(position.x() - account.target.state.position.x(), position.y() - account.target.state.position.y());
+        account.radius = BeamAperture.footprint(distance, account.hardware.focus(), account.ground);
+        account.loaded = !account.ground || server != null
+                && SurfaceBeamData.loaded(server.overworld(), account.action.landingX(), account.action.landingZ(), account.radius);
+    }
+
+    private Map<HardwareRef, Job> activeJobs(MissionState state) {
+
+        var jobs = new LinkedHashMap<HardwareRef, Job>();
+        if (server != null && !VacuumProcessing.zeroG(state.position.x(), state.position.y(), SpaceSimulation.GRAVITY_BODIES))
+            return jobs;
+        for (var ref : state.rocket.processingModules()) {
+            var machine = RocketProcessingService.controller(state.rocket, ref);
+            if (machine != null && machine.nextJob() != null) jobs.put(ref, machine.nextJob());
+        }
+        return jobs;
+    }
+
     /**
-     * External resource changes commit the old interval before changing its inputs.
+     * Commits the interval at the old rates. Everything that alters a stationary craft, its links or its jobs calls this.
      */
     public void changed() {
 
         if (dirty) return;
         settle();
         accounts.clear();
+        groundLinks.clear();
         dirty = true;
     }
 
@@ -197,6 +214,7 @@ public final class SpacePowerService {
         revisions++;
         dirty = false;
         epoch = now;
+
         for (var account : accounts.values()) account.capture();
         // The least fixed point prevents unpowered relay cycles from creating circulating power.
         for (int iteration = 0; iteration < 512; iteration++) {
@@ -207,6 +225,8 @@ public final class SpacePowerService {
                 account.outgoing = BeamReception.EMPTY;
                 account.receiving = BeamReception.EMPTY;
             }
+
+            // Each source sends what it can. Receivers take it until their aperture or battery is full.
             for (var source : accounts.values()) {
                 if (source.target == null || source.ground || source.sent <= 0) continue;
                 var target = source.target;
@@ -219,33 +239,43 @@ public final class SpacePowerService {
                 target.nextIncoming += source.outgoing.accepted();
                 target.receiving = target.receiving.plus(source.outgoing);
             }
+
             for (var account : accounts.values()) {
                 difference = Math.max(difference, Math.abs(account.incoming - account.nextIncoming));
                 account.incoming = account.nextIncoming;
             }
             if (difference < EPSILON) break;
         }
+
+        // Publish the solved rates and find out how long they stay valid.
         nextEvent = Double.POSITIVE_INFINITY;
         for (var account : accounts.values()) {
             account.chooseRates();
             account.net = account.solar + account.incoming - account.services - account.sent;
             if (account.stored >= account.capacity - EPSILON) account.net = Math.min(0, account.net);
             if (account.stored <= EPSILON) account.net = Math.max(0, account.net);
+
+            // The next event is a battery reaching empty, full or its reserve, a finished job or an armed beam.
             var boundary = account.net > EPSILON ? account.capacity : 0;
             if (account.net > EPSILON && account.stored < account.reserve - EPSILON) boundary = account.reserve;
             if (account.net < -EPSILON && account.stored > account.reserve + EPSILON) boundary = account.reserve;
             if (Math.abs(account.net) <= EPSILON) account.net = 0;
             if (Math.abs(account.net) > EPSILON)
                 nextEvent = Math.min(nextEvent, now + Math.max(EPSILON, (boundary - account.stored) / account.net));
+
             for (var ref : account.jobSpeeds.keySet()) {
                 var start = account.jobStarts.get(ref);
                 nextEvent = Math.min(nextEvent, now + Math.max(EPSILON, (start.job.remaining() - start.fraction) / account.jobSpeeds.get(ref)));
             }
             if (account.readyAt > now) nextEvent = Math.min(nextEvent, account.readyAt);
+
             account.publish();
-            for (var segment : account.segments) {
-                segment.powerAccount = account;
-            }
+            context.schedule.powerSolved(account.state, account.poweredAntennas, account.stored, account.net, now);
+            // The craft waiting on a machine can be a docked visitor.
+            if (account.stored <= EPSILON)
+                for (var job : account.jobs.values())
+                    if (job.rfPerTick() > 0) context.schedule.wake(job.operator());
+            for (var segment : account.segments) segment.powerAccount = account;
         }
     }
 
@@ -253,8 +283,8 @@ public final class SpacePowerService {
 
         var elapsed = Math.max(0, now - groundEpoch);
         if (elapsed > 0) {
-            for (var account : accounts.values()) {
-                if (account.ground && account.loaded && account.sent > 0)
+            for (var account : groundLinks) {
+                if (account.loaded && account.sent > 0)
                     groundEnergy.merge(new GroundLink(account.state, account.action, account.radius), account.sent * elapsed, Double::sum);
             }
         }
@@ -282,8 +312,8 @@ public final class SpacePowerService {
     public List<SurfaceBeam> surfaceTargets(MinecraftServer server) {
 
         var result = new ArrayList<SurfaceBeam>();
-        for (var account : accounts.values()) {
-            if (!account.ground || !account.loaded || account.sent <= 0) continue;
+        for (var account : groundLinks) {
+            if (!account.loaded || account.sent <= 0) continue;
             result.add(new SurfaceBeam(server.overworld().getHeightmapPos(Heightmap.Types.MOTION_BLOCKING,
                     new BlockPos(account.action.landingX(), 0, account.action.landingZ())), account.radius));
         }
@@ -294,11 +324,6 @@ public final class SpacePowerService {
     }
 
     public record SurfaceBeam(BlockPos target, double radius) {
-    }
-
-    private record Input(MissionState state, ActiveRocketData rocket, MissionState.Position position,
-                         FlightPlanAction action,
-                         SpacePowerHardware hardware, int antennas, Map<HardwareRef, Job> jobs, double capacity) {
     }
 
     public record Report(double solar, double incoming, double sent, BeamReception outgoing, BeamReception receiving,
@@ -320,11 +345,6 @@ public final class SpacePowerService {
             return new Report(solar * simulationSpeed, incoming * simulationSpeed, sent * simulationSpeed,
                     outgoing.scaled(simulationSpeed), receiving.scaled(simulationSpeed), reason,
                     services * simulationSpeed, net * simulationSpeed);
-        }
-
-        public double delivered() {
-
-            return sent;
         }
 
         public double accepted() {
@@ -367,15 +387,15 @@ public final class SpacePowerService {
         private Account target;
         private int poweredAntennas;
 
-        private Account(Input input) {
+        private Account(MissionState state) {
 
-            state = input.state;
-            action = input.action;
-            hardware = input.hardware;
-            capacity = input.capacity;
-            antennas = input.antennas;
-            jobs = input.jobs;
-            segments = input.rocket.getDynamicSegments().entrySet().stream().sorted(Map.Entry.comparingByKey()).map(Map.Entry::getValue).toList();
+            this.state = state;
+            action = state.action();
+            hardware = state.rocket.powerHardware();
+            antennas = state.rocket.hardware().values().stream().mapToInt(RocketHardware::antennas).sum();
+            jobs = activeJobs(state);
+            segments = state.rocket.getDynamicSegments().entrySet().stream().sorted(Map.Entry.comparingByKey()).map(Map.Entry::getValue).toList();
+            capacity = segments.stream().mapToDouble(segment -> segment.rfCapacity).sum();
             solar = SolarPower.output(state);
             reserve = capacity * (action != null && action.type() == ActionType.BEAM_POWER ? action.settings().beam().reservePercent() : 0) / 100d;
             if (action != null && action.type() == ActionType.BEAM_POWER && !action.id().equals(state.powerAction)) {
@@ -448,7 +468,12 @@ public final class SpacePowerService {
                     var source = context.craft.get(id);
                     return source == null ? null : source.rocket;
                 });
-                completed |= projected.elapsed() >= projected.duration();
+                if (projected.elapsed() >= projected.duration()) {
+                    completed = true;
+                    context.schedule.wake(projected.operator());
+                    context.schedule.wake(projected.source().rocket());
+                    context.schedule.wake(state.rocket.getRocketId());
+                }
             }
             return completed;
         }
@@ -497,12 +522,19 @@ public final class SpacePowerService {
 
             var reason = sent > 0 && outgoing.incident() > outgoing.accepted() + EPSILON
                     ? ground ? "screen.oritech_space_age.beam.ground_overflow" : "screen.oritech_space_age.beam.space_overflow" : "";
-            state.powerReport = new Report(solar, incoming, sent, outgoing, receiving, reason, services, net);
-            if (action != null && action.type() == ActionType.BEAM_POWER) state.status = !loaded ? ground
-                                                                                                   ? "status.oritech_space_age.beam_target_unloaded" : "status.oritech_space_age.beam_target_unavailable"
-                    : hardware.throughput() <= 0 ? "status.oritech_space_age.beam_no_aperture"
-                      : sent <= EPSILON ? "status.oritech_space_age.beam_reserve"
-                        : sent < hardware.throughput() / (ground ? speed : 1) - EPSILON ? "status.oritech_space_age.beam_source_limited" : "status.oritech_space_age.beaming";
+            state.reportPower(new Report(solar, incoming, sent, outgoing, receiving, reason, services, net));
+            if (action != null && action.type() == ActionType.BEAM_POWER) state.status = beamStatus();
+        }
+
+        private String beamStatus() {
+
+            if (!loaded)
+                return ground ? "status.oritech_space_age.beam_target_unloaded" : "status.oritech_space_age.beam_target_unavailable";
+            if (hardware.throughput() <= 0) return "status.oritech_space_age.beam_no_aperture";
+            if (sent <= EPSILON) return "status.oritech_space_age.beam_reserve";
+            if (sent < hardware.throughput() / (ground ? speed : 1) - EPSILON)
+                return "status.oritech_space_age.beam_source_limited";
+            return "status.oritech_space_age.beaming";
         }
 
         private record JobStart(Job job, double fraction) {

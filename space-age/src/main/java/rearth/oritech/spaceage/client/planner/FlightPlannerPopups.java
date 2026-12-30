@@ -201,83 +201,16 @@ final class FlightPlannerPopups {
                 .withTooltip(FlightPlannerLabels.actionTooltip(action.type())).withZIndex(CONTROL_Z));
         rowY += rowSpacing;
 
-        if (action.type() == SpaceSimulation.ActionType.MAINTAIN_POSITION) {
-            for (var line : stats) {
-                var height = font.split(line, popupWidth - 20).size() * font.lineHeight;
-                editors.addPopupComponent(new LabelWidget(px + 10, rowY, popupWidth - 20, height, line)
-                        .withBrightColor().withWrap(true)
-                        .withTooltip(Component.translatable("screen.oritech_space_age.action.hold_rates_help")).withZIndex(CONTROL_Z));
-                rowY += height + 4;
-            }
-            var width = (popupWidth - 24) / 2;
-            var hold = SpaceAgeButtons.panel(px + 10, rowY - 4, width, 18,
-                    Component.translatable("screen.oritech_space_age.action.hold_indefinitely"), ignored -> {
-                        editors.removeNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
-                        editors.openActionEditor(action.id());
-                    });
-            selectListButton(hold, action.addons().isEmpty());
-            editors.addPopupComponent(hold.withZIndex(CONTROL_Z));
-            var resume = SpaceAgeButtons.panel(px + 14 + width, rowY - 4, width, 18,
-                    Component.translatable("screen.oritech_space_age.action.continue_when"), ignored -> {
-                        if (action.addons().isEmpty())
-                            editors.addNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
-                        else editors.openAddonEditor(action.id());
-                    });
-            var hardware = editors.hardwareFor(action);
-            var computer = NavigationComputerRules.computers(hardware, NavigationComputerRules.allSegments(hardware)) > 0;
-            if (computer) {
-                selectListButton(resume, !action.addons().isEmpty());
-            } else {
-                resume.setActive(false);
-                resume.withTooltip(Component.translatable("screen.oritech_space_age.validation.computer_required"));
-            }
-            editors.addPopupComponent(resume.withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
-            if (!action.addons().isEmpty()) {
-                editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 20, 18,
-                                FlightPlannerLabels.stationKeepingMode(action), ignored -> editors.openAddonEditor(action.id()))
-                        .withZIndex(CONTROL_Z));
-                rowY += rowSpacing;
-            }
-        }
-        if (action.type() == SpaceSimulation.ActionType.BEAM_POWER) {
-            for (var line : beamStats) {
-                var lineHeight = font.split(line, popupWidth - 20).size() * font.lineHeight;
-                editors.addPopupComponent(new LabelWidget(px + 10, rowY, popupWidth - 20, lineHeight, line)
-                        .withBrightColor().withWrap(true).withTooltip(Component.translatable("screen.oritech_space_age.beam.ideal_note")).withZIndex(CONTROL_Z));
-                rowY += lineHeight + 4;
-            }
-            var targetY = rowY + 16;
-            editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 94, 18,
-                    editors.actionParameter(action, editors.flightPlanRocket()), ignored ->
-                            editors.openTargetMenuFromEditor(action.id(), buttonX, targetY)).withZIndex(CONTROL_Z));
-            editors.addPopupComponent(SpaceAgeButtons.panel(px + popupWidth - 80, rowY - 4, 70, 18,
-                    Component.translatable("screen.oritech_space_age.beam.show_target"), ignored -> editors.showBeamTarget(action.targetId())).withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
-            editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 20, 18,
-                    Component.translatable("screen.oritech_space_age.beam.reserve", action.settings().beam().reservePercent()),
-                    ignored -> editors.editBeamReserve(action)).withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
-            if (action.targetId().equals(SpaceObjects.EARTH_ID)) {
-                addSettingLabel(px, rowY, "screen.oritech_space_age.beam.coordinates");
-                var fieldWidth = (buttonWidth - 4) / 2;
-                var xField = editors.landingXField = editors.addPopupField(new EditBox(font, leftPos + buttonX, topPos + rowY - 4,
-                        fieldWidth, 18, Component.literal("X")));
-                var zField = editors.landingZField = editors.addPopupField(new EditBox(font, leftPos + buttonX + fieldWidth + 4, topPos + rowY - 4,
-                        fieldWidth, 18, Component.literal("Z")));
-                xField.setValue(Integer.toString(action.landingX()));
-                zField.setValue(Integer.toString(action.landingZ()));
-                xField.setResponder(value -> updateBeamTarget(action, value, true));
-                zField.setResponder(value -> updateBeamTarget(action, value, false));
-                rowY += rowSpacing;
-            }
-        }
+        if (action.type() == SpaceSimulation.ActionType.MAINTAIN_POSITION)
+            rowY = buildHoldSettings(action, branch, stats, px, rowY, popupWidth, rowSpacing);
+        if (action.type() == SpaceSimulation.ActionType.BEAM_POWER)
+            rowY = buildBeamSettings(action, beamStats, px, rowY, popupWidth, buttonX, buttonWidth, rowSpacing);
         if (action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION) {
             var timeout = action.service().timeoutTicks();
             var text = timeout == 0 ? Component.translatable("screen.oritech_space_age.action.timeout_wait")
                     : Component.translatable("screen.oritech_space_age.action.timeout_seconds", timeout / 20);
             var timeoutButton = SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18, text,
-                    ignored -> editors.editServiceNumber(action));
+                    ignored -> editors.editTimeout(action));
             timeoutButton.withTooltip(Component.translatable("screen.oritech_space_age.action.timeout_tooltip"));
             timeoutButton.setZIndex(CONTROL_Z);
             var computer = NavigationComputerRules.computers(editors.hardwareFor(action), NavigationComputerRules.allSegments(editors.hardwareFor(action))) > 0;
@@ -296,80 +229,7 @@ final class FlightPlannerPopups {
             rowY = buildScanSettings(action, px, rowY, buttonX, buttonWidth, rowSpacing, estimate);
         }
         if (action.type() == SpaceSimulation.ActionType.NAVIGATE_TO) {
-            addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.target");
-            var targetMenuY = rowY + 16;
-            editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                            editors.actionParameter(action, editors.flightPlanRocket()), ignored ->
-                                    editors.openTargetMenuFromEditor(action.id(), buttonX, targetMenuY))
-                    .withTooltip(Component.translatable("screen.oritech_space_age.action.target_tooltip"))
-                    .withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
-
-            if (!survey && !craft && !waypoint) {
-                addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.orbit");
-                var destinationMenuY = rowY + 16;
-                editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                                editors.actionOrbit(action), ignored ->
-                                        editors.openDestinationMenuFromEditor(action.id(), buttonX, destinationMenuY))
-                        .withTooltip(Component.translatable("screen.oritech_space_age.action.destination_tooltip"))
-                        .withZIndex(CONTROL_Z));
-                rowY += rowSpacing;
-            }
-
-            if (action.asteroidTarget().closest()) {
-                for (var minimum : new boolean[]{true, false}) {
-                    var radius = minimum ? action.asteroidTarget().minRadius() : action.asteroidTarget().maxRadius();
-                    addSettingLabel(px, rowY, minimum ? "screen.oritech_space_age.action.min_radius" : "screen.oritech_space_age.action.max_radius");
-                    editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                            Component.translatable("screen.oritech_space_age.action.radius_limit", radius),
-                            ignored -> editors.editAsteroidRadius(action, minimum)).withZIndex(CONTROL_Z));
-                    rowY += rowSpacing;
-                }
-            }
-
-            addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.arrival");
-            var arrival = SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                    FlightPlannerLabels.actionVelocity(action), ignored -> editors.openArrivalEditor(action.id()));
-            var prediction = editors.calculatedFlight().arrivalPredictions().stream()
-                    .filter(item -> item.actionId().equals(action.id())).findFirst().orElse(null);
-            var arrivalTooltip = new ArrayList<Component>();
-            arrivalTooltip.add(Component.translatable("screen.oritech_space_age.action.arrival_tooltip"));
-            if (prediction != null) {
-                arrivalTooltip.addAll(FlightPlannerLabels.arrivalTooltip(prediction.impact()));
-                arrivalTooltip.addAll(FlightPlannerLabels.parachuteTooltip(prediction.parachutes()));
-            }
-            arrival.withTooltip(arrivalTooltip);
-            editors.addPopupComponent(arrival.withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
-
-            if (deployment) {
-                editors.addPopupComponent(new ToggleWidget(buttonX, rowY - 3, buttonWidth,
-                        Component.translatable("screen.oritech_space_age.action.main_slot_occupant"), action.service().mainOccupant(),
-                        (toggle, value) -> editors.changeService(action, action.service().withMainOccupant(value)))
-                        .withTextColor(LabelWidget.BRIGHT_TEXT)
-                        .withTooltip(Component.translatable("screen.oritech_space_age.action.main_slot_occupant_help")).withZIndex(CONTROL_Z));
-                rowY += rowSpacing;
-            }
-            if (reservesSlot) {
-                var settings = action.service();
-                editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                                Component.translatable("screen.oritech_space_age.action.deployment_slot",
-                                        settings.slot() < 0 ? Component.translatable("screen.oritech_space_age.action.slot_auto") : settings.slot()),
-                                ignored -> editors.changeService(action,
-                                        settings.withSlot(settings.slot() + 1 >= SpaceBalance.slots(action.targetId(), action.orbit()) ? -1 : settings.slot() + 1)))
-                        .withTooltip(Component.translatable(action.targetId().equals(SpaceObjects.EARTH_ID)
-                                ? "screen.oritech_space_age.action.slot_tooltip" : "screen.oritech_space_age.action.solar_slot_tooltip")).withZIndex(CONTROL_Z));
-                rowY += rowSpacing;
-            }
-            addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.cruise");
-            editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
-                            Component.translatable("screen.oritech_space_age.action.speed_limit",
-                                    action.maxSpeed() == 0 ? Component.translatable("screen.oritech_space_age.action.speed_maximum")
-                                            : Component.translatable("screen.oritech_space_age.action.speed_metres_per_second", action.maxSpeed())),
-                            ignored -> editors.openSpeedEditor(action))
-                    .withTooltip(Component.translatable("screen.oritech_space_age.action.cruise_tooltip"))
-                    .withZIndex(CONTROL_Z));
-            rowY += rowSpacing;
+            rowY = buildNavigationSettings(action, !survey && !craft && !waypoint, deployment, reservesSlot, px, rowY, buttonX, buttonWidth, rowSpacing);
         } else if (action.type() == SpaceSimulation.ActionType.DEPLOY_CUBESAT) {
             addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.cube_sat");
             editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
@@ -403,6 +263,165 @@ final class FlightPlannerPopups {
 
         editors.addPopupComponent(SpaceAgeButtons.panel(px + popupWidth - 110, rowY, 100, 18,
                 Component.translatable("gui.done"), ignored -> editors.closeActionEditor()).withZIndex(CONTROL_Z));
+    }
+
+    private int buildHoldSettings(SpaceSimulation.FlightPlanAction action, SpaceSimulation.FlightPlanBranch branch, List<Component> stats,
+                                  int px, int rowY, int popupWidth, int rowSpacing) {
+
+        for (var line : stats) {
+            var height = font.split(line, popupWidth - 20).size() * font.lineHeight;
+            editors.addPopupComponent(new LabelWidget(px + 10, rowY, popupWidth - 20, height, line)
+                    .withBrightColor().withWrap(true)
+                    .withTooltip(Component.translatable("screen.oritech_space_age.action.hold_rates_help")).withZIndex(CONTROL_Z));
+            rowY += height + 4;
+        }
+        var width = (popupWidth - 24) / 2;
+        var hold = SpaceAgeButtons.panel(px + 10, rowY - 4, width, 18,
+                Component.translatable("screen.oritech_space_age.action.hold_indefinitely"), ignored -> {
+                    editors.removeNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
+                    editors.openActionEditor(action.id());
+                });
+        selectListButton(hold, action.addons().isEmpty());
+        editors.addPopupComponent(hold.withZIndex(CONTROL_Z));
+        var resume = SpaceAgeButtons.panel(px + 14 + width, rowY - 4, width, 18,
+                Component.translatable("screen.oritech_space_age.action.continue_when"), ignored -> {
+                    if (action.addons().isEmpty())
+                        editors.addNavigationAddon(branch.id(), action.id(), editors.flightPlanRocket());
+                    else editors.openAddonEditor(action.id());
+                });
+        var hardware = editors.hardwareFor(action);
+        var computer = NavigationComputerRules.computers(hardware, NavigationComputerRules.allSegments(hardware)) > 0;
+        if (computer) {
+            selectListButton(resume, !action.addons().isEmpty());
+        } else {
+            resume.setActive(false);
+            resume.withTooltip(Component.translatable("screen.oritech_space_age.validation.computer_required"));
+        }
+        editors.addPopupComponent(resume.withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+        if (!action.addons().isEmpty()) {
+            editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 20, 18,
+                            FlightPlannerLabels.stationKeepingMode(action), ignored -> editors.openAddonEditor(action.id()))
+                    .withZIndex(CONTROL_Z));
+            rowY += rowSpacing;
+        }
+        return rowY;
+    }
+
+    private int buildBeamSettings(SpaceSimulation.FlightPlanAction action, List<Component> stats, int px, int rowY,
+                                  int popupWidth, int buttonX, int buttonWidth, int rowSpacing) {
+
+        for (var line : stats) {
+            var lineHeight = font.split(line, popupWidth - 20).size() * font.lineHeight;
+            editors.addPopupComponent(new LabelWidget(px + 10, rowY, popupWidth - 20, lineHeight, line)
+                    .withBrightColor().withWrap(true).withTooltip(Component.translatable("screen.oritech_space_age.beam.ideal_note")).withZIndex(CONTROL_Z));
+            rowY += lineHeight + 4;
+        }
+        var targetY = rowY + 16;
+        editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 94, 18,
+                editors.actionParameter(action, editors.flightPlanRocket()), ignored ->
+                        editors.openTargetMenuFromEditor(action.id(), buttonX, targetY)).withZIndex(CONTROL_Z));
+        editors.addPopupComponent(SpaceAgeButtons.panel(px + popupWidth - 80, rowY - 4, 70, 18,
+                Component.translatable("screen.oritech_space_age.beam.show_target"), ignored -> editors.showBeamTarget(action.targetId())).withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+        editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, rowY - 4, popupWidth - 20, 18,
+                Component.translatable("screen.oritech_space_age.beam.reserve", action.settings().beam().reservePercent()),
+                ignored -> editors.editBeamReserve(action)).withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+        if (action.targetId().equals(SpaceObjects.EARTH_ID)) {
+            addSettingLabel(px, rowY, "screen.oritech_space_age.beam.coordinates");
+            var fieldWidth = (buttonWidth - 4) / 2;
+            var xField = editors.landingXField = editors.addPopupField(new EditBox(font, leftPos + buttonX, topPos + rowY - 4,
+                    fieldWidth, 18, Component.literal("X")));
+            var zField = editors.landingZField = editors.addPopupField(new EditBox(font, leftPos + buttonX + fieldWidth + 4, topPos + rowY - 4,
+                    fieldWidth, 18, Component.literal("Z")));
+            xField.setValue(Integer.toString(action.landingX()));
+            zField.setValue(Integer.toString(action.landingZ()));
+            xField.setResponder(value -> updateBeamTarget(action, value, true));
+            zField.setResponder(value -> updateBeamTarget(action, value, false));
+            rowY += rowSpacing;
+        }
+        return rowY;
+    }
+
+    private int buildNavigationSettings(SpaceSimulation.FlightPlanAction action, boolean choosesOrbit, boolean deployment, boolean reservesSlot,
+                                        int px, int rowY, int buttonX, int buttonWidth, int rowSpacing) {
+
+        addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.target");
+        var targetMenuY = rowY + 16;
+        editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                        editors.actionParameter(action, editors.flightPlanRocket()), ignored ->
+                                editors.openTargetMenuFromEditor(action.id(), buttonX, targetMenuY))
+                .withTooltip(Component.translatable("screen.oritech_space_age.action.target_tooltip"))
+                .withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+
+        if (choosesOrbit) {
+            addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.orbit");
+            var destinationMenuY = rowY + 16;
+            editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                            editors.actionOrbit(action), ignored ->
+                                    editors.openDestinationMenuFromEditor(action.id(), buttonX, destinationMenuY))
+                    .withTooltip(Component.translatable("screen.oritech_space_age.action.destination_tooltip"))
+                    .withZIndex(CONTROL_Z));
+            rowY += rowSpacing;
+        }
+
+        if (action.asteroidTarget().closest()) {
+            for (var minimum : new boolean[]{true, false}) {
+                var radius = minimum ? action.asteroidTarget().minRadius() : action.asteroidTarget().maxRadius();
+                addSettingLabel(px, rowY, minimum ? "screen.oritech_space_age.action.min_radius" : "screen.oritech_space_age.action.max_radius");
+                editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                        Component.translatable("screen.oritech_space_age.action.radius_limit", radius),
+                        ignored -> editors.editAsteroidRadius(action, minimum)).withZIndex(CONTROL_Z));
+                rowY += rowSpacing;
+            }
+        }
+
+        addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.arrival");
+        var arrival = SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                FlightPlannerLabels.actionVelocity(action), ignored -> editors.openArrivalEditor(action.id()));
+        var prediction = editors.calculatedFlight().arrivalPredictions().stream()
+                .filter(item -> item.actionId().equals(action.id())).findFirst().orElse(null);
+        var arrivalTooltip = new ArrayList<Component>();
+        arrivalTooltip.add(Component.translatable("screen.oritech_space_age.action.arrival_tooltip"));
+        if (prediction != null) {
+            arrivalTooltip.addAll(FlightPlannerLabels.arrivalTooltip(prediction.impact(), prediction.targetId()));
+            arrivalTooltip.addAll(FlightPlannerLabels.parachuteTooltip(prediction.parachutes()));
+        }
+        arrival.withTooltip(arrivalTooltip);
+        editors.addPopupComponent(arrival.withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+
+        if (deployment) {
+            editors.addPopupComponent(new ToggleWidget(buttonX, rowY - 3, buttonWidth,
+                    Component.translatable("screen.oritech_space_age.action.main_slot_occupant"), action.service().mainOccupant(),
+                    (toggle, value) -> editors.changeService(action, action.service().withMainOccupant(value)))
+                    .withTextColor(LabelWidget.BRIGHT_TEXT)
+                    .withTooltip(Component.translatable("screen.oritech_space_age.action.main_slot_occupant_help")).withZIndex(CONTROL_Z));
+            rowY += rowSpacing;
+        }
+        if (reservesSlot) {
+            var settings = action.service();
+            editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                            Component.translatable("screen.oritech_space_age.action.deployment_slot",
+                                    settings.slot() < 0 ? Component.translatable("screen.oritech_space_age.action.slot_auto") : settings.slot()),
+                            ignored -> editors.changeService(action,
+                                    settings.withSlot(settings.slot() + 1 >= SpaceBalance.slots(action.targetId(), action.orbit()) ? -1 : settings.slot() + 1)))
+                    .withTooltip(Component.translatable(action.targetId().equals(SpaceObjects.EARTH_ID)
+                            ? "screen.oritech_space_age.action.slot_tooltip" : "screen.oritech_space_age.action.solar_slot_tooltip")).withZIndex(CONTROL_Z));
+            rowY += rowSpacing;
+        }
+        addSettingLabel(px, rowY, "screen.oritech_space_age.action.setting.cruise");
+        editors.addPopupComponent(SpaceAgeButtons.panel(buttonX, rowY - 4, buttonWidth, 18,
+                        Component.translatable("screen.oritech_space_age.action.speed_limit",
+                                action.maxSpeed() == 0 ? Component.translatable("screen.oritech_space_age.action.speed_maximum")
+                                        : Component.translatable("screen.oritech_space_age.action.speed_metres_per_second", action.maxSpeed())),
+                        ignored -> editors.openSpeedEditor(action))
+                .withTooltip(Component.translatable("screen.oritech_space_age.action.cruise_tooltip"))
+                .withZIndex(CONTROL_Z));
+        rowY += rowSpacing;
+        return rowY;
     }
 
     private void updateBeamTarget(SpaceSimulation.FlightPlanAction action, String value, boolean x) {
@@ -566,13 +585,10 @@ final class FlightPlannerPopups {
         var action = editors.findAction(editors.numberAction);
         if (action == null) return;
         var kind = editors.numberKind;
-        var transmissionTimeout = kind == NumberKind.SERVICE_TIME
-                && action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION;
-        // The same numeric editor serves speeds, service times and resource exchange amounts.
+        // The same numeric editor serves speeds, timeouts and resource exchange amounts. Its preset is always zero.
         String labelKey;
         String helpKey;
         String presetKey;
-        var presetValue = 0;
         if (kind == NumberKind.MIN_RADIUS || kind == NumberKind.MAX_RADIUS) {
             labelKey = "screen.oritech_space_age.action.radius_metres";
             helpKey = "screen.oritech_space_age.action.radius_help";
@@ -585,18 +601,16 @@ final class FlightPlannerPopups {
             labelKey = "screen.oritech_space_age.service.resource_amount_title";
             helpKey = "screen.oritech_space_age.service.resource_amount_help";
             presetKey = "screen.oritech_space_age.service.resource_amount_zero";
-        } else if (kind == NumberKind.SERVICE_TIME) {
+        } else if (kind == NumberKind.TIMEOUT) {
             labelKey = "screen.oritech_space_age.action.seconds";
-            helpKey = transmissionTimeout ? "screen.oritech_space_age.action.timeout_help" : "screen.oritech_space_age.action.duration_help";
-            presetKey = transmissionTimeout ? "screen.oritech_space_age.action.wait_until_delivered" : "screen.oritech_space_age.action.one_day";
-            presetValue = transmissionTimeout ? 0 : 1200;
+            helpKey = "screen.oritech_space_age.action.timeout_help";
+            presetKey = "screen.oritech_space_age.action.wait_until_delivered";
         } else {
             labelKey = "screen.oritech_space_age.action.speed_custom_title";
             helpKey = "screen.oritech_space_age.action.speed_help";
             presetKey = "screen.oritech_space_age.action.speed_maximum";
         }
         var numberLabel = Component.translatable(labelKey);
-        var defaultValue = presetValue;
         var popupWidth = Math.min(280, editors.panelWidth() - 12);
         var px = (editors.panelWidth() - popupWidth) / 2;
         var py = Math.max(4, (editors.panelHeight() - 132) / 2);
@@ -605,15 +619,14 @@ final class FlightPlannerPopups {
                 Component.translatable(helpKey))
                 .withWrap(true).withZIndex(CONTROL_Z));
         editors.addPopupComponent(SpaceAgeButtons.panel(px + 10, py + 35, popupWidth - 20, 18,
-                Component.translatable(presetKey), ignored -> editors.applyNumber(defaultValue)).withZIndex(CONTROL_Z));
+                Component.translatable(presetKey), ignored -> editors.applyNumber(0)).withZIndex(CONTROL_Z));
         editors.addPopupComponent(new LabelWidget(px + 10, py + 64, 70,
                 numberLabel)
                 .withBrightColor().withZIndex(CONTROL_Z));
         editors.numberField = editors.addPopupField(new EditBox(font, leftPos + px + 82, topPos + py + 59,
                 popupWidth - 92, 18, numberLabel));
-        if (kind == NumberKind.SERVICE_TIME)
-            editors.numberField.setTooltip(Tooltip.create(Component.translatable(transmissionTimeout
-                    ? "screen.oritech_space_age.action.timeout_tooltip" : "screen.oritech_space_age.action.duration_tooltip")));
+        if (kind == NumberKind.TIMEOUT)
+            editors.numberField.setTooltip(Tooltip.create(Component.translatable("screen.oritech_space_age.action.timeout_tooltip")));
         editors.numberField.setMaxLength(20);
         editors.numberField.setValue(editors.numberText);
         var apply = SpaceAgeButtons.panel(px + popupWidth - 110, py + 104, 100, 18, Component.translatable("gui.done"),

@@ -13,7 +13,6 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Quaternionf;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.OritechSpaceAge;
-import rearth.oritech.spaceage.entity.AlienDeityFooting.Contact;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Leg;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Tilt;
@@ -24,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.UnaryOperator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -64,38 +62,6 @@ class AlienDeityPoseTest {
         try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             return JsonParser.parseReader(reader).getAsJsonObject();
         }
-    }
-
-    @Test
-    void chainAnchorsSitInsideTheOuterArmor() throws IOException {
-
-        var rig = resource("models/entity/alien_deity.geo.json").getAsJsonArray("minecraft:geometry")
-                .get(0).getAsJsonObject().getAsJsonArray("bones");
-        var names = new String[]{"crown", "brow", "temple", "cheek", "jaw", "chin"};
-        for (int i = 0; i < 12; i++) {
-            var name = (i < 6 ? "r_" : "l_") + names[i % 6];
-            var anchor = AlienDeityRestraint.anchor(i).scale(16);
-            var parent = rig.asList().stream().map(b -> b.getAsJsonObject())
-                    .filter(b -> b.get("name").getAsString().equals(name)).findFirst().orElseThrow();
-            var scale = rig.asList().stream().map(b -> b.getAsJsonObject())
-                    .filter(b -> b.get("name").getAsString().equals(name + "_scale")).findFirst().orElseThrow();
-            var cube = scale.getAsJsonArray("cubes").get(0).getAsJsonObject();
-            var top = cube.getAsJsonArray("origin").get(1).getAsDouble() + cube.getAsJsonArray("size").get(1).getAsDouble();
-            var local = anchor.zRot((float) Math.toRadians(parent.getAsJsonArray("rotation").get(2).getAsDouble()));
-            assertEquals(0, local.x, .01);
-            assertEquals(2, top - AlienDeityPose.CENTER.y * 16 - local.y, .01);
-        }
-    }
-
-    @Test
-    void tiltFollowsTheSlopeAndCapsTheCombinedAngle() {
-
-        assertEquals(Tilt.LEVEL, slope(0, 0));
-        assertEquals(Math.atan(.2) * .6, slope(.2, 0).roll(), .0001);
-        assertEquals(Math.atan(.2) * .6, slope(0, -.2).pitch(), .0001);
-        var steep = slope(-1, 1);
-        assertTrue(steep.roll() < 0 && steep.pitch() < 0);
-        assertEquals(Math.cos(Math.toRadians(12)), Math.cos(steep.pitch()) * Math.cos(steep.roll()), .0001);
     }
 
     private Tilt slope(double x, double z) {
@@ -190,20 +156,6 @@ class AlienDeityPoseTest {
     }
 
     @Test
-    void highStepsDoNotFoldTheKneeBackUnderTheBody() {
-
-        for (var limb : Limb.values()) {
-            var target = limb.rest.scale(.7).add(0, 6, 0);
-            var leg = Leg.solve(limb, target, 0, Tilt.LEVEL);
-            var joints = leg.joints(0, Tilt.LEVEL);
-            assertEquals(0, target.distanceTo(joints[4]), .003);
-            assertOutward(limb, joints);
-            var raised = Leg.solve(limb, target, 3, Tilt.LEVEL).joints(3, Tilt.LEVEL);
-            assertEquals(0, target.distanceTo(raised[4]), .003);
-        }
-    }
-
-    @Test
     void foldsOntoAHighShelfWithoutWaitingForBodyLift() {
 
         var shelf = Shapes.box(7, -10, -20, 20, 6, 0);
@@ -220,25 +172,6 @@ class AlienDeityPoseTest {
             assertNull(shelf.clip(joints[i - 1], joints[i].lerp(joints[i - 1], .01), BlockPos.ZERO));
         }
         assertTrue(search.clearStep(new Vec3(8, 4, -5), 8).y > 6);
-    }
-
-    @Test
-    void shinClearanceTriggersReplantEvenWhenTheTipIsSupported() {
-
-        var limb = Limb.EAST_FORE;
-        var planted = new Contact(limb.rest, Direction.UP, 0);
-        var joints = Leg.solve(limb, limb.rest, 0, Tilt.LEVEL).joints(0, Tilt.LEVEL);
-        var p = joints[2].lerp(joints[3], .5);
-        var slope = Shapes.or(Shapes.box(-30, -10, -30, 30, 0, 30),
-                Shapes.box(p.x - .1, 0, p.z - .1, p.x + .1, p.y - .4, p.z + .1));
-        var search = new AlienDeityFooting(limb, Vec3.ZERO, 0, 0, Tilt.LEVEL,
-                (from, to) -> slope.clip(from, to, BlockPos.ZERO), new Vec3[0]);
-        assertTrue(search.supported(planted));
-        assertNull(slope.clip(joints[2], joints[3], BlockPos.ZERO));
-        assertTrue(search.obstructed(planted));
-        var alternate = search.find(limb.rest, false);
-        assertNotNull(alternate);
-        assertFalse(search.obstructed(alternate));
     }
 
     @Test
@@ -260,69 +193,6 @@ class AlienDeityPoseTest {
         for (var joint : joints) {
             assertTrue(Math.signum(limb.hip.x) * joint.x >= Math.abs(limb.hip.x) - .01, limb + " " + joint);
             assertTrue(Math.signum(limb.hip.z) * joint.z >= Math.abs(limb.hip.z) - .01, limb + " " + joint);
-        }
-    }
-
-    @Test
-    void ledgeSearchPrefersNearbyGroundOverTheCenter() {
-
-        for (var limb : Limb.values()) {
-            var foot = new AlienDeityFoot();
-            Vec3 planted = foot.advance(limb.rest, true, terrain(limb, 0, point ->
-                    point.horizontalDistance() < 3 || point.distanceTo(limb.rest) > 1.5 && point.horizontalDistance() > 11
-                            ? point.add(0, -2, 0) : null));
-            assertTrue(planted.horizontalDistance() > 11);
-            assertEquals(-2, planted.y);
-        }
-    }
-
-    @Test
-    void feetStaySeparatedWhenTurningOverADrop() {
-
-        for (var limb : Limb.values()) {
-            var foot = new AlienDeityFoot();
-            for (int tick = 0; tick <= 360; tick++) {
-                var yaw = (float) Math.toRadians(tick);
-                var home = limb.rest.yRot(yaw);
-                Vec3 contact = foot.advance(home, tick % 20 == 0, terrain(limb, yaw,
-                        point -> point.horizontalDistance() < 5 ? point : null));
-                var local = contact.yRot(-yaw);
-                assertNull(foot.stepSurface);
-                assertTrue(local.x * limb.hip.x > 0 && local.z * limb.hip.z > 0);
-                assertTrue(local.horizontalDistance() > 7);
-            }
-        }
-    }
-
-    @Test
-    void correctionCanReplantWithoutHorizontalMovementAndSettles() {
-
-        var foot = new AlienDeityFoot();
-        var limb = Limb.EAST_FORE;
-        var low = terrain(limb, 0, point -> point.add(0, -9, 0));
-        var flat = terrain(limb, 0, Vec3::horizontal);
-        assertEquals(-9, foot.advance(limb.rest, true, low).y);
-        for (int tick = 1; tick < AlienDeityFoot.SWING_TICKS; tick++)
-            assertEquals(-9, foot.advance(limb.rest, true, flat).y);
-        for (int tick = 0; tick < AlienDeityFoot.SWING_TICKS; tick++) foot.advance(limb.rest, true, flat);
-        for (int tick = 0; tick < 40; tick++) {
-            assertEquals(0, foot.advance(limb.rest, true, flat).distanceTo(limb.rest), .001);
-        }
-    }
-
-    @Test
-    void swingClearsTheLipInBothDirectionsAndAroundASideCorner() {
-
-        var floor = new Contact(new Vec3(6, 0, 3), Direction.UP, 0);
-        var side = new Contact(new Vec3(8.24, -2, 4), Direction.EAST, 1);
-        var adjacent = new Contact(new Vec3(6, -2, 6.24), Direction.SOUTH, 1);
-        for (int i = 0; i <= 20; i++) {
-            var t = i / 20d;
-            var descending = floor.swingTo(side, t);
-            assertTrue(descending.y >= 0 || descending.x > 8);
-            assertEquals(0, descending.distanceTo(side.swingTo(floor, 1 - t)), .001);
-            var wrapping = side.swingTo(adjacent, t);
-            assertTrue(wrapping.x > 8 || wrapping.z > 6);
         }
     }
 

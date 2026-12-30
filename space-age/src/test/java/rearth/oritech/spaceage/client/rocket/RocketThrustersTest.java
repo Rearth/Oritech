@@ -5,10 +5,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector2i;
 import org.junit.jupiter.api.Test;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import rearth.oritech.api.networking.NetworkManager;
@@ -16,6 +16,7 @@ import rearth.oritech.api.networking.ReflectiveCodecBuilder;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock.Type;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.network.RocketNetworking.SyncRocketPayload;
+import rearth.oritech.spaceage.simulation.SpaceObjects.AsteroidMaterial;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
@@ -25,15 +26,18 @@ import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.Path
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.TerminalState;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
+import rearth.oritech.spaceage.simulation.rocket.CarriedAsteroid;
 import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.RocketAscent;
 import rearth.oritech.spaceage.simulation.rocket.RocketFlight;
 import rearth.oritech.spaceage.simulation.rocket.RocketPerformance;
+import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment.BlockData;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -54,8 +58,8 @@ class RocketThrustersTest {
 
     private static RocketFlight flight(double speed, long reentry, long impact) {
 
-        return new RocketFlight(true, null, Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
-                BlockPos.ZERO, new BlockPos(0, 100, 0), BlockPos.ZERO, new Vector2i(), 0, speed,
+        return new RocketFlight(Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
+                BlockPos.ZERO, new BlockPos(0, 100, 0), BlockPos.ZERO, speed,
                 200, reentry, impact, null, -1, new RocketAscent(0, 20));
     }
 
@@ -69,6 +73,9 @@ class RocketThrustersTest {
     void worldSnapshotPreservesDisabledStagesThroughPacketRoundTrip() {
 
         var rocket = rocket();
+        var asteroid = new CarriedAsteroid(new BlockPos(1, 5, 2), List.of(new AsteroidMaterial(Identifier.withDefaultNamespace("stone"), 40)));
+        rocket.setFlight(new RocketFlight(Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
+                BlockPos.ZERO, new BlockPos(0, 100, 0), BlockPos.ZERO, 5, 200, 300, 500, null, -1, new RocketAscent(0, 20), Optional.of(asteroid)));
         NetworkManager.loadDefaultCodecs();
         NetworkManager.registerCodec(ByteBufCodecs.fromCodecWithRegistries(ActiveRocketData.CODEC), ActiveRocketData.class);
         var codec = ReflectiveCodecBuilder.create(SyncRocketPayload.class);
@@ -77,6 +84,7 @@ class RocketThrustersTest {
             codec.encode(buffer, new SyncRocketPayload(rocket, List.of()));
             var decoded = codec.decode(buffer);
             assertEquals(rocket.getRocketId(), decoded.rocket().getRocketId());
+            assertEquals(rocket.getFlight(), decoded.rocket().getFlight());
             RocketEffects.receive(decoded.rocket(), decoded.engineSegments());
             assertTrue(RocketEffects.nozzles(decoded.rocket()).isEmpty());
             RocketEffects.receive(decoded.rocket(), List.copyOf(decoded.rocket().getStaticSegments().keySet()));
@@ -145,11 +153,16 @@ class RocketThrustersTest {
     }
 
     @Test
-    void shakeFallsOffSmoothlyAndEndsOutsideSixtyFourBlocks() {
+    void landingStreaksEndJustAfterTheParachuteOpens() {
 
-        assertEquals(1, RocketEffects.attenuation(0));
-        assertEquals(.25f, RocketEffects.attenuation(32));
-        assertEquals(0, RocketEffects.attenuation(64));
-        assertEquals(0, RocketEffects.attenuation(200));
+        var flight = new RocketFlight(Level.OVERWORLD, new RocketPerformance(100, 10, 110, 1, 1000, 20, 200, 20),
+                BlockPos.ZERO, new BlockPos(0, 1600, 0), BlockPos.ZERO, 0, 200, 300, 600, null, -1, new RocketAscent(0, 20));
+        for (var time = 310; time < 600; time++) {
+            var height = RocketSimulationController.getRocketPosition(flight, time).y;
+            var heat = RocketThrusters.reentryHeat(flight, time);
+            if (height > 200) assertEquals(1, heat, 1e-9, "height " + height);
+            else assertEquals(height > 100, heat > 0, "height " + height);
+            assertEquals(height <= 130, RocketThrusters.parachuteOpen(flight, time), "height " + height);
+        }
     }
 }

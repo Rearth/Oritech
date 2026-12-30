@@ -34,14 +34,9 @@ public final class SpaceAgeMenus {
     public static final Supplier<MenuType<RobotMenu>> ROBOT =
             MENUS.register("robot_arm", () -> IMenuTypeExtension.create(RobotMenu::new));
 
-    public static final Supplier<MenuType<NetworkMenu>> NETWORK =
-            MENUS.register("network", () -> IMenuTypeExtension.create(NetworkMenu::new));
-
     private SpaceAgeMenus() {
-    }
-
-    public static final Supplier<MenuType<HoloControllerMenu>> HOLO_CONTROLLER = MENUS.register("holo_controller",
-            () -> IMenuTypeExtension.create(HoloControllerMenu::new));
+    }    public static final Supplier<MenuType<NetworkMenu>> NETWORK =
+            MENUS.register("network", () -> IMenuTypeExtension.create(NetworkMenu::new));
 
     public static void registerScreens(RegisterMenuScreensEvent event) {
 
@@ -56,6 +51,10 @@ public final class SpaceAgeMenus {
         event.register(VACUUM_CRAFTER.get(), VacuumCrafterScreen::new);
         event.register(MISSION_CONTROL.get(), MissionControlScreen::new);
     }
+
+    public static final Supplier<MenuType<HoloControllerMenu>> HOLO_CONTROLLER = MENUS.register("holo_controller",
+            () -> IMenuTypeExtension.create(HoloControllerMenu::new));
+
 
 
 

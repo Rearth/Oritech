@@ -96,7 +96,6 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     private SpaceSimulation.FlightPlan calculatedPlan;
     private int calculatedPreviewRevision = -1;
     private int calculatedSnapshotRevision = -1;
-    private int calculatedRecipeRevision = -1;
     private MissionState.Position calculatedPosition;
     // Map widget whose view is retained across component rebuilds.
     private RocketStarMapWidget flightPlanMap;
@@ -129,8 +128,8 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     private int speedWindowRevision = -1;
     private boolean editingRampSpeed;
     private EditBox speedField;
-    private int recipeRevision = -1;
     private boolean pendingMissionRefresh;
+
     public RocketFlightPlannerScreen(RocketAssemblerMenu menu, Inventory inventory, Component title) {
 
         super(menu, inventory, title);
@@ -403,7 +402,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         var issues = computerIssues();
         sendMissionButton.setActive(control.connected && hasMissionChanges() && issues.isEmpty());
         if (!issues.isEmpty()) {
-            sendMissionButton.withTooltip(issues.getFirst().description());
+            sendMissionButton.withTooltip(List.copyOf(issues.getFirst().lines()));
             return;
         }
         sendMissionButton.withTooltip(Component.translatable(!control.connected ? "screen.oritech_space_age.mission.send_unavailable"
@@ -785,8 +784,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
                 return fleetEntry.navigation().flight();
             // Progress only carries over while the draft still starts with the reported card.
             var sameAction = report != null && Objects.equals(draftPlan.currentAction(), report.plan().currentAction());
-            var forecastPlan = MissionForecast.remainingServices(draftPlan, sameAction ? report.actionTicks() : 0,
-                    sameAction ? report.serviceProgress() : 0);
+            var forecastPlan = MissionForecast.remainingServices(draftPlan, sameAction ? report.actionTicks() : 0);
             return RocketFlightPathCalculator.calculateFrom(flightPlanRocket, snapshot.objects(), forecastPlan, control.knownPosition,
                     SpaceAgeClientRecipes.vacuum(), snapshot.stations());
         }
@@ -807,7 +805,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     List<Component> navigationProblem(UUID actionId, RocketFlightPathCalculator.TerminalState state) {
 
         var result = new ArrayList<Component>();
-        result.add(FlightPlannerLabels.blockedTooltip(calculatedFlight, actionId, state));
+        result.addAll(FlightPlannerLabels.blockedTooltip(calculatedFlight, actionId, state));
         result.addAll(navigationContext(actionId));
         return result;
     }
@@ -842,7 +840,6 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         if (!(menu instanceof MissionControlMenu) && draftPlan.equals(calculatedPlan)
                 && calculatedPreviewRevision == menu.getPreviewRevision()
                 && calculatedSnapshotRevision == menu.getFlightPlannerRevision()
-                && calculatedRecipeRevision == SpaceAgeClientRecipes.revision
                 && Objects.equals(position, calculatedPosition)) return;
         calculatedFlight = calculateDraft(snapshot);
         var synchronizedPlan = RocketFlightPlanRules.synchronizeBoosterEvents(
@@ -856,7 +853,6 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
         calculatedPlan = draftPlan;
         calculatedPreviewRevision = menu.getPreviewRevision();
         calculatedSnapshotRevision = menu.getFlightPlannerRevision();
-        calculatedRecipeRevision = SpaceAgeClientRecipes.revision;
         calculatedPosition = position;
     }
 
@@ -1158,11 +1154,10 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
     @Override
     protected List<List<SpaceSimulation.SegmentRef>> connectedPairs(ActiveRocketData rocket) {
 
-        var view = rocket;
         var refsById = new HashMap<UUID, SpaceSimulation.SegmentRef>();
-        view.getStaticSegments().forEach((id, segment) -> refsById.put(id, SpaceSimulation.SegmentRef.of(segment)));
+        rocket.getStaticSegments().forEach((id, segment) -> refsById.put(id, SpaceSimulation.SegmentRef.of(segment)));
         var pairs = new ArrayList<List<SpaceSimulation.SegmentRef>>();
-        view.getDynamicSegments().forEach((id, segment) -> segment.getConnectedSegments().forEach(connected -> {
+        rocket.getDynamicSegments().forEach((id, segment) -> segment.getConnectedSegments().forEach(connected -> {
             var first = refsById.get(id);
             var second = refsById.get(connected);
             if (first != null && second != null) pairs.add(List.of(first, second));
@@ -1218,11 +1213,6 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
                 return;
             }
             if (!pendingMissionRefresh) advanceLivePresentation();
-        }
-        if (recipeRevision != SpaceAgeClientRecipes.revision) {
-            recipeRevision = SpaceAgeClientRecipes.revision;
-            rebuildComponents();
-            return;
         }
         if (previewRevision != menu.getPreviewRevision()
                 || flightPlannerRevision != menu.getFlightPlannerRevision()) rebuildComponents();

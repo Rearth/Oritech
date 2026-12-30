@@ -1,6 +1,5 @@
 package rearth.oritech.spaceage.simulation.flight;
 
-import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import org.junit.jupiter.api.Test;
@@ -28,18 +27,14 @@ class RocketFlightPlanRulesTest {
     }
 
     @Test
-    void savedSegmentsWithoutPlanAnchorKeepTheirExistingReferences() {
+    void layoutChangesKeepTheOriginalPlanAnchor() {
 
         var position = new BlockPos(-2, 3, -4);
         var segment = new StaticRocketSegment(UUID.randomUUID(), Set.of(new StaticRocketSegment.BlockData(position,
                 Blocks.IRON_BLOCK.defaultBlockState())), Map.of(), 5, 0);
-        var json = StaticRocketSegment.CODEC.encodeStart(JsonOps.INSTANCE, segment).getOrThrow().getAsJsonObject();
-        json.remove("plan_anchor");
-        var restored = StaticRocketSegment.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
-        assertEquals(new SpaceSimulation.SegmentRef(position), SpaceSimulation.SegmentRef.of(restored));
         var resources = new DynamicRocketSegment(0, 0, 0, Set.of());
         resources.layout.put(position.below(), Blocks.GOLD_BLOCK.defaultBlockState());
-        assertEquals(position, RocketLayout.current(restored, resources).planAnchor());
+        assertEquals(position, RocketLayout.current(segment, resources).planAnchor());
     }
 
     @Test

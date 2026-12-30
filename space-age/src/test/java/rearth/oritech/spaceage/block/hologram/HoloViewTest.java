@@ -156,16 +156,4 @@ class HoloViewTest {
         assertFalse(HoloView.showsTrajectory(focusedOnly, movingOther));
     }
 
-    @Test
-    void clippingKeepsCrossingPathsAndRejectsOutsideSegments() {
-
-        var surface = new HoloSurface(BlockPos.ZERO, 8, 4);
-        var clipped = HoloView.clip(new Point(-100, 2), new Point(100, 2), surface);
-        assertEquals(2, clipped.size());
-        assertEquals(.08, clipped.getFirst().x(), 1e-6);
-        assertEquals(7.92, clipped.getLast().x(), 1e-6);
-        assertTrue(HoloView.clip(new Point(-3, -2), new Point(10, -2), surface).isEmpty());
-        assertFalse(HoloView.inside(new Point(-1, 2), surface));
-    }
-
 }

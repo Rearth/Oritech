@@ -9,7 +9,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -19,7 +18,7 @@ public final class SurveyKnowledge {
 
     public static final Codec<SurveyKnowledge> CODEC = RecordCodecBuilder.create(i -> i.group(
             Measurement.CODEC.listOf().fieldOf("measurements").forGetter(knowledge -> List.copyOf(knowledge.measurements.values())),
-            EarthScan.Report.CODEC.listOf().optionalFieldOf("earth_reports", List.of()).forGetter(SurveyKnowledge::earthReports)
+            EarthScan.Report.CODEC.listOf().fieldOf("earth_reports").forGetter(SurveyKnowledge::earthReports)
     ).apply(i, SurveyKnowledge::new));
     private static final int REPORT_LIMIT = 24;
     private final Map<UUID, Measurement> measurements = new HashMap<>();
@@ -105,7 +104,7 @@ public final class SurveyKnowledge {
 
     public List<SpaceSimulation.SpaceObjectData> contacts() {
 
-        return measurements.values().stream().map(this::contact).filter(Objects::nonNull).toList();
+        return measurements.values().stream().map(this::contact).toList();
     }
 
     public SpaceSimulation.SpaceObjectData contact(SpaceSimulation.SpaceObjectData truth) {

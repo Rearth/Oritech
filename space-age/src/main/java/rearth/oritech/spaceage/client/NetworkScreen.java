@@ -31,14 +31,14 @@ public class NetworkScreen extends OritechWidgetScreen<NetworkMenu> {
     };
     private boolean confirming;
 
-    public static NetworkScreen create(NetworkMenu menu, Inventory inventory, Component title) {
-
-        return menu.conflict() ? new NetworkConflictScreen(menu, inventory, title) : new NetworkScreen(menu, inventory, title);
-    }
-
     protected NetworkScreen(NetworkMenu menu, Inventory inventory, Component title) {
 
         super(menu, inventory, title, 292, 176);
+    }
+
+    public static NetworkScreen create(NetworkMenu menu, Inventory inventory, Component title) {
+
+        return menu.conflict() ? new NetworkConflictScreen(menu, inventory, title) : new NetworkScreen(menu, inventory, title);
     }
 
     protected static Component text(String key, Object... args) {

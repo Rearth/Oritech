@@ -16,6 +16,7 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
+import rearth.oritech.spaceage.simulation.mission.DockingTarget;
 import rearth.oritech.spaceage.simulation.rocket.RocketPayloads;
 import rearth.oritech.spaceage.simulation.survey.SpaceCommunications;
 import rearth.oritech.spaceage.simulation.survey.EarthScan;
@@ -39,6 +40,9 @@ public class MissionControlMenu extends RocketAssemblerMenu {
             new SpaceCommunications.NetworkStatus(0, 0, 0, 0);
     public List<SpaceCommunications.Node> networkNodes = List.of();
     public MissionState.Telemetry selectedTelemetry;
+    // Server-side baseline for periodic polls on this menu only.
+    public UUID sentSystem;
+    public long sentRoster;
     public long simulationTick;
     public long receivedWorldTick;
     public int debugSpeed = 1;
@@ -70,10 +74,23 @@ public class MissionControlMenu extends RocketAssemblerMenu {
 
     public void receiveFleet(MissionNetworking.FleetPayload payload, long worldTick) {
 
+        var entries = payload.fleet();
+        var stations = payload.stations();
+        if (payload.incremental()) {
+            if (fleetSnapshot == null || !fleetSnapshot.simulationId().equals(payload.system())) return;
+            var updates = new HashMap<UUID, MissionNetworking.FleetEntry>();
+            entries.forEach(entry -> updates.put(entry.id(), entry));
+            entries = fleet.stream().map(entry -> updates.getOrDefault(entry.id(), entry)).toList();
+            var targets = new HashMap<UUID, DockingTarget>();
+            for (var station : fleetSnapshot.stations())
+                if (!updates.containsKey(station.id())) targets.put(station.id(), station);
+            stations.forEach(station -> targets.put(station.id(), station));
+            stations = entries.stream().map(entry -> targets.get(entry.id())).filter(Objects::nonNull).toList();
+        }
         // An empty first fleet still contains the solar system, even without powered antennas.
         var changed = fleetSnapshot == null || !fleetSnapshot.simulationId().equals(payload.system())
-                || !sameFleetStructure(fleet, payload.fleet()) || !network.equals(payload.network());
-        fleet = payload.fleet();
+                || !sameFleetStructure(fleet, entries) || !network.equals(payload.network());
+        fleet = entries;
         telemetryRevision++;
         if (changed) fleetRevision++;
         network = payload.network();
@@ -82,7 +99,7 @@ public class MissionControlMenu extends RocketAssemblerMenu {
         debugSpeed = payload.debugSpeed();
         receivedWorldTick = worldTick;
         fleetSnapshot = new SpaceSimulation.FlightPlannerSnapshot(payload.system(), new UUID(0, 0), payload.objects(),
-                FlightPlan.empty(), payload.stations());
+                FlightPlan.empty(), stations);
     }
 
     public boolean updateMission(MissionState.Telemetry telemetry, boolean commandsAvailable) {

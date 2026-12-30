@@ -200,11 +200,10 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         openNumberEditor(action, NumberKind.SPEED, action.maxSpeed() == 0 ? "maximum" : Integer.toString(action.maxSpeed()));
     }
 
-    void editServiceNumber(SpaceSimulation.FlightPlanAction action) {
+    void editTimeout(SpaceSimulation.FlightPlanAction action) {
 
-        var ticks = action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION
-                ? action.service().timeoutTicks() : action.service().durationTicks();
-        openNumberEditor(action, NumberKind.SERVICE_TIME, ticks == 0 ? "maximum" : Integer.toString(ticks / 20));
+        var ticks = action.service().timeoutTicks();
+        openNumberEditor(action, NumberKind.TIMEOUT, ticks == 0 ? "maximum" : Integer.toString(ticks / 20));
     }
 
     void toggleSunStations() {
@@ -235,7 +234,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
     Integer parseEditorNumber(String text) {
 
-        if (numberKind == NumberKind.SPEED || numberKind == NumberKind.SERVICE_TIME)
+        if (numberKind == NumberKind.SPEED || numberKind == NumberKind.TIMEOUT)
             return FlightPlannerLabels.parseSpeedLimit(text);
         var value = FlightPlannerLabels.parseInteger(text);
         return value != null && value >= 0 && (numberKind != NumberKind.BEAM_RESERVE || value <= 100) ? value : null;
@@ -310,12 +309,8 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         numberAction = null;
         var edited = switch (numberKind) {
             case SPEED -> action.withMaxSpeed(value);
-            case SERVICE_TIME -> {
-                var settings = action.service();
-                var transmit = action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION;
-                yield action.withService(new SpaceSimulation.ServiceSettings(transmit ? settings.durationTicks() : Math.max(20, value * 20),
-                        transmit ? value * 20 : settings.timeoutTicks(), settings.slot()));
-            }
+            case TIMEOUT ->
+                    action.withService(new SpaceSimulation.ServiceSettings(value * 20, action.service().slot()));
             case BEAM_RESERVE -> action.withSettings(action.settings().withBeam(new RocketServiceSettings.Beam(value)));
             case MIN_RADIUS, MAX_RADIUS -> {
                 var selection = action.asteroidTarget();
@@ -926,7 +921,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
     protected enum NumberKind {
 
         SPEED,
-        SERVICE_TIME,
+        TIMEOUT,
         BEAM_RESERVE,
         MIN_RADIUS,
         MAX_RADIUS,

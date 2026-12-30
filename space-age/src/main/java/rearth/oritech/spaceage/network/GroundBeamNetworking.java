@@ -27,14 +27,23 @@ public final class GroundBeamNetworking {
                 context.enqueueWork(() -> GroundBeamRenderer.receive(payload)));
     }
 
+    // Beams are fixed squares on the ground, so players only need to know when their nearby set changes.
     public static void sync(MinecraftServer server, SpacePowerService power) {
 
         if (server.overworld().getGameTime() % 10 != 0) return;
-        var targets = power.surfaceTargets(server);
+        if (server.getPlayerList().getPlayers().isEmpty()) return;
+        var targets = power.surfaceTargets(server).stream().distinct().toList();
         var range = server.getPlayerList().getViewDistance() * 16d;
         for (var player : server.getPlayerList().getPlayers()) {
-            if (player.level().dimension() != Level.OVERWORLD) continue;
+            // The client forgets its beams when it leaves the level.
+            if (player.level().dimension() != Level.OVERWORLD) {
+                power.visibleBeams.remove(player);
+                continue;
+            }
+
             var nearby = targets.stream().filter(beam -> Math.hypot(beam.target().getX() + .5 - player.getX(), beam.target().getZ() + .5 - player.getZ()) <= range + Math.sqrt(2) * beam.radius()).toList();
+            if (nearby.equals(power.visibleBeams.getOrDefault(player, List.of()))) continue;
+            power.visibleBeams.put(player, nearby);
             PacketDistributor.sendToPlayer(player, new Beams(nearby));
         }
     }

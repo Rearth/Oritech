@@ -219,4 +219,36 @@ class TransferFeasibilityTest {
             }
         }
     }
+
+    @Test
+    void weakEnginesGetTheLowestArrivalSpeedAndTheThrustForTheRequestedOne() {
+
+        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, ObjectType.EARTH, -3_000_000, 0, 60_000, 9.81f, DetectionState.PRECISE);
+        var context = context(earth);
+        for (var arrival : new int[]{0, 100}) {
+            var action = action(earth, ArrivalVelocityMode.CUSTOM, arrival, 0).withLanding(250, 0, 0, 0);
+            var craft = craft(earth.x() + 400_000, 30_000, 0, 0, chemical(200_000, 5.45));
+            assertFalse(RocketFlightNavigation.navigate(action, craft, context));
+            var failure = craft.navigationFailure;
+            assertEquals("braking_thrust", failure.reason());
+            assertEquals(3, failure.lines().size(), failure.toString());
+            assertEquals(200_000 * 5.45, failure.thrustAvailable(), 1);
+            assertTrue(failure.lowestArrival() > 100, "lowest arrival " + failure.lowestArrival());
+
+            assertTrue(RocketFlightNavigation.navigate(action.withVelocity(ArrivalVelocityMode.CUSTOM, failure.lowestArrival()),
+                    craft(earth.x() + 400_000, 30_000, 0, 0, chemical(200_000, 5.45)), context), "the suggested speed must work");
+            assertFalse(RocketFlightNavigation.navigate(action.withVelocity(ArrivalVelocityMode.CUSTOM, (int) (failure.lowestArrival() * .95)),
+                    craft(earth.x() + 400_000, 30_000, 0, 0, chemical(200_000, 5.45)), context), "a clearly lower speed must not");
+
+            // The same tank feeding proportionally more engines.
+            var scale = failure.thrustNeeded() / failure.thrustAvailable();
+            assertTrue(scale > 1, "needs more thrust");
+            var hardware = new RocketHardware(1, 0, 0, 0);
+            for (var factor : new double[]{.9, 1.01}) {
+                var stronger = new Segment(200_000, 200_000 * 5.45 * scale * factor, 0, 20_000, 0, hardware);
+                assertEquals(factor > 1, RocketFlightNavigation.navigate(action, craft(earth.x() + 400_000, 30_000, 0, 0, stronger), context),
+                        "arrival=" + arrival + " needed=" + failure.thrustNeeded() + " factor=" + factor);
+            }
+        }
+    }
 }

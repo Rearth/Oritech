@@ -1,6 +1,5 @@
 package rearth.oritech.spaceage.simulation;
 
-import com.google.gson.JsonPrimitive;
 import com.mojang.authlib.GameProfile;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
@@ -473,47 +472,29 @@ public final class SpaceAgeGameTests {
         var server = level.getServer();
         var storage = server.overworld().getDataStorage();
         var original = storage.computeIfAbsent(RocketSimulationController.ActiveRocketSavedData.TYPE);
-        var missions = MissionSavedData.get(server);
         var segmentId = UUID.randomUUID();
         var origin = test.absolutePos(new BlockPos(1, 2, 1));
         var segment = new StaticRocketSegment(segmentId, Set.of(new StaticRocketSegment.BlockData(BlockPos.ZERO,
                 SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState())), Map.of(), 1, 1, 1000, 10000);
-        var resources = new DynamicRocketSegment(10000, 1000, 1, Set.of());
-        var malformed = new ActiveRocketData(Map.of(segmentId, segment), Map.of(segmentId, resources));
-        var valid = MissionState.copyRocket(malformed);
-        valid = new ActiveRocketData(UUID.randomUUID(), valid.getStaticSegments(), valid.getDynamicSegments(), null);
-        var performance = RocketPerformanceCalculator.calculate(malformed);
-        var flight = new RocketFlight(true, null, level.dimension(), performance, origin, origin.above(1000), origin,
-                new Vector2i(0, 1000), 0, 0, level.getGameTime() + 100, -1, -1, null, -1, RocketAscent.launch(performance, 0));
-        malformed.setFlight(flight);
-        valid.setFlight(flight);
+        var ascending = new ActiveRocketData(Map.of(segmentId, segment), Map.of(segmentId, new DynamicRocketSegment(10000, 1000, 1, Set.of())));
+        var arrived = new ActiveRocketData(ascending.getStaticSegments(), MissionState.copyRocket(ascending).getDynamicSegments());
+        var performance = RocketPerformanceCalculator.calculate(ascending);
+        ascending.setFlight(new RocketFlight(level.dimension(), performance, origin, origin.above(1000), origin,
+                0, level.getGameTime() + 100, -1, -1, null, -1, RocketAscent.launch(performance, 0)));
+        arrived.setFlight(new RocketFlight(level.dimension(), performance, origin, origin.above(1000), origin,
+                0, level.getGameTime() - 1, -1, -1, null, -1, RocketAscent.launch(performance, 0)));
 
-        var json = ActiveRocketData.CODEC.listOf().encodeStart(JsonOps.INSTANCE, List.of(malformed, valid)).getOrThrow();
-        json.getAsJsonArray().get(0).getAsJsonObject().getAsJsonObject("flight").remove("performance");
-        // Match SavedDataStorage: keep the partial result produced by an incompatible visual record.
-        var loaded = RocketSimulationController.ActiveRocketSavedData.CODEC.parse(JsonOps.INSTANCE, json)
-                .resultOrPartial(ignored -> {
-                }).orElseThrow();
+        var json = ActiveRocketData.CODEC.listOf().encodeStart(JsonOps.INSTANCE, List.of(ascending, arrived)).getOrThrow();
+        var loaded = RocketSimulationController.ActiveRocketSavedData.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
         try {
             storage.set(RocketSimulationController.ActiveRocketSavedData.TYPE, loaded);
-            var partial = RocketSimulationController.getActiveRockets(level).get(malformed.getRocketId());
-            test.assertTrue(partial != null && partial.getFlight() == null, "Broken saved flight decodes as a partial rocket");
-            var mission = new MissionState(UUID.randomUUID(), partial, FlightPlan.empty(), MissionState.Position.surface(),
-                    new SurveyKnowledge(), origin);
-            missions.craft.put(partial.getRocketId(), mission);
-            var player = FakePlayerFactory.getMinecraft(level);
-            player.setPos(origin.getX() + 1000, origin.getY(), origin.getZ() + 1000);
-            RocketSimulationController.syncActiveRocketsToPlayer(player);
             RocketSimulationController.tick(server);
             var active = RocketSimulationController.getActiveRockets(level);
-            test.assertTrue(active.size() == 1 && active.containsKey(valid.getRocketId()), "Tick removes only the unusable visual");
-            test.assertTrue(missions.craft.get(partial.getRocketId()) == mission && !mission.ended
-                    && partial.getDynamicSegments().get(segmentId).availableFuelBurnTimeTicks == 10000, "Mission identity and resources survive visual cleanup");
+            test.assertTrue(active.size() == 1 && active.containsKey(ascending.getRocketId()), "Only the rocket still climbing keeps its visual");
             var savedAgain = RocketSimulationController.ActiveRocketSavedData.CODEC.encodeStart(JsonOps.INSTANCE, loaded).getOrThrow();
             test.assertTrue(savedAgain.getAsJsonArray().size() == 1, "Removed visual is not persisted again");
             test.succeed();
         } finally {
-            missions.craft.remove(malformed.getRocketId());
             storage.set(RocketSimulationController.ActiveRocketSavedData.TYPE, original);
         }
     }
@@ -690,9 +671,6 @@ public final class SpaceAgeGameTests {
         var server = level.getServer();
         var center = test.absolutePos(BlockPos.ZERO);
         test.assertTrue(EarthScan.biomeIds(level).contains(Target.PLAINS.id()), "The picker gets plains from the flat world's biome source");
-        test.assertTrue(Target.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive("plains")).getOrThrow().equals(Target.PLAINS)
-                        && Target.CODEC.parse(JsonOps.INSTANCE, new JsonPrimitive("village")).getOrThrow().equals(Target.VILLAGE),
-                "Existing biome and structure presets still load");
         var customBiome = new Target(OritechSpaceAge.id("test_biome"), true);
         var encodedBiome = Target.CODEC.encodeStart(JsonOps.INSTANCE, customBiome).getOrThrow();
         test.assertTrue(Target.CODEC.parse(JsonOps.INSTANCE, encodedBiome).getOrThrow().equals(customBiome),
@@ -734,14 +712,13 @@ public final class SpaceAgeGameTests {
         test.assertTrue(map.is(Items.FILLED_MAP) && map.has(DataComponents.MAP_DECORATIONS), "The exported map carries the survey marker");
         test.assertTrue(OritechSpaceAge.id("earth_survey_map").equals(map.get(DataComponents.ITEM_MODEL)),
                 "The survey map uses the digital icon and keeps vanilla map behavior");
-        test.assertTrue(report.previewSize() == 32, "New reports include a finer survey preview");
 
-        var oldReport = new Report(UUID.randomUUID(), new EarthScan(0, 0, 64, Target.VILLAGE), Optional.of(BlockPos.ZERO),
-                false, 2, "w".repeat(16 * 16));
-        var oldPreviewMap = MapItem.getSavedData(oldReport.createMap(level), level);
-        test.assertTrue(oldPreviewMap != null && oldPreviewMap.colors[64 * 128 + 64] == MapColor.WATER.getPackedId(MapColor.Brightness.NORMAL)
-                        && oldPreviewMap.colors[0] == 0,
-                "Exports from old reports use natural water colors and leave areas outside the scan blank");
+        var waterReport = new Report(UUID.randomUUID(), new EarthScan(0, 0, 64, Target.VILLAGE), Optional.of(BlockPos.ZERO),
+                false, 2, "w".repeat(EarthScan.PREVIEW_SIZE * EarthScan.PREVIEW_SIZE));
+        var waterMap = MapItem.getSavedData(waterReport.createMap(level), level);
+        test.assertTrue(waterMap != null && waterMap.colors[64 * 128 + 64] == MapColor.WATER.getPackedId(MapColor.Brightness.NORMAL)
+                        && waterMap.colors[0] == 0,
+                "Exported maps use natural water colors and leave areas outside the scan blank");
 
         var structure = new EarthScan(center.getX(), center.getZ(), 64, EarthScan.Target.VILLAGE).run(level, 3);
         test.assertTrue(structure.position().filter(p -> Math.hypot(p.getX() - center.getX(), p.getZ() - center.getZ()) > 64).isEmpty(),

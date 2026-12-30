@@ -55,11 +55,6 @@ public final class NetworkMenu extends AbstractContainerMenu {
         this.members = members;
     }
 
-    public boolean conflict() {
-
-        return !network.equals(machineNetwork);
-    }
-
     public static void openMachine(ServerPlayer player, BlockEntity block) {
 
         if (!(block instanceof MenuProvider provider)) return;
@@ -96,7 +91,7 @@ public final class NetworkMenu extends AbstractContainerMenu {
     private static void open(ServerPlayer player, BlockEntity block, UUID network, UUID attached, List<String> members) {
 
         var warning = block instanceof LaunchRampBlockEntity ? "launcher" : block instanceof HoloControllerBlockEntity
-                ? "hologram" : block instanceof RocketAssemblerBlockEntity ? "assembler" : "station";
+                                                                            ? "hologram" : block instanceof RocketAssemblerBlockEntity ? "assembler" : "station";
         var provider = new SimpleMenuProvider((id, inventory, viewer) -> new NetworkMenu(id, block, network, attached, members),
                 Component.translatable("screen.oritech_space_age.network." + (network.equals(attached) ? "title" : warning)));
         player.openMenu(provider, buffer -> {
@@ -104,6 +99,11 @@ public final class NetworkMenu extends AbstractContainerMenu {
             buffer.writeUUID(attached);
             buffer.writeCollection(members, (b, name) -> b.writeUtf(name));
         });
+    }
+
+    public boolean conflict() {
+
+        return !network.equals(machineNetwork);
     }
 
     @Override

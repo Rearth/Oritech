@@ -1,7 +1,7 @@
 {
   "values": {
-    "minecraft:tnt": 4184000.0,
-    "oritech:low_yield_nuclear_explosion_device": 4.184E8,
-    "oritech:manhattan_module": 4.184E9
+    "minecraft:tnt": 4.184E8,
+    "oritech:low_yield_nuclear_explosion_device": 2.092E12,
+    "oritech:manhattan_module": 2.092E13
   }
 }

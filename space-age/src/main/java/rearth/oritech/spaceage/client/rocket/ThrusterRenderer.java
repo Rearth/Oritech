@@ -17,6 +17,7 @@ import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import rearth.oritech.client.ui.render.OverlayRenderState;
 import rearth.oritech.spaceage.block.basic.ThrusterBlockEntity;
 
 public final class ThrusterRenderer implements BlockEntityRenderer<ThrusterBlockEntity, ThrusterRenderer.State> {
@@ -59,11 +60,18 @@ public final class ThrusterRenderer implements BlockEntityRenderer<ThrusterBlock
     @Override
     public void submit(State state, PoseStack poseStack, SubmitNodeCollector collector, CameraRenderState camera) {
 
-        state.model.submitMultiLayer(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        state.model.submitMultiLayer(poseStack, collector, state.lightCoords, state.overlay, 0);
     }
 
-    public static final class State extends BlockEntityRenderState {
+    public static final class State extends BlockEntityRenderState implements OverlayRenderState {
 
         private final BlockModelRenderState model = new BlockModelRenderState();
+        private int overlay = OverlayTexture.NO_OVERLAY;
+
+        @Override
+        public void setOverlayCoords(int overlay) {
+
+            this.overlay = overlay;
+        }
     }
 }

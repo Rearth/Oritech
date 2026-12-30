@@ -23,7 +23,7 @@ public record RocketServiceSettings(Processing processing, Docking docking, Exch
     public static final RocketServiceSettings DEFAULT = new RocketServiceSettings(Processing.DEFAULT, Docking.DEFAULT, Exchange.DEFAULT);
     public static final Codec<RocketServiceSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
             Processing.CODEC.fieldOf("processing").forGetter(RocketServiceSettings::processing), Docking.CODEC.fieldOf("docking").forGetter(RocketServiceSettings::docking),
-            Exchange.CODEC.fieldOf("exchange").forGetter(RocketServiceSettings::exchange), Beam.CODEC.optionalFieldOf("beam", Beam.DEFAULT).forGetter(RocketServiceSettings::beam),
+            Exchange.CODEC.fieldOf("exchange").forGetter(RocketServiceSettings::exchange), Beam.CODEC.fieldOf("beam").forGetter(RocketServiceSettings::beam),
             NavigationWaypoint.CODEC.optionalFieldOf("waypoint").forGetter(RocketServiceSettings::waypoint),
             EarthScan.CODEC.optionalFieldOf("earth_scan").forGetter(RocketServiceSettings::earthScan)
     ).apply(i, RocketServiceSettings::new));

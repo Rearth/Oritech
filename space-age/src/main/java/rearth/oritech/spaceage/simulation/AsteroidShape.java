@@ -3,10 +3,14 @@ package rearth.oritech.spaceage.simulation;
 import com.google.common.cache.CacheBuilder;
 import com.google.common.cache.CacheLoader;
 import com.google.common.cache.LoadingCache;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import rearth.oritech.spaceage.simulation.SpaceObjects.AsteroidMaterial;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 
 /**
@@ -67,6 +71,42 @@ public final class AsteroidShape {
     public static List<Column> columns(int volume, long seed, int heightLimit) {
 
         return columns(volume, seed, Math.max(1, heightLimit), 1);
+    }
+
+    /**
+     * The lowest column closest to the center, where a delivered asteroid touches its rocket.
+     */
+    public static Column contact(List<Column> columns) {
+
+        return columns.stream().filter(column -> column.bottom == 0)
+                .min(Comparator.comparingInt(column -> column.x * column.x + column.z * column.z)).orElseThrow();
+    }
+
+    /**
+     * Visible surface of the shape, rebuilt from cubes large enough that at most {@code detail} of them span it.
+     * Positions count whole cubes from the shape's origin.
+     */
+    public static Surface surface(int volume, int detail) {
+
+        var columns = columns(volume, volume);
+        if (columns.isEmpty()) return new Surface(List.of(), 1, BlockPos.ZERO);
+        var size = measure(columns);
+        var step = Math.max(1, Math.ceilDiv(Math.max(size.width, Math.max(size.height, size.depth)), detail));
+        var filled = new HashMap<BlockPos, Integer>();
+        for (var column : columns) {
+            var top = column.bottom + column.height;
+            for (var y = column.bottom; y < top; ) {
+                var next = Math.min(top, (Math.floorDiv(y, step) + 1) * step);
+                filled.merge(new BlockPos(Math.floorDiv(column.x, step), Math.floorDiv(y, step), Math.floorDiv(column.z, step)), next - y, Integer::sum);
+                y = next;
+            }
+        }
+        var contact = contact(columns);
+        var touching = new BlockPos(Math.floorDiv(contact.x, step), 0, Math.floorDiv(contact.z, step));
+        filled.entrySet().removeIf(cell -> cell.getValue() * 2 < step * step * step && !cell.getKey().equals(touching));
+        var visible = filled.keySet().stream()
+                .filter(cell -> Arrays.stream(Direction.values()).anyMatch(face -> !filled.containsKey(cell.relative(face)))).toList();
+        return new Surface(visible, step, new BlockPos(contact.x, 0, contact.z));
     }
 
     private static List<Column> columns(int volume, long seed, int heightLimit, double footprintScale) {
@@ -134,6 +174,13 @@ public final class AsteroidShape {
     }
 
     public record Size(int width, int height, int depth, float radius) {
+    }
+
+    /**
+     * @param step    cube edge length in blocks.
+     * @param contact lowest block of the shape, in blocks.
+     */
+    public record Surface(List<BlockPos> cubes, int step, BlockPos contact) {
     }
 
     private record Weight(int x, int z, double value) {

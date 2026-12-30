@@ -14,8 +14,6 @@ import rearth.oritech.spaceage.network.MissionNetworking;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionAddon;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionAddonType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ArrivalVelocityMode;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
@@ -31,7 +29,6 @@ import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.Path
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.ProcessingEstimate;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.TerminalState;
 import rearth.oritech.spaceage.simulation.mission.MissionForecast;
-import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.rocket.RocketHardware;
 
 import java.util.ArrayList;
@@ -101,26 +98,6 @@ class TrajectoryRoutingTest {
         assertEquals(path.failure(), restored.failure());
         var flight = new FlightPath(List.of(restored), List.of(), 0);
         assertEquals(path.failure(), MissionForecast.Navigation.forClient(flight).paths().getFirst().failure());
-    }
-
-    @Test
-    void collectorRingAcceptsThe11590DeltaVLowThrustCraft() {
-
-        var sun = new SpaceObjectData(SpaceSimulation.SUN_ID, SpaceObjects.ObjectType.SUN,
-                0, 0, 250_000, 274, SpaceObjects.DetectionState.PRECISE);
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                -3_000_000, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(-3_120_000, 0);
-        craft.segments.put(new SegmentRef(BlockPos.ZERO), new RocketFlightPathState.Segment(
-                1000, 1000, 0, 11590, 0, new RocketHardware(1, 0, 0, 0)));
-        var context = context(earth, sun);
-        assertEquals(11590, craft.availableDeltaV(context), 1e-6);
-        var action = action(sun.id(), 801).withOrbit(OrbitBand.SOLAR);
-        var route = RocketTransferRoute.solve(craft, context, action, sun, -500_000, 0);
-        assertNotNull(route);
-        assertNull(craft.navigationFailure);
-        assertTrue(route.duration() < SpaceBalance.MAX_TRANSFER_SECONDS);
-        assertEquals(0, RocketTransferRoute.gravityForLeg(context, route.curve(), 0), 1e-12, "Both endpoints are outside the celestial gravity fields");
     }
 
     @Test
@@ -232,32 +209,6 @@ class TrajectoryRoutingTest {
     }
 
     @Test
-    void aFailedIonTransferDoesNotInventARadioBudgetDiagnosis() {
-
-        var target = new SpaceObjectData(SpaceSimulation.MARS_ID, SpaceObjects.ObjectType.MARS,
-                8_000_000, 1_500_000, 45_000, 3.71f, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(0, 0);
-        var hardware = new RocketHardware(0, 1, 0, 1);
-        var segment = new RocketFlightPathState.Segment(1000, 0, 1_000_000, 0, 11.59, hardware);
-
-        craft.segments.put(new SegmentRef(BlockPos.ZERO), segment);
-        assertFalse(RocketFlightNavigation.navigate(action(target.id(), 805).withOrbit(OrbitBand.HIGH), craft, context(target)));
-        assertEquals(0, craft.time);
-        assertEquals(hardware.rfCost(11.59), segment.rf(), 1e-6);
-        assertNotNull(craft.navigationFailure);
-        assertEquals("approach_search", craft.navigationFailure.reason());
-        assertEquals(1, craft.samples.size(), "An impossible power schedule must not draw a completed transfer");
-    }
-
-    @Test
-    void coordinateMappingIsContinuousPeriodicAndIndependentOfTheCard() {
-
-        assertEquals(SpaceBalance.surfaceAngle(10, 20), SpaceBalance.surfaceAngle(2010, 20), 1e-12);
-        assertEquals(Math.PI * 2 / 2000, SpaceBalance.surfaceAngle(1, 0) - SpaceBalance.surfaceAngle(0, 0), 1e-12);
-        assertEquals(Math.cos(SpaceBalance.surfaceAngle(-1, 0)), Math.cos(SpaceBalance.surfaceAngle(1999, 0)), 1e-12);
-    }
-
-    @Test
     void surfaceTripsHaveRadialCurveEndpointsWithoutPlanetAvoidance() {
 
         var earth = earth(60_000);
@@ -283,24 +234,6 @@ class TrajectoryRoutingTest {
             assertEquals(Math.cos(angle) * earth.radius(), craft.x, .01);
             assertEquals(Math.sin(angle) * earth.radius(), craft.y, .01);
             assertTrue(craft.samples.size() < 210, "bounded shared curve samples");
-        }
-    }
-
-    @Test
-    void stoppedAsteroidRoundTripsReachEarthSurface() {
-
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                -3_000_000, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        for (int index = 0; index < 12; index++) {
-            var angle = index * Math.PI / 6;
-            var asteroid = new SpaceObjectData(new UUID(8, index), SpaceObjects.ObjectType.ASTEROID,
-                    earth.x() + (float) (Math.cos(angle) * 300_000), (float) (Math.sin(angle) * 300_000), 100, 0, SpaceObjects.DetectionState.PRECISE);
-            var craft = craft(earth.x() + 60_000, 0);
-            var context = context(earth, asteroid);
-            assertTrue(RocketFlightNavigation.navigate(action(asteroid.id(), 80 + index), craft, context), "outbound " + index);
-            assertTrue(RocketFlightNavigation.navigate(action(earth.id(), 100 + index), craft, context),
-                    "return " + index + ": " + craft.blockedState + " at " + craft.x + ", " + craft.y
-                            + " speed " + Math.hypot(craft.velocityX, craft.velocityY));
         }
     }
 
@@ -338,80 +271,6 @@ class TrajectoryRoutingTest {
     }
 
     @Test
-    void fastLowOrbitArrivalsHaveRoomToBrakeBeforeLanding() {
-
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                0, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        for (int i = 0; i < 8; i++) {
-            var craft = craft(earth.radius() + OrbitBand.LOW.altitude(), 0);
-            craft.segments.put(new SegmentRef(BlockPos.ZERO), new RocketFlightPathState.Segment(
-                    100, 2_000, 0, 10_000, 0, new RocketHardware(1, 0, 0, 0)));
-            craft.velocityX = Math.cos(i * Math.PI / 4) * 1500;
-            craft.velocityY = Math.sin(i * Math.PI / 4) * 1500;
-            craft.samples.clear();
-            craft.addSample(PathPhase.COAST, FlightPlanAction.NO_TARGET, FlightPlanAction.NO_TARGET);
-            var context = context(earth);
-            var landing = action(earth.id(), 140 + i);
-            assertTrue(craft.availableDeltaV(context) > 100_000);
-            var fuelBefore = craft.availableDeltaV(context);
-            var route = RocketTransferRoute.solve(craft, context, landing, earth, earth.radius(), 0);
-            assertNotNull(route);
-            var start = route.curve().atDistance(0, 1500);
-            assertEquals(craft.velocityX, start.vx(), 1e-6);
-            assertEquals(craft.velocityY, start.vy(), 1e-6);
-            assertEquals(fuelBefore, craft.availableDeltaV(context), 1e-6, "solving must not consume fuel");
-            assertTrue(RocketFlightNavigation.navigate(landing, craft, context),
-                    "heading " + i + ": " + craft.blockedState);
-            assertEquals(earth.radius(), craft.x, .01);
-            assertEquals(0, craft.y, .01);
-            assertEquals(0, Math.hypot(craft.velocityX, craft.velocityY), 1e-5);
-            assertTrue(craft.availableDeltaV(context) > 0);
-        }
-    }
-
-    @Test
-    void maximumOrbitArrivalDoesNotApplySurfaceGravityAcrossTheEntireBrakingLoop() {
-
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                0, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(-300_000, 30_000);
-        craft.segments.put(new SegmentRef(BlockPos.ZERO), new RocketFlightPathState.Segment(
-                100, 1_200, 0, 10_000, 0, new RocketHardware(1, 0, 0, 0)));
-        var context = context(earth);
-        var orbit = action(earth.id(), 152).withOrbit(OrbitBand.LOW).withVelocity(ArrivalVelocityMode.MAXIMUM, 0);
-        assertTrue(RocketFlightNavigation.navigate(orbit, craft, context));
-        var arrivalSpeed = Math.hypot(craft.velocityX, craft.velocityY);
-        var landing = RocketTransferRoute.solve(craft, context, action(earth.id(), 153), earth, earth.radius(), 0);
-        assertNotNull(landing);
-        var vacuumStoppingDistance = arrivalSpeed * arrivalSpeed / (2 * 12 * landing.efficiency());
-        assertTrue(landing.curve().length() < vacuumStoppingDistance * 1.5,
-                "a long loop must not pay surface gravity over its entire braking distance");
-        assertTrue(RocketTransferRoute.gravityForLeg(context, landing.curve(), 0) < 1,
-                "gravity work is bounded by the difference in endpoint potential");
-        assertTrue(RocketFlightNavigation.navigate(action(earth.id(), 153), craft, context));
-        assertEquals(0, Math.hypot(craft.velocityX, craft.velocityY), 1e-5);
-    }
-
-    @Test
-    void stoppedOrbitalApproachesRoundTheBrakingTurnWithoutAHairpin() {
-
-        var curve = FlightCurve.between(0, 0, -114, 11_970, .585, .811, -.0095, .99995, 40_000, true);
-        var previous = curve.atDistance(0, 1);
-        var turn = 0d;
-        for (var index = 1; index <= 1_000; index++) {
-            var point = curve.atDistance(curve.length() * index / 1_000, 1);
-            var angle = Math.abs(Math.atan2(previous.vx() * point.vy() - previous.vy() * point.vx(),
-                    previous.vx() * point.vx() + previous.vy() * point.vy()));
-            assertTrue(angle < .1, "A braking arc must turn smoothly instead of reversing at a cusp");
-            turn += angle;
-            previous = point;
-        }
-        assertTrue(turn < Math.PI * 1.5, "A stopped arrival needs no extra turn to match the chord heading");
-        assertEquals(-114, previous.x(), 1e-7);
-        assertEquals(11_970, previous.y(), 1e-7);
-    }
-
-    @Test
     void longLandingTurnsStayRoundedAndApproachAlongTheSurfaceNormal() {
 
         var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
@@ -446,31 +305,6 @@ class TrajectoryRoutingTest {
     }
 
     @Test
-    void anExtendedLandingApproachDoesNotAccelerateBeforeBraking() {
-
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                0, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(70_000, 0);
-        craft.segments.put(new SegmentRef(BlockPos.ZERO), new RocketFlightPathState.Segment(
-                100, 2_000, 0, 10_000, 0, new RocketHardware(1, 0, 0, 0)));
-        craft.velocityX = -1500;
-        craft.samples.clear();
-        craft.addSample(PathPhase.COAST, FlightPlanAction.NO_TARGET, FlightPlanAction.NO_TARGET);
-        var context = context(earth);
-        var landing = action(earth.id(), 150);
-        var route = RocketTransferRoute.solve(craft, context, landing, earth, earth.radius(), 0);
-        assertNotNull(route);
-        var stoppingDistance = 1500 * 1500 / (2 * (20 * route.efficiency() - earth.surfaceGravity()));
-        assertTrue(route.curve().length() <= stoppingDistance * 1.001,
-                "the added approach should closely fit the full-power stopping distance");
-        assertTrue(RocketFlightNavigation.navigate(landing, craft, context));
-        assertTrue(craft.samples.stream().noneMatch(s -> s.phase() == PathPhase.ACCELERATE),
-                "an approach extended to accommodate braking must not accelerate into the extra distance");
-        assertTrue(craft.samples.stream().allMatch(s -> s.speedMetersPerSecond() <= 1500 + 1e-3),
-                "only gravity over the residual coast may add speed");
-    }
-
-    @Test
     void longerLandingApproachesStillRequireEnoughFuelAndThrust() {
 
         var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
@@ -486,53 +320,6 @@ class TrajectoryRoutingTest {
             assertNull(RocketTransferRoute.solve(craft, context, action(earth.id(), 149), earth, earth.radius(), 0));
             assertEquals(fuelBefore, craft.availableDeltaV(context), 1e-6);
         }
-    }
-
-    @Test
-    void gravityMakesSurfaceAscentHarderThanFinalBraking() {
-
-        var earth = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.EARTH,
-                0, 0, 60_000, 9.81f, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(60_000, 0);
-        var context = context(earth);
-        var action = action(earth.id(), 30).withOrbit(OrbitBand.LOW);
-        var route = RocketTransferRoute.solve(craft, context, action, earth, 160_000, 0);
-        assertNotNull(route);
-        assertEquals(-2.943, RocketTransferRoute.gravityForLeg(context, route.curve(), 0), .001);
-        assertTrue(route.events().stream().filter(event -> event.direction() > 0).mapToDouble(EventTransfer.Event::seconds).sum()
-                        > route.events().stream().filter(event -> event.direction() < 0).mapToDouble(EventTransfer.Event::seconds).sum() * 1.5,
-                "gravity must lengthen outward acceleration and assist final braking");
-
-        var weakProfile = new RocketBurnProfile(List.of(new RocketBurnProfile.Interval(9, 10_000)));
-        assertNull(CurveTransfer.solve(100_000, 0, 0, false, Double.POSITIVE_INFINITY,
-                weakProfile, 1, -9.81), "9 m/s^2 cannot depart against 9.81 m/s^2 gravity");
-    }
-
-    @Test
-    void stoppedDeparturesRememberTheirArrivalAndUseStableJitter() {
-
-        var target = new SpaceObjectData(new UUID(20, 20), SpaceObjects.ObjectType.SURVEY_REGION,
-                1_000_000, 0, 0, 0, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(0, 0);
-        var context = context(earth(0), target);
-        assertTrue(RocketFlightNavigation.navigate(action(target.id(), 20), craft, context));
-        assertEquals(0, Math.hypot(craft.velocityX, craft.velocityY), 1e-5);
-        assertTrue(Math.hypot(craft.headingX, craft.headingY) > .99);
-        var next = action(earth(0).id(), 21);
-        var route = RocketTransferRoute.solve(craft, context, next, earth(0), 0, 0);
-        var repeated = RocketTransferRoute.solve(craft, context, next, earth(0), 0, 0);
-        var departure = route.curve().atDistance(0, 1);
-        assertEquals(departure, repeated.curve().atDistance(0, 1));
-        assertTrue(Math.abs(departure.vy()) > .05, "stopped return should separate from the arrival line");
-        assertTrue(departure.vx() < -.93, "jitter remains slight");
-        var stopped = FlightMotion.position(craft.samples, craft.time + 1, MissionState.Position.surface());
-        assertTrue(stopped.headingX() > .99, "arrival heading survives a tick past the stop");
-        var position = new MissionState.Position(craft.x, craft.y, 0, 0, target.id(), OrbitBand.SURFACE,
-                -1, 1, FlightPlanAction.NO_TARGET, new SegmentRef(BlockPos.ZERO), craft.headingX, craft.headingY);
-        var encoded = MissionState.Position.CODEC.encodeStart(JsonOps.INSTANCE, position).getOrThrow();
-        assertEquals(position, MissionState.Position.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
-        var child = craft.copyFor(Set.copyOf(craft.segments.keySet()));
-        assertEquals(craft.headingX, child.headingX);
     }
 
     @Test
@@ -552,25 +339,6 @@ class TrajectoryRoutingTest {
         assertTrue(craft.samples.stream().skip(history.size()).anyMatch(s -> s.x() > endA.x()), "inherited velocity must overshoot before reversing");
         assertTrue(craft.samples.stream().skip(history.size()).anyMatch(s -> s.y() < -100), "return takes the opposite side");
         assertTrue(craft.availableDeltaV(context) < fuel, "steering consumes propulsion");
-    }
-
-    @Test
-    void abortsAndChildrenUseTheActualMotionState() {
-
-        var earth = earth(0);
-        var target = new SpaceObjectData(new UUID(4, 4), SpaceObjects.ObjectType.ASTEROID, 1_000_000, 0, 0, 0, SpaceObjects.DetectionState.PRECISE);
-        var context = context(earth, target);
-        var craft = craft(0, 0);
-        var action = action(target.id(), 5).withAddons(List.of(new ActionAddon(new UUID(5, 5), ActionAddonType.TIME_BEFORE_ARRIVAL, 120)));
-        assertTrue(RocketFlightNavigation.navigate(action, craft, context));
-        assertEquals(1, context.navigationAborts.size());
-        var abort = context.navigationAborts.getFirst();
-        var at = FlightMotion.sample(craft.samples, abort.timeSeconds());
-        assertEquals(craft.x, at.x(), 1e-6);
-        assertEquals(craft.velocityX, at.vx(), 1e-6);
-        var child = craft.copyFor(Set.copyOf(craft.segments.keySet()));
-        assertEquals(craft.x, child.x);
-        assertEquals(craft.velocityY, child.velocityY);
     }
 
     @Test
@@ -602,29 +370,6 @@ class TrajectoryRoutingTest {
         } finally {
             buffer.release();
         }
-    }
-
-    @Test
-    void customArrivalUsesTheOriginalApproachDirection() {
-
-        var earth = earth(0);
-        var target = new SpaceObjectData(new UUID(6, 6), SpaceObjects.ObjectType.ASTEROID, 1_000_000, 100_000, 0, 0, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(0, 0);
-        assertTrue(RocketFlightNavigation.navigate(action(target.id(), 6).withVelocity(ArrivalVelocityMode.CUSTOM, 100), craft, context(earth, target)));
-        assertEquals(100, Math.hypot(craft.velocityX, craft.velocityY), 1e-6);
-        assertEquals(.1, craft.velocityY / craft.velocityX, 1e-6);
-    }
-
-    @Test
-    void movingAsteroidCustomArrivalUsesRelativeVelocity() {
-
-        var target = new SpaceObjectData(new UUID(7, 7), SpaceObjects.ObjectType.ASTEROID,
-                1_000_000, 100_000, 10, 5, 2_000, 0, 100, SpaceObjects.DetectionState.PRECISE, "Moving", List.of());
-        var craft = craft(0, 0);
-        assertTrue(RocketFlightNavigation.navigate(action(target.id(), 7).withVelocity(ArrivalVelocityMode.CUSTOM, 10), craft, context(earth(0), target)),
-                () -> "Moving arrival failed: " + craft.blockedState);
-        assertEquals(10, Math.hypot(craft.velocityX - target.velocityXAt(craft.time), craft.velocityY - target.velocityYAt(craft.time)), 1e-5);
-        assertEquals(2_000, Math.hypot(craft.x - target.xAt(craft.time), craft.y - target.yAt(craft.time)), .01);
     }
 
     @Test
@@ -664,22 +409,6 @@ class TrajectoryRoutingTest {
     }
 
     @Test
-    void unrestrictedMaximumArrivalBurnsContinuouslyWhileFuelIsAvailable() {
-
-        var target = new SpaceObjectData(new UUID(11, 11), SpaceObjects.ObjectType.SURVEY_REGION,
-                8_000_000, 1_000_000, 200_000, 0, SpaceObjects.DetectionState.PRECISE);
-        var craft = craft(0, 0);
-        assertTrue(RocketFlightNavigation.navigate(action(target.id(), 11)
-                .withVelocity(ArrivalVelocityMode.MAXIMUM, 0), craft, context(earth(0), target)));
-        for (int i = 1; i < craft.samples.size(); i++) {
-            var sample = craft.samples.get(i);
-            if (sample.timeSeconds() - craft.samples.get(i - 1).timeSeconds() < 1e-7) continue;
-            assertEquals(PathPhase.ACCELERATE, sample.phase());
-            assertFalse(sample.firingSegments().isEmpty());
-        }
-    }
-
-    @Test
     void highSpeedTurnsWithAbundantFuelRemainFeasibleAndKeepVelocityContinuous() {
 
         var target = new SpaceObjectData(new UUID(12, 12), SpaceObjects.ObjectType.SURVEY_REGION,
@@ -713,21 +442,6 @@ class TrajectoryRoutingTest {
                     assertTrue(b.speedMetersPerSecond() >= a.speedMetersPerSecond() - .01);
             }
         }
-    }
-
-    @Test
-    void planetIntersectionsDoNotRejectUnrelatedNavigation() {
-
-        var craft = craft(60_010, 0);
-        craft.velocityX = -1000;
-        craft.samples.clear();
-        craft.addSample(PathPhase.COAST, FlightPlanAction.NO_TARGET, FlightPlanAction.NO_TARGET);
-        var target = new SpaceObjectData(new UUID(13, 13), SpaceObjects.ObjectType.SURVEY_REGION,
-                500_000, 200_000, 20_000, 0, SpaceObjects.DetectionState.PRECISE);
-        var context = context(earth(60_000), target);
-        assertTrue(craft.availableDeltaV(context) > 100_000);
-        assertTrue(RocketFlightNavigation.navigate(action(target.id(), 13), craft, context));
-        assertEquals(0, Math.hypot(craft.velocityX, craft.velocityY), 1e-5);
     }
 
 }

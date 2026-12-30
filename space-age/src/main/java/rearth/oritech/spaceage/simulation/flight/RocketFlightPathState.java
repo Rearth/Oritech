@@ -75,6 +75,8 @@ public final class RocketFlightPathState {
         final List<RocketFlightPathCalculator.ScanEstimate> scanEstimates = new ArrayList<>();
         final List<RocketFlightPathCalculator.StationKeepingEstimate> stationKeepingEstimates = new ArrayList<>();
         public Collection<RecipeHolder<VacuumRecipe>> recipes = List.of();
+        // Searching for advice costs several extra solves, so bulk feasibility checks skip it.
+        boolean explainFailures = true;
 
         Context(Map<UUID, SpaceSimulation.SpaceObjectData> objects,
                 Map<UUID, SpaceSimulation.FlightPlanBranch> branchesByParent,
@@ -204,7 +206,7 @@ public final class RocketFlightPathState {
             var exotic = exoticSeconds();
             return Math.min(exotic > BURN_TOLERANCE ? exotic : Double.POSITIVE_INFINITY,
                     Math.min(chemical > BURN_TOLERANCE ? chemical : Double.POSITIVE_INFINITY,
-                    ion > BURN_TOLERANCE ? ion : Double.POSITIVE_INFINITY));
+                            ion > BURN_TOLERANCE ? ion : Double.POSITIVE_INFINITY));
         }
 
         public double thrust(boolean atmosphere) {
@@ -428,11 +430,6 @@ public final class RocketFlightPathState {
                 intervals.add(new RocketBurnProfile.Interval(rate, seconds));
             }
             return new RocketBurnProfile(intervals);
-        }
-
-        void spendRadio(double seconds) {
-
-            segments.values().forEach(segment -> segment.spendRF(StationServiceRules.antennaRF(segment.hardware, seconds * 20)));
         }
 
         void removeSegment(SpaceSimulation.SegmentRef ref) {

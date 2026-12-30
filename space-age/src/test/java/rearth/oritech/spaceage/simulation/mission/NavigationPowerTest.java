@@ -74,7 +74,7 @@ class NavigationPowerTest {
                 var mission = new MissionState(new UUID(951, 1), rocket, program, position, new SurveyKnowledge(), BlockPos.ZERO);
                 var data = new MissionSavedData();
                 for (int tick = 0; tick < 20_000 && mission.action() != null; tick++) {
-                    SpaceCommunications.poweredAntennas(mission, true);
+                    SpaceCommunications.consume(mission, 1);
                     MissionNavigation.tick(null, data, mission, system, mission.action(), tick);
                     if (tick == 200) mission = MissionState.CODEC.parse(NbtOps.INSTANCE,
                             MissionState.CODEC.encodeStart(NbtOps.INSTANCE, mission).getOrThrow()).getOrThrow();

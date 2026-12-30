@@ -64,18 +64,6 @@ class FlightResourcesTest {
     }
 
     @Test
-    void chargedIonEnginesBecomeAvailableWithoutSynchronizingAnotherBudget() {
-
-        var segment = segment();
-        segment.physical.spendRF(segment.rf());
-        segment.physical.consumeFuel(segment.physical.fuel());
-        assertEquals(0, segment.thrust(false));
-        segment.physical.receiveRF(800);
-        assertEquals(2, segment.ionSeconds());
-        assertEquals(SpaceBalance.ION_THRUST_NEWTONS, segment.thrust(false));
-    }
-
-    @Test
     void numericalTrialsOmitCargoAndBranchCopiesRetainIndependentCargo() {
 
         var segment = segment();

@@ -47,11 +47,11 @@ public final class MissionJourney {
 
     static void remember(MissionState state) {
 
-        if (state.transfer == null || state.transfer.path == null || state.transfer.ticks <= 0) return;
-        var root = state.transfer.path.paths().stream().filter(p -> p.branchId().equals(state.transfer.start.plan().root().id())).findFirst();
-        if (root.isEmpty() || root.get().samples().isEmpty()) return;
-        var samples = root.get().samples();
-        var points = sample(samples, samples.getFirst().timeSeconds(), Math.min(root.get().durationSeconds(), state.transfer.ticks / 20d), 10);
+        if (state.transfer == null || state.transfer.ticks <= 0) return;
+        var root = state.transfer.rootPath();
+        if (root == null || root.samples().isEmpty()) return;
+        var samples = root.samples();
+        var points = sample(samples, samples.getFirst().timeSeconds(), Math.min(root.durationSeconds(), state.transfer.ticks / 20d), 10);
         if (points.isEmpty()) return;
         var action = state.transfer.start.plan().currentAction();
         if (action != null) state.journeyHistory.add(new Leg(action.id(), points));

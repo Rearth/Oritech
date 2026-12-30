@@ -65,14 +65,14 @@ public final class SpaceAgeCreativeTabs {
             })
             .build());
 
+    private SpaceAgeCreativeTabs() {
+    }
+
     public static boolean isRocketPart(Block block) {
 
         for (var part : ROCKET_PART_BLOCKS) {
             if (part.get() == block) return true;
         }
         return false;
-    }
-
-    private SpaceAgeCreativeTabs() {
     }
 }

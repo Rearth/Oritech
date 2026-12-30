@@ -80,14 +80,6 @@ public final class SolarPower {
         return account == null ? state.rocket.powerHardware().solar() * multiplier(state.position.x(), state.position.y()) : account.solarGeneration();
     }
 
-    public static double receive(ActiveRocketData rocket, double amount) {
-
-        var remaining = amount;
-        for (var id : rocket.getDynamicSegments().keySet().stream().sorted().toList())
-            remaining -= rocket.getDynamicSegments().get(id).receiveRF(remaining);
-        return amount - remaining;
-    }
-
     public static double spend(ActiveRocketData rocket, double amount) {
 
         var remaining = amount;

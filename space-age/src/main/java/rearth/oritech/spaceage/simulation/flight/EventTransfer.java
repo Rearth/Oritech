@@ -34,11 +34,22 @@ final class EventTransfer {
     private final double arrival;
     private final double efficiency;
     private final double credit;
+    // Hypothetical engine count, burning proportionally more propellant. One for real flights.
+    private final double engineScale;
     private final Map<SegmentRef, Double> solar = new HashMap<>();
+    // Gravity outpulls the engines near the target, so braking first dips below the arrival speed.
+    private boolean sinking;
     private boolean eventLimitReached;
     private double immediateArrivalSpeed = Double.NaN;
+    private double lowestArrivalSpeed = Double.POSITIVE_INFINITY;
 
     EventTransfer(Craft source, Context context, FlightCurve curve, double initial, double arrival, double efficiency, double credit) {
+
+        this(source, context, curve, initial, arrival, efficiency, credit, 1);
+    }
+
+    EventTransfer(Craft source, Context context, FlightCurve curve, double initial, double arrival, double efficiency, double credit,
+                  double engineScale) {
 
         this.source = source;
         this.refs = source.segments.keySet().toArray(SegmentRef[]::new);
@@ -50,6 +61,7 @@ final class EventTransfer {
         this.arrival = arrival;
         this.efficiency = efficiency;
         this.credit = credit;
+        this.engineScale = engineScale;
         source.segments.forEach((ref, segment) -> solar.put(ref,
                 segment.structure == null ? 0 : SolarPower.rating(List.of(segment.currentStructure())) * 20));
         this.environment = FlightEnvironment.along(curve, context, source.time, solar.values().stream().anyMatch(value -> value > 0));
@@ -69,6 +81,23 @@ final class EventTransfer {
         return events.stream().mapToDouble(Event::seconds).sum();
     }
 
+    /**
+     * Searches again for craft too weak to hold their speed at the target, which fall the last stretch under full power.
+     */
+    List<Event> solveSinking(double cap) {
+
+        sinking = true;
+        return solve(cap, false);
+    }
+
+    /**
+     * Slowest speed at which any trial still touched the target. Infinite if none got there.
+     */
+    double lowestArrivalSpeed() {
+
+        return lowestArrivalSpeed;
+    }
+
     List<Event> solve(double cap, boolean freeArrival) {
 
         source.navigationFailure = null;
@@ -77,6 +106,7 @@ final class EventTransfer {
         if (solar.values().stream().anyMatch(value -> value > 0))
             acceleration = Math.max(acceleration, source.segments.values().stream()
                     .mapToDouble(segment -> segment.chemicalThrust + segment.ionThrust + segment.hardware.exoticThrust()).sum() / Math.max(1, source.mass()));
+        acceleration *= engineScale;
         var distanceLimit = Math.sqrt(initial * initial + 2 * acceleration * length);
         var budgetLimit = initial + source.burnProfile(context).deltaV();
         var maximum = Math.min(cap, solar.values().stream().anyMatch(value -> value > 0)
@@ -156,6 +186,7 @@ final class EventTransfer {
             var braking = !freeArrival && s >= brakeAt - 1e-7;
             var direction = braking ? -1 : cruising ? 0 : speed > peak ? -1 : 1;
             var fuelFactor = direction < 0 ? factor : 1;
+            var burnFactor = fuelFactor * engineScale;
             var mass = Math.max(1, craft.mass());
             var charging = false;
             var thrust = 0d;
@@ -168,13 +199,13 @@ final class EventTransfer {
                 var generation = cell.atmosphere() ? 0 : solar.getOrDefault(ref, 0d) * cell.solar();
                 var radio = StationServiceRules.antennaRF(segment.hardware, 20);
                 var ion = segment.hardware.ion() > 0 && active && direction != 0 && (segment.rf() > 1e-7
-                        || generation >= radio + segment.hardware.rfCost(fuelFactor));
+                        || generation >= radio + segment.hardware.rfCost(burnFactor));
                 var exotic = active && direction != 0 && segment.exoticSeconds() > 1e-8;
-                exoticRates[i] = exotic ? segment.hardware.exoticCost(fuelFactor) : 0;
-                if (exotic) boundarySeconds = Math.min(boundarySeconds, segment.exoticSeconds() / fuelFactor);
+                exoticRates[i] = exotic ? segment.hardware.exoticCost(burnFactor) : 0;
+                if (exotic) boundarySeconds = Math.min(boundarySeconds, segment.exoticSeconds() / burnFactor);
                 var chemical = active && direction != 0 && segment.chemicalSeconds() > 1e-8;
-                var fuelRate = chemical ? segment.hardware.fuelCost(fuelFactor) : 0;
-                var rfRate = radio + (ion ? segment.hardware.rfCost(fuelFactor) : 0) - generation;
+                var fuelRate = chemical ? segment.hardware.fuelCost(burnFactor) : 0;
+                var rfRate = radio + (ion ? segment.hardware.rfCost(burnFactor) : 0) - generation;
                 var capacity = segment.rfCapacity();
                 if (rfRate > 0 && segment.rf() <= 1e-7 || rfRate < 0 && segment.rf() >= capacity - 1e-7) rfRate = 0;
                 if (ion || chemical || exotic) {
@@ -187,16 +218,16 @@ final class EventTransfer {
                 rfRates[i] = rfRate;
                 charging |= rfRate < 0;
                 if (chemical) {
-                    boundarySeconds = Math.min(boundarySeconds, segment.chemicalSeconds() / fuelFactor);
+                    boundarySeconds = Math.min(boundarySeconds, segment.chemicalSeconds() / burnFactor);
                     // Re-evaluate acceleration after appreciable propellant mass changes.
                     if (segment.fuelMass() > mass * .02)
-                        boundarySeconds = Math.min(boundarySeconds, segment.chemicalSeconds() / fuelFactor * mass * .02 / segment.fuelMass());
+                        boundarySeconds = Math.min(boundarySeconds, segment.chemicalSeconds() / burnFactor * mass * .02 / segment.fuelMass());
                 }
                 if (rfRate > 0) boundarySeconds = Math.min(boundarySeconds, segment.rf() / rfRate);
                 else if (rfRate < 0)
                     boundarySeconds = Math.min(boundarySeconds, Math.max(0, capacity - segment.rf()) / -rfRate);
             }
-            var engineAcceleration = thrust / mass * efficiency;
+            var engineAcceleration = thrust * engineScale / mass * efficiency;
             if (engineAcceleration <= 1e-10) direction = 0;
             var acceleration = direction * engineAcceleration + cell.gravity();
             var end = Math.min(length, cell.end());
@@ -206,7 +237,7 @@ final class EventTransfer {
             var seconds = squared >= 0 && speed + Math.sqrt(squared) > 1e-12
                     ? 2 * distance / (speed + Math.sqrt(squared)) : Double.POSITIVE_INFINITY;
             seconds = Math.min(seconds, boundarySeconds);
-            var wanted = braking ? arrival : peak;
+            var wanted = !braking ? peak : sinking ? 0 : arrival;
             if ((braking || !cruising) && acceleration != 0 && (wanted - speed) / acceleration >= 0)
                 seconds = Math.min(seconds, (wanted - speed) / acceleration);
             if (acceleration < 0 && speed > 0) seconds = Math.min(seconds, -speed / acceleration);
@@ -241,7 +272,7 @@ final class EventTransfer {
             if (!cruising && Math.abs(speed - peak) < 1e-6) cruising = true;
             if (s >= length - (freeArrival ? 1e-6 : .25)) {
                 var stopped = Math.abs(speed - arrival) <= 1e-7
-                        || acceleration < 0 && Math.abs(speed - arrival) <= SPEED_TOLERANCE;
+                        || (acceleration < 0 || sinking) && Math.abs(speed - arrival) <= SPEED_TOLERANCE;
                 if (freeArrival ? speed <= peak + SPEED_TOLERANCE || initial <= peak : stopped) {
                     if (!freeArrival && recording) {
                         var last = events.removeLast();
@@ -250,10 +281,11 @@ final class EventTransfer {
                     }
                     return new Trial(0, elapsed, peak, brakeAt, true, events);
                 }
+                if (!freeArrival && speed > arrival) lowestArrivalSpeed = Math.min(lowestArrivalSpeed, speed);
                 if (brakeAt == 0 && speed > arrival + SPEED_TOLERANCE) immediateArrivalSpeed = speed;
                 return new Trial(speed > arrival ? length : -length, elapsed, peak, brakeAt, false, null);
             }
-            if (braking && speed <= arrival + 1e-7) return new Trial(s - length, elapsed, peak, brakeAt, false, null);
+            if (braking && !sinking && speed <= arrival + 1e-7) return new Trial(s - length, elapsed, peak, brakeAt, false, null);
             if (speed <= 1e-8 && acceleration <= 0 && !charging)
                 return new Trial(-length, elapsed, peak, brakeAt, false, null);
         }

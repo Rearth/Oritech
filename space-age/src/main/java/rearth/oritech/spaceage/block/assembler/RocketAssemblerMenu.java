@@ -199,7 +199,8 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
     @Override
     public boolean clickMenuButton(Player player, int button) {
 
-        if (button != NetworkMenu.SETTINGS || !(player instanceof ServerPlayer server) || !stillValid(player)) return false;
+        if (button != NetworkMenu.SETTINGS || !(player instanceof ServerPlayer server) || !stillValid(player))
+            return false;
         NetworkMenu.settings(server, blockPos);
         return true;
     }

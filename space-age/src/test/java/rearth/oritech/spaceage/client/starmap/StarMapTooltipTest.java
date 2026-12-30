@@ -10,7 +10,6 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanBranch;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentConfiguration;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.PathPhase;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.PathSample;
@@ -22,7 +21,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StarMapTooltipTest {
 
@@ -62,16 +60,5 @@ class StarMapTooltipTest {
             assertEquals(2, lines.stream().filter(line -> line.equals(Component.literal("• " + expectedName))).count());
             assertFalse(lines.stream().anyMatch(line -> line.getString().contains("Unknown segment")));
         }
-    }
-
-    @Test
-    void singleCraftPreviewKeepsConfiguredAndDefaultSegmentNames() {
-
-        var branch = UUID.randomUUID();
-        var navigate = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID);
-        var plan = new FlightPlan(List.of(new FlightPlanBranch(branch, FlightPlanBranch.NO_PARENT, List.of(navigate))), List.of());
-        assertTrue(tooltip(branch, navigate, plan, Map.of(SEGMENT, "S1"), Map.of()).contains(Component.literal("• S1")));
-        var named = plan.withSegmentConfigurations(List.of(new SegmentConfiguration(SEGMENT, "Booster", false, List.of(1))));
-        assertTrue(tooltip(branch, navigate, named, Map.of(SEGMENT, "S1"), Map.of()).contains(Component.literal("• Booster")));
     }
 }

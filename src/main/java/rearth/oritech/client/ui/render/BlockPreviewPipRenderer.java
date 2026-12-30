@@ -101,8 +101,12 @@ public class BlockPreviewPipRenderer extends PictureInPictureRenderer<BlockPrevi
                         .tryExtractRenderState(entry.entity(), state.partialTick(), null, null);
                 if (blockEntityState != null) {
                     blockEntityState.lightCoords = RenderHelpers.FULL_BRIGHT;
-                    if (blockEntityState instanceof GeoRenderState geo)
+                    if (blockEntityState instanceof GeoRenderState geo) {
                         geo.addGeckolibData(DataTickets.PACKED_LIGHT, RenderHelpers.FULL_BRIGHT);
+                        geo.addGeckolibData(DataTickets.PACKED_OVERLAY, entry.overlayCoords());
+                    }
+                    if (blockEntityState instanceof OverlayRenderState overlay)
+                        overlay.setOverlayCoords(entry.overlayCoords());
                     var cameraState = minecraft.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
                     minecraft.getBlockEntityRenderDispatcher()
                             .submit(blockEntityState, poseStack, submitNodes, cameraState);

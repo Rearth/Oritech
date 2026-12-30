@@ -291,15 +291,7 @@ final class StarMapObjects {
             }
             if (surfaceDiscRadius(object.data) * camera.zoom() < 2) continue;
             var center = project(camera, viewport, x(object), y(object));
-            var color = switch (object.data.type()) {
-                case SUN -> 0x66D7A438;
-                case EARTH -> 0x665A91B8;
-                case MARS -> 0x66975D4C;
-                case ASTEROID -> 0x306F7379;
-                case RESOURCE_BODY -> 0x666F675E;
-                case SURVEY_REGION -> 0x407F858D;
-                case CRAFT, WAYPOINT -> 0x6693D7C8;
-            };
+            var color = object.data.type() == SpaceObjects.ObjectType.ASTEROID ? 0x306F7379 : 0x6693D7C8;
             var radiusX = surfaceDiscRadius(object.data) * camera.zoom();
             var radiusY = radiusX * StarMapCamera.PLANE_TILT;
             if (!intersects(viewport, center.x(), center.y(), radiusX, radiusY)) continue;
@@ -367,16 +359,21 @@ final class StarMapObjects {
         // An offscreen body can still have an orbit crossing the viewport.
         for (var object : objects) {
             if (tuggedObjects.containsKey(object.data.id())) continue;
-            var objectX = x(object);
-            var objectY = y(object);
-            for (var band : RocketFlightPlanRules.availableOrbits(object.data.type())) {
-                if (band == SpaceSimulation.OrbitBand.SURFACE) continue;
-                var radius = SurveyRules.orbitRadius(object.data, band);
-                if (radius * camera.zoom() < 18) continue;
-                var selected = selectedTarget != null && selectedTarget.objectId().equals(object.data.id()) && selectedTarget.orbit() == band;
-                addCircle(lines, camera, viewport, objectX, objectY, radius,
-                        selected ? 0xDDF6C65B : 0x77577A91, selected ? 1.2f : 0.65f);
-            }
+            addOrbits(lines, camera, viewport, object, selectedTarget);
+        }
+    }
+
+    private void addOrbits(List<StarMapLineRenderer.Line> lines, StarMapCamera camera, Viewport viewport, Entry object,
+                           RocketStarMapWidget.NavigationSelection selectedTarget) {
+
+        for (var band : RocketFlightPlanRules.availableOrbits(object.data.type())) {
+            if (band == SpaceSimulation.OrbitBand.SURFACE) continue;
+            var radius = SurveyRules.orbitRadius(object.data, band);
+            if (radius * camera.zoom() < 18) continue;
+
+            var selected = selectedTarget != null && selectedTarget.objectId().equals(object.data.id()) && selectedTarget.orbit() == band;
+            addCircle(lines, camera, viewport, x(object), y(object), radius,
+                    selected ? 0xDDF6C65B : 0x77577A91, selected ? 1.2f : 0.65f);
         }
     }
 
@@ -389,14 +386,7 @@ final class StarMapObjects {
             if (visibleIcons.contains(object.data.id()) && object.data.radius() * camera.zoom() >= 2)
                 addCircle(lines, camera, viewport, x(object), y(object), SurveyRules.navigationRadius(object.data),
                         selected ? 0xDDF6C65B : 0x997C93A6, selected ? 1.25f : .8f);
-            for (var band : RocketFlightPlanRules.availableOrbits(object.data.type())) {
-                if (band == SpaceSimulation.OrbitBand.SURFACE) continue;
-                var radius = SurveyRules.orbitRadius(object.data, band);
-                if (radius * camera.zoom() < 18) continue;
-                var highlighted = selected && selectedTarget.orbit() == band;
-                addCircle(lines, camera, viewport, x(object), y(object), radius,
-                        highlighted ? 0xDDF6C65B : 0x77577A91, highlighted ? 1.2f : .65f);
-            }
+            addOrbits(lines, camera, viewport, object, selectedTarget);
         }
     }
 

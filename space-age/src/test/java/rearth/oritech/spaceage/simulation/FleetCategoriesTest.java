@@ -4,13 +4,10 @@ import org.junit.jupiter.api.Test;
 import net.minecraft.nbt.NbtOps;
 
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FleetCategoriesTest {
@@ -83,38 +80,6 @@ class FleetCategoriesTest {
         loaded.delete(FleetCategories.UNCATEGORIZED, List.of(active));
         assertEquals(2, copy(loaded).categories().size(), "Both automatic sections always exist");
         assertEquals(FleetCategories.SUN, loaded.category(automatic, true));
-    }
-
-    @Test
-    void missingSunSectionIsRestoredFromSavedWorldData() {
-
-        var preferences = new FleetCategories(new FleetCategories.Saved(
-                List.of(new FleetCategories.Category(FleetCategories.UNCATEGORIZED, "", false)), Map.of()));
-        assertEquals(List.of(FleetCategories.UNCATEGORIZED, FleetCategories.SUN),
-                preferences.categories().stream().map(FleetCategories.Category::id).toList());
-        preferences.delete(FleetCategories.SUN, List.of());
-        assertEquals(FleetCategories.SUN, preferences.category(UUID.randomUUID(), true));
-    }
-
-    @Test
-    void deletingOneSectionPreservesOtherSectionsAndTheirCollapsedStates() {
-
-        var preferences = new FleetCategories();
-        var first = preferences.create("Stations");
-        var second = preferences.create("Stations");
-        assertNotEquals(first, second, "Names need not be unique; stable IDs own assignments");
-        var craft = UUID.randomUUID();
-        preferences.assign(craft, second);
-        preferences.toggle(second);
-        preferences.toggle(FleetCategories.UNCATEGORIZED);
-        preferences.delete(first, List.of());
-        var loaded = copy(preferences);
-        assertEquals(second, loaded.category(craft, false));
-        assertTrue(loaded.collapsed(second));
-        assertTrue(loaded.collapsed(FleetCategories.UNCATEGORIZED));
-        assertNull(loaded.create("   "));
-        loaded.assign(craft, "missing");
-        assertEquals(second, loaded.category(craft, false));
     }
 
     @Test

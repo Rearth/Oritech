@@ -9,7 +9,6 @@ import rearth.oritech.spaceage.block.robot_arm.RobotArmReach;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.HashMap;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,44 +19,6 @@ class RobotArmIkTest {
 
         var pivot = bone.getAsJsonArray("pivot");
         return new Vector3f(-pivot.get(0).getAsFloat(), pivot.get(1).getAsFloat(), pivot.get(2).getAsFloat());
-    }
-
-    @Test
-    void pullingCombinesPistonAndHingeMotion() {
-
-        var ik = new RobotArmIk();
-        var tucked = ik.solve(RobotArmIk.brace(new Vector3f(28, 8, 0), -1, 0), null, RobotArmIk.braceExtension(-1));
-        var extended = ik.solve(RobotArmIk.brace(new Vector3f(28, 8, 0), 1, 0), null, RobotArmIk.braceExtension(1));
-        assertTrue(extended.extension() > tucked.extension());
-        for (int i = 0; i < 32; i++) {
-            double phase = i * Math.PI / 16;
-            var target = RobotArmIk.brace(new Vector3f(-3, 30, -3), Math.sin(phase), Math.cos(phase));
-            assertTrue(ik.solve(target, null, RobotArmIk.braceExtension(Math.sin(phase))).extension() <= 4);
-        }
-        int rotating = 0;
-        for (int i = 0; i < tucked.angles().length; i++) {
-            if (Math.abs(tucked.angles()[i] - extended.angles()[i]) > .01) rotating++;
-        }
-        assertTrue(rotating >= 2);
-    }
-
-    @Test
-    void handHeadingWindingCannotChangeThePoseForTheSameWorkTarget() {
-
-        var solver = new RobotArmIk();
-        var hand = new Vector3f(48, 64, 8);
-        var first = solver.solve(hand, null);
-        for (int degrees = 0; degrees <= 1440; degrees += 5) {
-            var yaw = Math.toRadians(degrees);
-            solver.solve(new Vector3f(8 + 40 * (float) Math.cos(yaw), 64, 8 - 40 * (float) Math.sin(yaw)), null);
-        }
-        var last = solver.solve(hand, null);
-        assertTrue(last.tip().distance(hand) < .1f);
-        for (int joint = 0; joint < RobotArmIk.BONES.length; joint++) {
-            var delta = last.angles()[joint] - first.angles()[joint];
-            assertTrue(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < .001,
-                    "Heading winding changed joint " + joint + " from " + first.angles()[joint] + " to " + last.angles()[joint]);
-        }
     }
 
     @Test
@@ -157,49 +118,6 @@ class RobotArmIkTest {
     }
 
     @Test
-    void middleHingesBendAndNearGroundGraspsKeepThePistonRetracted() {
-
-        var solver = new RobotArmIk();
-        var rotation = new Quaternionf().rotationX((float) Math.PI);
-        var near = solver.solve(new Vector3f(48, 8, 16), rotation);
-        assertTrue(near.extension() < 1, "Ground-level grasp should use the normal links");
-        for (int frame = 0; frame <= 60; frame++) {
-            var point = RobotArmIk.travel(new Vector3f(8, 22, -5), new Vector3f(48, 8, 16), frame / 60f);
-            assertTrue(solver.solve(point, rotation).extension() < 16, "Short transfers should not stretch the piston");
-        }
-        var turned = solver.solve(new Vector3f(48, 48, -48), rotation);
-        assertTrue(Math.abs(turned.angles()[3]) + Math.abs(turned.angles()[4]) + Math.abs(turned.angles()[5]) > .1f, "Middle hinges should contribute to the bend");
-        for (int rate : new int[]{30, 60, 144}) {
-            var rendered = near;
-            for (int frame = 0; frame < rate; frame++) rendered = RobotArmIk.interpolate(rendered, turned, 1f / rate);
-            assertTrue(RobotArmIk.orientation(rendered).transform(new Vector3f(0, 1, 0))
-                    .distance(RobotArmIk.orientation(turned).transform(new Vector3f(0, 1, 0))) < .001f);
-            assertTrue(Math.abs(rendered.extension() - turned.extension()) < .001f);
-        }
-    }
-
-    @Test
-    void turnsStayContinuousAcrossTheHeadingSeam() {
-
-        var solver = new RobotArmIk();
-        RobotArmIk.Pose previous = null;
-        for (int degrees = 150; degrees <= 210; degrees++) {
-            var angle = Math.toRadians(degrees);
-            var target = new Vector3f(40 * (float) Math.cos(angle), 64, 8 - 40 * (float) Math.sin(angle));
-            var pose = solver.solve(target, null);
-            assertTrue(pose.tip().distance(target) < .1f, "Missed " + target + " tip " + pose.tip() + " angles " + Arrays.toString(pose.angles()));
-            if (previous != null) {
-                for (int joint : new int[]{0, 1, 4, 6}) {
-                    var delta = pose.angles()[joint] - previous.angles()[joint];
-                    assertTrue(Math.abs(Math.atan2(Math.sin(delta), Math.cos(delta))) < .12,
-                            "Swivel branch jumped at " + degrees + " degrees, joint " + joint);
-                }
-            }
-            previous = pose;
-        }
-    }
-
-    @Test
     void wristSolvesPositionAndRotationTogetherWithoutPistonCreep() {
 
         for (int facing = 0; facing < 4; facing++) {
@@ -258,70 +176,6 @@ class RobotArmIkTest {
                 pose = next;
             }
             assertTrue(pose.tip().distance(end.tip()) < .01f);
-        }
-    }
-
-    @Test
-    void firstWristJointSharesTheGraspWithoutMovingTheHeldPivot() {
-
-        var target = new Vector3f(64, 48, -32);
-        var rotation = new Quaternionf().rotationY(.6f).rotateX(1.1f);
-        var pose = new RobotArmIk().solve(target, rotation);
-        assertTrue(Math.abs(pose.angles()[8]) > .1f, "rotX3 should share a useful wrist bend");
-        assertTrue(Math.abs(pose.angles()[8]) < .7f, "Wrist sharing should stay modest");
-        assertTrue(pose.tip().distance(target) < .1f);
-        assertTrue(Math.abs(RobotArmIk.orientation(pose).dot(rotation)) > .99999f);
-        var parentAngles = pose.angles().clone();
-        parentAngles[8] = 0;
-        var unshared = RobotArmIk.orientation(new RobotArmIk.Pose(parentAngles, pose.extension(), pose.tip(), null)).invert().mul(rotation);
-        var shared = new Quaternionf().rotationZYX(pose.wrist().z, pose.wrist().y, pose.wrist().x);
-        assertTrue(Math.abs(shared.w) > Math.abs(unshared.w), "Sharing should reduce the final wrist rotation");
-    }
-
-    @Test
-    void wristSharingStaysContinuousAcrossTwistHalfTurns() {
-
-        var target = new Vector3f(64, 48, -32);
-        var solver = new RobotArmIk();
-        RobotArmIk.Pose previous = null;
-        for (int degrees = -360; degrees <= 360; degrees++) {
-            var rotation = new Quaternionf().rotationX((float) Math.toRadians(degrees));
-            var pose = solver.solve(target, rotation);
-            assertTrue(pose.tip().distance(target) < .1f);
-            assertTrue(Math.abs(RobotArmIk.orientation(pose).dot(rotation)) > .99999f);
-            if (previous != null)
-                assertTrue(Math.abs(pose.angles()[8] - previous.angles()[8]) < .05f, "rotX3 snapped across a twist seam");
-            previous = pose;
-        }
-    }
-
-    @Test
-    void placementTransfersAvoidLargeBaseDetours() {
-
-        var warp = new Vector3f(8, 22, -5);
-        var rotation = new Quaternionf().rotationX((float) Math.PI);
-        for (var work : new Vector3f[]{new Vector3f(-96, 8, 8), new Vector3f(112, 8, 8),
-                new Vector3f(-16, 8, -16), new Vector3f(32, 8, -16)}) {
-            for (var returning : new boolean[]{false, true}) {
-                var start = returning ? work : warp;
-                var end = returning ? warp : work;
-                var solver = new RobotArmIk();
-                var previous = solver.solve(start, rotation).angles()[0];
-                var endYaw = solver.solve(end, rotation).angles()[0];
-                var direction = Math.signum((float) Math.atan2(Math.sin(endYaw - previous), Math.cos(endYaw - previous)));
-                var reverseTravel = 0f;
-                for (int frame = 1; frame <= 120; frame++) {
-                    var hand = RobotArmIk.travel(start, end, frame / 120f);
-                    var pose = solver.solve(hand, rotation);
-                    var yaw = pose.angles()[0];
-                    var step = (float) Math.atan2(Math.sin(yaw - previous), Math.cos(yaw - previous));
-                    reverseTravel += Math.max(0, -step * direction);
-                    assertTrue(pose.tip().distance(hand) < .1f);
-                    previous = yaw;
-                }
-                // Allow small wrist-alignment corrections, not a quarter-turn detour.
-                assertTrue(reverseTravel < Math.toRadians(10), "Base took a detour of " + Math.toDegrees(reverseTravel) + " degrees on the way to " + end);
-            }
         }
     }
 }

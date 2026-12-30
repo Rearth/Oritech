@@ -9,6 +9,7 @@ import rearth.oritech.spaceage.simulation.FleetCategories;
 import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -29,7 +30,7 @@ final class HoloInspection {
         var lines = new ArrayList<Component>();
         lines.add(name);
         if (object.strange()) {
-            lines.add(Component.translatable("screen.oritech_space_age.object.mass", number(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             lines.add(Component.translatable("screen.oritech_space_age.object.unknown_size"));
             lines.add(Component.translatable("screen.oritech_space_age.object.materials").append(" ???"));
             return lines;
@@ -39,7 +40,7 @@ final class HoloInspection {
                 var size = AsteroidShape.size(object.materials());
                 lines.add(Component.translatable("screen.oritech_space_age.object.physical_size", size.width(), size.height(), size.depth()));
             }
-            lines.add(Component.translatable("screen.oritech_space_age.object.mass", number(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             var speed = Math.hypot(object.velocityX(), object.velocityY());
             if (!object.tugId().equals(FlightPlanAction.NO_TARGET))
                 lines.add(Component.translatable("screen.oritech_space_age.object.tugged", tug == null ? Component.translatable("screen.oritech_space_age.object.craft") : tug));

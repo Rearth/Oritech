@@ -44,25 +44,6 @@ class MissionPowerUiTest {
     }
 
     @Test
-    void indefiniteBeamPowerHasNoInventedCompletionPercentage() {
-
-        var id = UUID.randomUUID();
-        var segment = new StaticRocketSegment(id, Set.of(new StaticRocketSegment.BlockData(BlockPos.ZERO,
-                Blocks.GLASS.defaultBlockState())), Map.of(), 1, 0, 1000, 0);
-        var rocket = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(0, 1000, 0, Set.of())));
-        var action = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.BEAM_POWER);
-        var plan = new SpaceSimulation.FlightPlan(List.of(new SpaceSimulation.FlightPlanBranch(UUID.randomUUID(),
-                SpaceSimulation.FlightPlanBranch.NO_PARENT, List.of(action))), List.of());
-        var telemetry = new MissionState.Telemetry(rocket, plan, MissionState.Position.surface(), 100_000,
-                "status.oritech_space_age.beaming", List.of(), 100_000, 0, 0);
-        var moment = new RocketFlightPathCalculator.ActionMoment(plan.root().id(), 0, action.id(), 0, 0, 0, false,
-                Set.of(), SpaceSimulation.FlightPlanAction.NO_TARGET);
-        var path = new RocketFlightPathCalculator.CraftPath(plan.root().id(), Set.of(), List.of(), List.of(moment), 0, 0,
-                RocketFlightPathCalculator.TerminalState.READY);
-        assertEquals(-1, MissionControlScreen.progressPercent(telemetry, path, 0));
-    }
-
-    @Test
     void blockedNavigationNeverPretendsToBeNinetyNinePercentComplete() {
 
         var id = UUID.randomUUID();
@@ -104,26 +85,6 @@ class MissionPowerUiTest {
                 assertEquals(0, CraftStatusWidget.propulsionDemand(telemetry, List.of(path)));
             }
         }
-    }
-
-    @Test
-    void statusCategoriesFollowInstalledHardwareRatherThanCurrentDemand() {
-
-        var id = UUID.randomUUID();
-        var radio = BlockPos.ZERO;
-        var engine = new BlockPos(1, 0, 0);
-        var processor = new BlockPos(2, 0, 0);
-        var segment = new StaticRocketSegment(id, Set.of(
-                new StaticRocketSegment.BlockData(radio, SpaceAgeBlocks.ANTENNA.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(engine, SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(processor, SpaceAgeBlocks.VACUUM_CRAFTER.get().defaultBlockState())), Map.of(), 20, 1, 0, 0);
-        var resources = new DynamicRocketSegment(0, 0, 0, Set.of());
-        var rocket = new ActiveRocketData(Map.of(id, segment), Map.of(id, resources));
-        assertEquals(List.of("radio", "processing", "propulsion"), CraftStatusWidget.supportedCategories(rocket));
-        resources.layout.put(radio, Blocks.AIR.defaultBlockState());
-        resources.layout.put(engine, Blocks.AIR.defaultBlockState());
-        resources.layout.put(processor, Blocks.AIR.defaultBlockState());
-        assertEquals(List.of(), CraftStatusWidget.supportedCategories(rocket));
     }
 
 }

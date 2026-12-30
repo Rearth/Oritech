@@ -1,7 +1,9 @@
 package rearth.oritech.spaceage.simulation.rocket;
 
-import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
+import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment.BlockData;
+
+import java.util.Collection;
 
 /**
  * Payload values are captured at launch, so compiled legs survive reloads consistently.
@@ -11,12 +13,9 @@ public final class RocketExplosives {
     private RocketExplosives() {
     }
 
-    public static double installed(StaticRocketSegment segment) {
+    public static double installed(Collection<BlockData> blocks) {
 
-        return segment.blocks().stream().mapToDouble(b -> {
-            var value = b.state().getBlock().builtInRegistryHolder().getData(SpaceAgeDataMaps.ROCKET_EXPLOSIVES);
-            return value == null ? 0 : value;
-        }).sum();
+        return blocks.stream().mapToDouble(block -> RocketLayout.explosive(block.state())).sum();
     }
 
     public static double remaining(ActiveRocketData rocket) {
@@ -28,6 +27,6 @@ public final class RocketExplosives {
 
     public static float worldStrength(double totalEnergy) {
 
-        return (float) Math.clamp(4 * Math.cbrt(Math.max(0, totalEnergy) / SpaceBalance.TNT_ENERGY_JOULES), 0, 32);
+        return (float) Math.clamp(4 * Math.cbrt(Math.max(0, totalEnergy) / SpaceBalance.WORLD_EXPLOSION_ENERGY), 0, 32);
     }
 }

@@ -204,6 +204,13 @@ public final class StationServiceRules {
         return new Estimate(duration, end);
     }
 
+    // Live RF already includes elapsed antenna costs. Only forecasts project them forward.
+    public static boolean reached(MissionState state, ActionAddon condition) {
+
+        return condition.type() == ActionAddonType.DURATION ? state.actionTicks() >= condition.value() * 20L
+                : conditionReached(budgets(state.rocket), condition, 0, 0);
+    }
+
     public static boolean conditionReached(List<Budget> budgets, ActionAddon condition, double correctionRate, double seconds) {
 
         if (condition == null) return false;
@@ -270,7 +277,7 @@ public final class StationServiceRules {
     public static boolean available(MissionState state) {
 
         var antennaReady = state.rocket.hardware().values().stream().noneMatch(s -> s.antennas() > 0)
-                || SpaceCommunications.poweredAntennas(state, false) > 0;
+                || SpaceCommunications.poweredAntennas(state) > 0;
         if (SolarPower.stationary(state) && SolarPower.output(state) > 0) {
             var rf = state.rocket.getDynamicSegments().values().stream().mapToDouble(DynamicRocketSegment::rf).sum();
             var capacity = state.rocket.getDynamicSegments().values().stream().mapToDouble(segment -> segment.rfCapacity).sum();
@@ -288,7 +295,7 @@ public final class StationServiceRules {
         if (performance.availableBurnSeconds() <= 0) return false;
         var seconds = burnSeconds(performance.thrustNewtons(), mass, ticks);
         if (performance.availableBurnSeconds() < seconds) return false;
-        state.rocket.getStaticSegments().forEach((id, segment) -> RocketHardware.of(segment).burn(state.rocket.getDynamicSegments().get(id), seconds));
+        state.rocket.hardware().forEach((id, hardware) -> hardware.burn(state.rocket.getDynamicSegments().get(id), seconds));
         return true;
     }
 

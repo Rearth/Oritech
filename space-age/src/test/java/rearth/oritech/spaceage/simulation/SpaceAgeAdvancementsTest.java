@@ -3,7 +3,6 @@ package rearth.oritech.spaceage.simulation;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
-import rearth.oritech.spaceage.block.trophy.TrophyInscription;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.OrbitBand;
@@ -82,13 +81,5 @@ class SpaceAgeAdvancementsTest {
         var encoded = SpaceSimulation.CODEC.encodeStart(JsonOps.INSTANCE, system).getOrThrow();
         var restored = SpaceSimulation.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
         assertEquals(OrbitBand.HIGH, restored.completedOrbit.orElseThrow());
-    }
-
-    @Test
-    void inscriptionCodecPreservesThePlayersNameAndCompletedOrbit() {
-
-        var inscription = new TrophyInscription("Commander \u2605", OrbitBand.SOLAR);
-        var encoded = TrophyInscription.CODEC.encodeStart(JsonOps.INSTANCE, inscription).getOrThrow();
-        assertEquals(inscription, TrophyInscription.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow());
     }
 }

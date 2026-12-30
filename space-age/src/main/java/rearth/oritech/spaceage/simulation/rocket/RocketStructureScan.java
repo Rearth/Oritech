@@ -310,11 +310,9 @@ public final class RocketStructureScan {
                 couplings.put(connectedSegmentId, couplingData);
             });
 
-            var structure = new StaticRocketSegment(segment.id, blocks, couplings, scannedData.staticWeight,
-                    scannedData.engineCount, scannedData.availableRF, scannedData.availableFuelBurnTimeTicks);
             staticSegments.put(segment.id, new StaticRocketSegment(segment.id, blocks, couplings, scannedData.staticWeight,
                     scannedData.engineCount, scannedData.availableRF, scannedData.availableFuelBurnTimeTicks,
-                    RocketExplosives.installed(structure), StaticRocketSegment.couplingAnchor(couplings)));
+                    RocketExplosives.installed(blocks), StaticRocketSegment.couplingAnchor(couplings)));
             var resources = new DynamicRocketSegment(
                     scannedData.availableFuelBurnTimeTicks,
                     scannedData.availableRF,
@@ -461,7 +459,8 @@ public final class RocketStructureScan {
     }
 
     private record ScannedSegmentData(long availableFuelBurnTimeTicks, long availableRF, double currentFuelWeight,
-                                      long staticWeight, int engineCount, long fuelCapacity, long rfCapacity, long strangeMatter) {
+                                      long staticWeight, int engineCount, long fuelCapacity, long rfCapacity,
+                                      long strangeMatter) {
 
     }
 

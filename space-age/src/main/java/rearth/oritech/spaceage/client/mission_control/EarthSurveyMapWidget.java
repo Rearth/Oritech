@@ -3,6 +3,7 @@ package rearth.oritech.spaceage.client.mission_control;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import rearth.oritech.api.screen.UIComponent;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Report;
+import rearth.oritech.spaceage.simulation.survey.EarthScan;
 
 final class EarthSurveyMapWidget extends UIComponent {
 
@@ -17,7 +18,7 @@ final class EarthSurveyMapWidget extends UIComponent {
     @Override
     protected void renderContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
 
-        var size = report.previewSize();
+        var size = EarthScan.PREVIEW_SIZE;
         for (var row = 0; row < size; row++) {
             for (var column = 0; column < size; column++) {
                 // Darken the corners so the preview shows the circular search boundary.
@@ -40,8 +41,8 @@ final class EarthSurveyMapWidget extends UIComponent {
         var hit = report.position().orElse(null);
         if (hit == null) return;
         var scan = report.scan();
-        var px = Math.clamp(cx + (hit.getX() - scan.x()) * width / (2 * scan.radius()), x + 3, x + width - 4);
-        var py = Math.clamp(cy + (hit.getZ() - scan.z()) * height / (2 * scan.radius()), y + 3, y + height - 4);
+        var px = Math.clamp(cx + (long) (hit.getX() - scan.x()) * width / (2L * scan.radius()), x + 3, x + width - 4);
+        var py = Math.clamp(cy + (long) (hit.getZ() - scan.z()) * height / (2L * scan.radius()), y + 3, y + height - 4);
         graphics.fill(px - 3, py - 3, px + 4, py + 4, 0xFF24272A);
         graphics.fill(px - 2, py - 2, px + 3, py + 3, 0xFFFFA353);
     }

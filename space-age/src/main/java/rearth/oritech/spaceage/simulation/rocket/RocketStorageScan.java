@@ -78,7 +78,8 @@ public final class RocketStorageScan {
         return new Budget(fuel, Math.max(fuel, fuelCapacity), rf, Math.max(rf, rfCapacity), fuelWeight, exotic);
     }
 
-    public record Budget(long fuel, long fuelCapacity, long rf, long rfCapacity, double fuelWeight, long strangeMatter) {
+    public record Budget(long fuel, long fuelCapacity, long rf, long rfCapacity, double fuelWeight,
+                         long strangeMatter) {
 
     }
 }

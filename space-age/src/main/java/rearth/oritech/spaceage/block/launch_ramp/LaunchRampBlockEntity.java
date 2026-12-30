@@ -474,7 +474,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         var mission = new MissionState(launcher, rocket, FlightPlan.empty().withName(name(cube, FlightPlan.empty())),
                 orbit, system.earthKnowledge.copy(), launchPosition());
         var data = MissionSavedData.get(level.getServer());
-        data.craft.put(rocket.getRocketId(), mission);
+        data.add(mission);
         data.setDirty();
         RocketSimulationController.launchMissionVisual(level, rocket, mission.plan, launchPosition(), velocity);
         return Outcome.ORBIT;

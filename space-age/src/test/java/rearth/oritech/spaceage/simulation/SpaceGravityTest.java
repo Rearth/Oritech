@@ -2,7 +2,6 @@ package rearth.oritech.spaceage.simulation;
 
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.OrbitBand;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,14 +27,5 @@ class SpaceGravityTest {
             var work = SpaceGravity.potential(body, boundary - 1) - SpaceGravity.potential(body, boundary);
             assertEquals(SpaceGravity.acceleration(body, boundary - .5), work, 1e-6);
         }
-    }
-
-    @Test
-    void asteroidsKeepTheirExistingGravity() {
-
-        var asteroid = new SpaceObjectData(SpaceObjects.EARTH_ID, SpaceObjects.ObjectType.ASTEROID,
-                0, 0, 100, 1, SpaceObjects.DetectionState.PRECISE);
-        assertEquals(.25, SpaceGravity.acceleration(asteroid, 200));
-        assertEquals(50, SpaceGravity.potential(asteroid, 200));
     }
 }

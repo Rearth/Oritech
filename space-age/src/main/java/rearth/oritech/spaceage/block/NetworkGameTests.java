@@ -67,7 +67,7 @@ public final class NetworkGameTests {
         NetworkMenu.openMachine(bob, first);
         var original = bob.containerMenu;
         test.assertTrue(original instanceof MissionControlMenu && original.stillValid(bob)
-                && SpaceSimulationSavedData.getForPlayer(alice) == SpaceSimulationSavedData.getForPlayer(bob),
+                        && SpaceSimulationSavedData.getForPlayer(alice) == SpaceSimulationSavedData.getForPlayer(bob),
                 "Opening the same machine shares one system");
         var id = UUID.randomUUID();
         var segment = new StaticRocketSegment(id, Set.of(new StaticRocketSegment.BlockData(BlockPos.ZERO,

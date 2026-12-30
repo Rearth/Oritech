@@ -57,7 +57,8 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
         if (level == null) return null;
         for (var direction : Direction.values()) {
             var pos = worldPosition.relative(direction);
-            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof GroundStationBlockEntity station) return station;
+            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof GroundStationBlockEntity station)
+                return station;
         }
         return null;
     }
@@ -85,7 +86,7 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
         var crafts = new ArrayList<Craft>();
         for (var mission : missions.craft.values()) {
             if (!mission.owner.equals(station.networkId())) continue;
-            var pos = mission.position;
+            var pos = mission.displayPosition();
             var id = mission.rocket.getRocketId();
             var category = system.fleetCategories.category(id, pos.target().equals(SpaceSimulation.SUN_ID)
                     && pos.orbit() == SpaceSimulation.OrbitBand.SOLAR, mission.plan.category());
@@ -112,7 +113,7 @@ public final class HoloControllerBlockEntity extends BlockEntity implements Menu
                         .ifPresent(p -> journey.addAll(MissionJourney.legs(p)));
             }
             crafts.add(new Craft(id, craft.name(), category, pos.x(), pos.y(), pos.vx(), pos.vy(), destination, craft.connected(), mission.status,
-                    List.copyOf(path), List.copyOf(journey), mission.actionTicks() / 20d,
+                    List.copyOf(path), List.copyOf(journey), mission.displayTicks() / 20d,
                     mission.rocket.spacecraftModel(), pos.headingAngle()));
         }
         var status = surface.width() == 0 ? "no_screen" : !settings.mode().equals("area")

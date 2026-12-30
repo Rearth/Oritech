@@ -13,6 +13,7 @@ import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.Hardware
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -68,6 +69,23 @@ public final class RocketDocking {
                 || l.visitor().equals(id) && l.visitorPort().equals(port));
     }
 
+    // Frozen guidance only needs the stations referenced by the program or the current docking link.
+    static List<DockingTarget> targetsForPlan(MissionSavedData data, MissionState state) {
+
+        var ids = new HashSet<UUID>();
+        ids.add(state.rocket.getRocketId());
+        var link = visitorLink(data, state.rocket.getRocketId());
+        if (link != null) ids.add(link.host());
+        for (var branch : state.plan.branches()) {
+            for (var action : branch.actions()) {
+                ids.add(action.targetId());
+                ids.add(action.settings().docking().host());
+                ids.add(action.settings().processing().host());
+            }
+        }
+        return targets(data, state.owner, null, ids.stream().map(data.craft::get).filter(Objects::nonNull).toList());
+    }
+
     public static List<DockingTarget> targets(MissionSavedData data, UUID owner) {
 
         return targets(data, owner, null);
@@ -78,7 +96,12 @@ public final class RocketDocking {
      */
     public static List<DockingTarget> targets(MissionSavedData data, UUID owner, Set<UUID> fullLayouts) {
 
-        return data.craft.values().stream().filter(m -> m.owner.equals(owner) && stationary(m)
+        return targets(data, owner, fullLayouts, data.craft.values());
+    }
+
+    public static List<DockingTarget> targets(MissionSavedData data, UUID owner, Set<UUID> fullLayouts, Collection<MissionState> candidates) {
+
+        return candidates.stream().filter(m -> m.owner.equals(owner) && stationary(m)
                         && visitorLink(data, m.rocket.getRocketId()) == null)
                 .map(m -> target(data, m, fullLayouts == null || fullLayouts.contains(m.rocket.getRocketId())))
                 .toList();
@@ -174,6 +197,8 @@ public final class RocketDocking {
         data.dockingLinks.add(new DockingLink(docking.host(), visitor.rocket.getRocketId(), docking.hostPort(), docking.localPort()));
         visitor.position = fixed(visitor.position, host.position);
         exchange(visitor, host, MissionState.STATUS_DOCKED);
+        data.schedule.wake(docking.host());
+        data.power.changed();
         return true;
     }
 
@@ -189,8 +214,10 @@ public final class RocketDocking {
             return false;
         }
         data.dockingLinks.remove(link);
+        data.schedule.wake(link.host());
         visitor.positionRevision++;
         exchange(visitor, data.craft.get(link.host()), "status.oritech_space_age.undocked");
+        data.power.changed();
         return true;
     }
 
@@ -217,6 +244,17 @@ public final class RocketDocking {
         return RocketPerformanceCalculator.calculate(host.rocket).wetMassKilograms() + data.dockingLinks.stream()
                 .filter(l -> l.host().equals(host.rocket.getRocketId())).map(l -> data.craft.get(l.visitor())).filter(Objects::nonNull)
                 .mapToDouble(m -> RocketPerformanceCalculator.calculate(m.rocket).wetMassKilograms()).sum();
+    }
+
+    // A lost craft cannot exchange cargo. Wake only the surviving ends of its links.
+    public static void disconnect(MissionSavedData data, UUID id) {
+
+        data.dockingLinks.removeIf(link -> {
+            if (link.host().equals(id)) data.schedule.wake(link.visitor());
+            else if (link.visitor().equals(id)) data.schedule.wake(link.host());
+            else return false;
+            return true;
+        });
     }
 
     static void synchronize(MissionSavedData data) {

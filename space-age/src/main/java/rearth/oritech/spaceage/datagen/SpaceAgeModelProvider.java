@@ -87,7 +87,10 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createCouplingBlock(blocks);
         createFaceAttachedModelBlock(blocks, SpaceAgeBlocks.NAVIGATION_COMPUTER.get());
         createCustomModelBlock(blocks, SpaceAgeBlocks.PARACHUTE.get());
-        createCustomModelBlock(blocks, SpaceAgeBlocks.CUBE_SAT.get());
+        // Placed cubes render their own contents, the item shows a generic folded rocket.
+        var cube = SpaceAgeBlocks.CUBE_SAT.get();
+        blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(cube, plainVariant(ModelLocationUtils.getModelLocation(cube))));
+        items.itemModelOutput.accept(cube.asItem(), ItemModelUtils.plainModel(ModelLocationUtils.getModelLocation(cube.asItem())));
         createCustomModelBlock(blocks, SpaceAgeBlocks.ASTEROID_ANCHOR.get());
 
         createCustomModelBlock(blocks, SpaceAgeBlocks.STRANGE_ASTEROID.get());

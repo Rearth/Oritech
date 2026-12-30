@@ -28,7 +28,6 @@ import rearth.oritech.client.ui.OritechWidgetScreen;
 import rearth.oritech.spaceage.block.mission_control.MissionControlMenu;
 import rearth.oritech.spaceage.client.SpaceAgeButtons;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
-import rearth.oritech.spaceage.simulation.FleetCategories.Category;
 import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
 import rearth.oritech.spaceage.client.starmap.RocketStarMapWidget;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
@@ -106,11 +105,11 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                 var missionStructureChanged = menu.updateMission(telemetry, selected.connected());
                 if (Minecraft.getInstance().screen instanceof RocketFlightPlannerScreen planner) {
                     planner.receiveLiveMission(new SpaceSimulation.FlightPlannerSnapshot(payload.system(),
-                                    telemetry.rocket().getRocketId(), payload.objects(), telemetry.plan(), payload.stations()),
+                                    telemetry.rocket().getRocketId(), payload.objects(), telemetry.plan(), menu.fleetSnapshot.stations()),
                             telemetry.rocket(), missionStructureChanged);
                 }
             }
-            if (selected == null && menu.selected != null) menu.selected = null;
+            if (selected == null) menu.selected = null;
             menu.connected = selected != null && selected.connected();
         }
     }
@@ -287,16 +286,6 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                 number, String.join(" / ", names));
     }
 
-    private static Component categoryName(Category category) {
-
-        return switch (category.id()) {
-            case FleetCategories.UNCATEGORIZED ->
-                    Component.translatable("screen.oritech_space_age.fleet.uncategorized");
-            case FleetCategories.SUN -> Component.translatable("screen.oritech_space_age.fleet.sun");
-            default -> Component.literal(category.name());
-        };
-    }
-
     private static boolean validCoordinate(String value) {
 
         try {
@@ -345,6 +334,33 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         revision = menu.fleetRevision;
         telemetryRevision = menu.telemetryRevision;
         addComponent(new SurfaceWidget(0, 0, w, h, OritechSurface.PANEL));
+        buildHeader(w);
+        var listWidth = Math.min(235, w / 3);
+        addComponent(SpaceAgeButtons.panel(8, 30, listWidth, 18, surveyText("reports"), ignored -> {
+            earthSurveyOpen = true;
+            earthSurveyIndex = 0;
+            ClientPacketDistributor.sendToServer(new MissionNetworking.EarthReportRequest(menu.containerId, Optional.empty()));
+            rebuildComponents();
+        }));
+
+        categoryPopup = null;
+        categoryNameField = null;
+        beamXField = null;
+        beamZField = null;
+        fleetCategories.clear();
+        menu.fleet.forEach(entry -> fleetCategories.put(entry.id(), category(entry)));
+
+        var presentation = createFleetPresentation();
+        if (presentation != null) fleetPaths.putAll(presentation.paths());
+        buildFleetList(listWidth, h, presentation);
+        if (presentation != null) buildMap(listWidth, w, h, presentation);
+
+        if (earthSurveyOpen) buildEarthSurveyPopup(w, h);
+        else buildCategoryPopup(w, h);
+    }
+
+    private void buildHeader(int w) {
+
         var title = Component.translatable("block.oritech_space_age.mission_control");
         var speedWidth = w < 420 ? 96 : 140;
         addComponent(NetworkScreen.gear(w - 30, 7, () -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, NetworkMenu.SETTINGS)));
@@ -359,13 +375,10 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         speedButton.withTooltip(Component.translatable("screen.oritech_space_age.mission.debug_speed_tooltip"));
         addComponent(speedButton);
         addCommandRange(rangeX, rangeWidth, menu.network);
-        var listWidth = Math.min(235, w / 3);
-        addComponent(SpaceAgeButtons.panel(8, 30, listWidth, 18, surveyText("reports"), ignored -> {
-            earthSurveyOpen = true;
-            earthSurveyIndex = 0;
-            ClientPacketDistributor.sendToServer(new MissionNetworking.EarthReportRequest(menu.containerId, Optional.empty()));
-            rebuildComponents();
-        }));
+    }
+
+    private void buildFleetList(int listWidth, int h, FleetPresentation presentation) {
+
         var list = new ScrollWidget(8, 52, listWidth, h - 62) {
 
             @Override
@@ -377,24 +390,15 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         }.withVerticalScroll(true).withRenderCulling(4);
         list.setSurface(OritechSurface.NONE);
         fleetList = list;
-        categoryPopup = null;
-        categoryNameField = null;
-        beamXField = null;
-        beamZField = null;
         var y = 0;
-        fleetCategories.clear();
-        menu.fleet.forEach(entry -> fleetCategories.put(entry.id(), category(entry)));
-        var network = menu.network;
 
-        var presentation = createFleetPresentation();
-        if (presentation != null) fleetPaths.putAll(presentation.paths());
-        var nodes = menu.networkNodes;
         var numbers = new HashMap<UUID, Integer>();
         for (int i = 0; i < menu.fleet.size(); i++) numbers.put(menu.fleet.get(i).id(), i + 1);
+
         for (var category : FleetViewPreferences.CATEGORIES.categories()) {
             var members = menu.fleet.stream().filter(entry -> category(entry).equals(category.id())).toList();
             var sectionY = y;
-            list.addChild(FleetListWidgets.section(2, y, listWidth - 12, categoryName(category), members.size(),
+            list.addChild(FleetListWidgets.section(2, y, listWidth - 12, FleetViewPreferences.CATEGORIES.label(category.id()), members.size(),
                     category.collapsed(), () -> {
                         FleetViewPreferences.CATEGORIES.toggle(category.id());
                         rebuildComponents();
@@ -417,6 +421,7 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
             if (y > sectionY + 27) list.addChild(FleetListWidgets.guide(7, sectionY + 27, y - sectionY - 29));
             y += 8;
         }
+
         list.addChild(SpaceAgeButtons.darkPanel(14, y + 4, listWidth - 24, 20,
                 Component.translatable("screen.oritech_space_age.fleet.create"), ignored -> {
                     creatingCategory = true;
@@ -427,28 +432,21 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         list.setContentDimensions(listWidth - 8, Math.max(h - 70, y));
         list.setScrollPosition(0, fleetScrollY);
         addComponent(list);
-        if (presentation != null) {
-            var previous = map;
-            map = new RocketStarMapWidget(listWidth + 14, 30, w - listWidth - 24, h - 40,
-                    presentation.snapshot(), presentation.flight(), new ActiveRocketData(Map.of(), Map.of()),
-                    null, null, ignored -> {
-            }, ignored -> {
-            });
-            map.copyViewFrom(previous);
-            map.setSunVisibilityListener(this::rebuildComponents);
-            map.setHiddenBranches(menu.fleet.stream().filter(this::hidden).map(MissionNetworking.FleetEntry::id).collect(Collectors.toSet()));
-            map.setCoverage(nodes);
-            map.setCommandCoverage(network.groundAntennas() == 0 ? -2 : network.coverageAltitude());
-            map.setTugNames(menu.fleet.stream().collect(Collectors.toMap(MissionNetworking.FleetEntry::id,
-                    entry -> entry.telemetry().plan().name().isBlank() ? Component.translatable("screen.oritech_space_age.object.craft") : Component.literal(entry.telemetry().plan().name()))));
-            map.setFleetCraft(fleetCraft());
-            map.setFleetTimes(presentation.times());
-            map.setCraftLabels(presentation.labels());
-            map.setBranchSegmentNames(presentation.segmentNames());
-            addComponent(map);
-        }
-        if (earthSurveyOpen) buildEarthSurveyPopup(w, h);
-        else buildCategoryPopup(w, h);
+    }
+
+    private void buildMap(int listWidth, int w, int h, FleetPresentation presentation) {
+
+        var previous = map;
+        map = new RocketStarMapWidget(listWidth + 14, 30, w - listWidth - 24, h - 40,
+                presentation.snapshot(), presentation.flight(), new ActiveRocketData(Map.of(), Map.of()),
+                null, null, ignored -> {
+        }, ignored -> {
+        });
+        map.copyViewFrom(previous);
+        map.setSunVisibilityListener(this::rebuildComponents);
+        map.setHiddenBranches(menu.fleet.stream().filter(this::hidden).map(MissionNetworking.FleetEntry::id).collect(Collectors.toSet()));
+        updateMap(presentation);
+        addComponent(map);
     }
 
     private Component fit(Component label, int width) {
@@ -554,8 +552,11 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         if (categoryCraft == null && deletingCategory == null && discardingCraft == null && redirectingCategory == null && !creatingCategory)
             return;
         var popupWidth = Math.min(300, width - 24);
-        var popupHeight = creatingCategory ? 98 : discardingCraft != null ? 158 : redirectingCategory != null ? Math.min(300, height - 24) : deletingCategory != null ? 218
-                                                                                                                                             : Math.min(height - 24, 70 + FleetViewPreferences.CATEGORIES.categories().size() * 24);
+        var popupHeight = Math.min(height - 24, creatingCategory ? 98
+                : discardingCraft != null ? 158
+                  : redirectingCategory != null ? 300
+                    : deletingCategory != null ? 218
+                      : 70 + FleetViewPreferences.CATEGORIES.categories().size() * 24);
         var x = (width - popupWidth) / 2;
         var y = (height - popupHeight) / 2;
         categoryPopup = new OverlayWidget(width, height) {
@@ -576,103 +577,118 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                   : redirectingCategory != null ? "screen.oritech_space_age.fleet.redirect"
                     : deletingCategory != null ? "screen.oritech_space_age.fleet.actions" : "screen.oritech_space_age.fleet.assign");
         categoryPopup.addChild(new LabelWidget(x + 10, y + 10, popupWidth - 20, fit(title, popupWidth - 20)).withBrightColor());
-        if (creatingCategory) {
-            var create = SpaceAgeButtons.panel(x + 10, y + popupHeight - 28, popupWidth / 2 - 15, 20,
-                    Component.translatable("gui.done"), ignored -> {
-                        if (FleetViewPreferences.CATEGORIES.create(categoryNameDraft) != null) closeCategoryPopup();
-                    });
-            create.setActive(!categoryNameDraft.isBlank());
-            categoryPopup.addChild(create);
-            categoryNameField = addWidget(new EditBox(font, leftPos + x + 10, topPos + y + 33,
-                    popupWidth - 20, 20, Component.translatable("screen.oritech_space_age.fleet.name")));
-            categoryNameField.setMaxLength(48);
-            categoryNameField.setValue(categoryNameDraft);
-            categoryNameField.setResponder(value -> {
-                categoryNameDraft = value;
-                create.setActive(!value.isBlank());
-            });
-            setFocused(categoryNameField);
-            categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth / 2 + 5, y + popupHeight - 28,
-                    popupWidth / 2 - 15, 20, Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
-        } else if (discardingCraft != null) {
-            var archived = menu.fleet.stream().filter(entry -> entry.id().equals(discardingCraft))
-                    .anyMatch(entry -> MissionState.isRecovered(entry.telemetry().status())
-                            || MissionState.STATUS_DESTROYED.equals(entry.telemetry().status()));
-            var discardLabel = Component.translatable("screen.oritech_space_age.fleet.discard");
-            if (!archived) discardLabel.withStyle(ChatFormatting.RED);
-            categoryPopup.addChild(new LabelWidget(x + 10, y + 33, popupWidth - 20, 70,
-                    Component.translatable(archived ? "screen.oritech_space_age.fleet.discard_archived"
-                            : "screen.oritech_space_age.fleet.discard_warning"))
-                    .withColor(archived ? LabelWidget.BRIGHT_TEXT : 0xFFFF7777).withWrap(true));
-            categoryPopup.addChild(SpaceAgeButtons.panel(x + 10, y + popupHeight - 28, popupWidth / 2 - 15, 20,
-                    discardLabel, ignored -> {
-                        ClientPacketDistributor.sendToServer(new MissionNetworking.DeleteCrafts(List.of(discardingCraft)));
-                        closeCategoryPopup();
-                    }));
-            categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth / 2 + 5, y + popupHeight - 28, popupWidth / 2 - 15, 20,
-                    Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
-        } else if (redirectingCategory != null) {
-            buildBeamRedirect(x, y, popupWidth, popupHeight);
-        } else if (deletingCategory != null) {
-            var members = menu.fleet.stream().filter(entry -> category(entry).equals(deletingCategory))
-                    .map(MissionNetworking.FleetEntry::id).toList();
-            categoryPopup.addChild(new LabelWidget(x + 10, y + 32, popupWidth - 20, 58,
-                    Component.translatable(confirmDeleteCraft ? "screen.oritech_space_age.fleet.delete_craft_confirm"
-                            : "screen.oritech_space_age.fleet.delete_help", members.size())).withColor(confirmDeleteCraft ? 0xFFFF7777 : LabelWidget.BRIGHT_TEXT).withWrap(true));
-            var deleteCategory = SpaceAgeButtons.panel(x + 10, y + popupHeight - 54, popupWidth - 20, 20,
-                    Component.translatable(confirmDeleteCraft
-                            ? FleetCategories.permanent(deletingCategory) ? "screen.oritech_space_age.fleet.discard_all_now"
-                              : "screen.oritech_space_age.fleet.delete_craft_now" : "screen.oritech_space_age.fleet.delete"), ignored -> {
-                        if (confirmDeleteCraft)
-                            ClientPacketDistributor.sendToServer(new MissionNetworking.DeleteCrafts(members));
-                        FleetViewPreferences.CATEGORIES.delete(deletingCategory, members);
-                        closeCategoryPopup();
-                    });
-            deleteCategory.setActive(confirmDeleteCraft || !FleetCategories.permanent(deletingCategory));
-            categoryPopup.addChild(deleteCategory);
-            if (!confirmDeleteCraft) {
-                var beaming = categoryBeamCraft(deletingCategory);
-                var redirect = SpaceAgeButtons.panel(x + 10, y + popupHeight - 108, popupWidth - 20, 20,
-                        Component.translatable("screen.oritech_space_age.fleet.redirect_count", beaming.size()), ignored -> {
-                            redirectingCategory = deletingCategory;
-                            deletingCategory = null;
-                            beamTarget = SpaceObjects.EARTH_ID;
-                            rebuildComponents();
-                        });
-                redirect.setActive(!beaming.isEmpty());
-                categoryPopup.addChild(redirect);
-                var deleteCraft = SpaceAgeButtons.panel(x + 10, y + popupHeight - 80, popupWidth - 20, 20,
-                        Component.translatable("screen.oritech_space_age.fleet.delete_with_craft"), ignored -> {
-                            confirmDeleteCraft = true;
-                            rebuildComponents();
-                        });
-                deleteCraft.setActive(!members.isEmpty());
-                categoryPopup.addChild(deleteCraft);
-            }
-            categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth - 90, y + popupHeight - 28,
-                    80, 20, Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
-        } else {
-            var choices = new ScrollWidget(x + 8, y + 29, popupWidth - 16, popupHeight - 62).withVerticalScroll(true);
-            var rowY = 0;
-            for (var category : FleetViewPreferences.CATEGORIES.categories()) {
-                if (category.id().equals(FleetCategories.SUN)) continue;
-                var label = categoryName(category);
-                var selected = menu.fleet.stream().anyMatch(entry -> entry.id().equals(categoryCraft) && category(entry).equals(category.id()));
-                var choiceLabel = selected ? Component.translatable("screen.oritech_space_age.fleet.current", label) : label;
-                var choice = SpaceAgeButtons.panel(2, rowY, popupWidth - 32, 20, fit(choiceLabel, popupWidth - 44), ignored -> {
-                    FleetViewPreferences.CATEGORIES.assign(categoryCraft, category.id());
+        if (creatingCategory) buildCreateCategory(x, y, popupWidth, popupHeight);
+        else if (discardingCraft != null) buildDiscardCraft(x, y, popupWidth, popupHeight);
+        else if (redirectingCategory != null) buildBeamRedirect(x, y, popupWidth, popupHeight);
+        else if (deletingCategory != null) buildCategoryActions(x, y, popupWidth, popupHeight);
+        else buildAssignCategory(x, y, popupWidth, popupHeight);
+        addComponent(categoryPopup);
+    }
+
+    private void buildCreateCategory(int x, int y, int popupWidth, int popupHeight) {
+
+        var create = SpaceAgeButtons.panel(x + 10, y + popupHeight - 28, popupWidth / 2 - 15, 20,
+                Component.translatable("gui.done"), ignored -> {
+                    if (FleetViewPreferences.CATEGORIES.create(categoryNameDraft) != null) closeCategoryPopup();
+                });
+        create.setActive(!categoryNameDraft.isBlank());
+        categoryPopup.addChild(create);
+        categoryNameField = addWidget(new EditBox(font, leftPos + x + 10, topPos + y + 33,
+                popupWidth - 20, 20, Component.translatable("screen.oritech_space_age.fleet.name")));
+        categoryNameField.setMaxLength(48);
+        categoryNameField.setValue(categoryNameDraft);
+        categoryNameField.setResponder(value -> {
+            categoryNameDraft = value;
+            create.setActive(!value.isBlank());
+        });
+        setFocused(categoryNameField);
+        categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth / 2 + 5, y + popupHeight - 28,
+                popupWidth / 2 - 15, 20, Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
+    }
+
+    private void buildDiscardCraft(int x, int y, int popupWidth, int popupHeight) {
+
+        var archived = menu.fleet.stream().filter(entry -> entry.id().equals(discardingCraft))
+                .anyMatch(entry -> MissionState.isRecovered(entry.telemetry().status())
+                        || MissionState.STATUS_DESTROYED.equals(entry.telemetry().status())
+                        || MissionState.STATUS_EXPLODED.equals(entry.telemetry().status()));
+        var discardLabel = Component.translatable("screen.oritech_space_age.fleet.discard");
+        if (!archived) discardLabel.withStyle(ChatFormatting.RED);
+        categoryPopup.addChild(new LabelWidget(x + 10, y + 33, popupWidth - 20, 70,
+                Component.translatable(archived ? "screen.oritech_space_age.fleet.discard_archived"
+                        : "screen.oritech_space_age.fleet.discard_warning"))
+                .withColor(archived ? LabelWidget.BRIGHT_TEXT : 0xFFFF7777).withWrap(true));
+        categoryPopup.addChild(SpaceAgeButtons.panel(x + 10, y + popupHeight - 28, popupWidth / 2 - 15, 20,
+                discardLabel, ignored -> {
+                    ClientPacketDistributor.sendToServer(new MissionNetworking.DeleteCrafts(List.of(discardingCraft)));
+                    closeCategoryPopup();
+                }));
+        categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth / 2 + 5, y + popupHeight - 28, popupWidth / 2 - 15, 20,
+                Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
+    }
+
+    private void buildCategoryActions(int x, int y, int popupWidth, int popupHeight) {
+
+        var members = menu.fleet.stream().filter(entry -> category(entry).equals(deletingCategory))
+                .map(MissionNetworking.FleetEntry::id).toList();
+        categoryPopup.addChild(new LabelWidget(x + 10, y + 32, popupWidth - 20, 58,
+                Component.translatable(confirmDeleteCraft ? "screen.oritech_space_age.fleet.delete_craft_confirm"
+                        : "screen.oritech_space_age.fleet.delete_help", members.size())).withColor(confirmDeleteCraft ? 0xFFFF7777 : LabelWidget.BRIGHT_TEXT).withWrap(true));
+        var deleteCategory = SpaceAgeButtons.panel(x + 10, y + popupHeight - 54, popupWidth - 20, 20,
+                Component.translatable(confirmDeleteCraft
+                        ? FleetCategories.permanent(deletingCategory) ? "screen.oritech_space_age.fleet.discard_all_now"
+                          : "screen.oritech_space_age.fleet.delete_craft_now" : "screen.oritech_space_age.fleet.delete"), ignored -> {
+                    if (confirmDeleteCraft)
+                        ClientPacketDistributor.sendToServer(new MissionNetworking.DeleteCrafts(members));
+                    FleetViewPreferences.CATEGORIES.delete(deletingCategory, members);
                     closeCategoryPopup();
                 });
-                choice.withTooltip(label);
-                choices.addChild(choice);
-                rowY += 24;
-            }
-            choices.setContentDimensions(popupWidth - 32, rowY);
-            categoryPopup.addChild(choices);
-            categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth - 90, y + popupHeight - 26, 80, 18,
-                    Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
+        deleteCategory.setActive(confirmDeleteCraft || !FleetCategories.permanent(deletingCategory));
+        categoryPopup.addChild(deleteCategory);
+        if (!confirmDeleteCraft) {
+            var beaming = categoryBeamCraft(deletingCategory);
+            var redirect = SpaceAgeButtons.panel(x + 10, y + popupHeight - 108, popupWidth - 20, 20,
+                    Component.translatable("screen.oritech_space_age.fleet.redirect_count", beaming.size()), ignored -> {
+                        redirectingCategory = deletingCategory;
+                        deletingCategory = null;
+                        beamTarget = SpaceObjects.EARTH_ID;
+                        rebuildComponents();
+                    });
+            redirect.setActive(!beaming.isEmpty());
+            categoryPopup.addChild(redirect);
+            var deleteCraft = SpaceAgeButtons.panel(x + 10, y + popupHeight - 80, popupWidth - 20, 20,
+                    Component.translatable("screen.oritech_space_age.fleet.delete_with_craft"), ignored -> {
+                        confirmDeleteCraft = true;
+                        rebuildComponents();
+                    });
+            deleteCraft.setActive(!members.isEmpty());
+            categoryPopup.addChild(deleteCraft);
         }
-        addComponent(categoryPopup);
+        categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth - 90, y + popupHeight - 28,
+                80, 20, Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
+    }
+
+    private void buildAssignCategory(int x, int y, int popupWidth, int popupHeight) {
+
+        var choices = new ScrollWidget(x + 8, y + 29, popupWidth - 16, popupHeight - 62).withVerticalScroll(true);
+        var rowY = 0;
+        for (var category : FleetViewPreferences.CATEGORIES.categories()) {
+            if (category.id().equals(FleetCategories.SUN)) continue;
+            var label = FleetViewPreferences.CATEGORIES.label(category.id());
+            var selected = menu.fleet.stream().anyMatch(entry -> entry.id().equals(categoryCraft) && category(entry).equals(category.id()));
+            var choiceLabel = selected ? Component.translatable("screen.oritech_space_age.fleet.current", label) : label;
+            var choice = SpaceAgeButtons.panel(2, rowY, popupWidth - 32, 20, fit(choiceLabel, popupWidth - 44), ignored -> {
+                FleetViewPreferences.CATEGORIES.assign(categoryCraft, category.id());
+                closeCategoryPopup();
+            });
+            choice.withTooltip(label);
+            choices.addChild(choice);
+            rowY += 24;
+        }
+        choices.setContentDimensions(popupWidth - 32, rowY);
+        categoryPopup.addChild(choices);
+        categoryPopup.addChild(SpaceAgeButtons.panel(x + popupWidth - 90, y + popupHeight - 26, 80, 18,
+                Component.translatable("gui.cancel"), ignored -> closeCategoryPopup()));
     }
 
     private List<EditBox> popupFields() {
@@ -920,7 +936,6 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
             }
             segmentNames.put(entry.id(), names);
             if (!hidden(entry)) labels.put(entry.id(), craftTitle(telemetry, craftNumber));
-            var forecast = MissionForecast.remainingServices(telemetry.plan(), telemetry.actionTicks(), telemetry.serviceProgress());
             if (!telemetry.fullLayout() && entry.navigation().paths().isEmpty()) {
                 var p = telemetry.position();
                 var sample = new RocketFlightPathCalculator.PathSample(0, p.x(), p.y(), Math.hypot(p.vx(), p.vy()), p.vx(), p.vy(),
@@ -933,8 +948,11 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
                 times.put(entry.id(), 0d);
                 continue;
             }
+
+            // Full layouts can be forecast here. Everything else already has its path from the server.
             var prediction = entry.navigation().paths().isEmpty()
-                    ? RocketFlightPathCalculator.calculateFrom(telemetry.rocket(), menu.fleetSnapshot.objects(), forecast, telemetry.position(),
+                    ? RocketFlightPathCalculator.calculateFrom(telemetry.rocket(), menu.fleetSnapshot.objects(),
+                    MissionForecast.remainingServices(telemetry.plan(), telemetry.actionTicks()), telemetry.position(),
                     SpaceAgeClientRecipes.vacuum(), menu.fleetSnapshot.stations())
                     : entry.navigation().flight();
             var path = prediction.paths().stream()
@@ -988,10 +1006,18 @@ public class MissionControlScreen extends OritechWidgetScreen<MissionControlMenu
         }
 
         map.updateFlightPath(presentation.snapshot(), presentation.flight(), null);
+        updateMap(presentation);
+    }
+
+    // Everything which changes with telemetry, without touching the camera or the selection.
+    private void updateMap(FleetPresentation presentation) {
+
         map.setCoverage(menu.networkNodes);
         map.setCommandCoverage(menu.network.groundAntennas() == 0 ? -2 : menu.network.coverageAltitude());
-        map.setTugNames(menu.fleet.stream().collect(Collectors.toMap(MissionNetworking.FleetEntry::id,
-                entry -> entry.telemetry().plan().name().isBlank() ? Component.translatable("screen.oritech_space_age.object.craft") : Component.literal(entry.telemetry().plan().name()))));
+        map.setTugNames(menu.fleet.stream().collect(Collectors.toMap(MissionNetworking.FleetEntry::id, entry -> {
+            var name = entry.telemetry().plan().name();
+            return name.isBlank() ? Component.translatable("screen.oritech_space_age.object.craft") : Component.literal(name);
+        })));
         map.setFleetCraft(fleetCraft());
         map.setFleetTimes(presentation.times());
         map.setCraftLabels(presentation.labels());

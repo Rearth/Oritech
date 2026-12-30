@@ -47,6 +47,13 @@ public final class RocketServiceForecast {
         Function<UUID, ActiveRocketData> sources = id -> id.equals(visitor.getRocketId()) ? visitor
                 : id.equals(machines.getRocketId()) ? machines
                   : freight != null && id.equals(freight.getRocketId()) ? freight : null;
+        // Everything runs on snapshots until the card ends.
+        Runnable commit = () -> {
+            apply(craft, visitor);
+            if (target != craft) apply(target, machines);
+            if (freight != null) apply(partner, freight);
+        };
+
         var pending = pass != null && pass.action().equals(action.id()) ? new ArrayList<>(pass.pending())
                 : new ArrayList<>(PhysicalCrafting.candidates(visitor, machines, freight, settings, context.recipes));
         var existing = machines.getDynamicSegments().values().stream().flatMap(r -> r.crafters.values().stream())
@@ -96,9 +103,7 @@ public final class RocketServiceForecast {
                     timedOut = true;
                     break;
                 }
-                apply(craft, visitor);
-                if (target != craft) apply(target, machines);
-                if (freight != null) apply(partner, freight);
+                commit.run();
                 craft.blockedState = RocketFlightPathCalculator.TerminalState.NOT_ENOUGH_SERVICE_RF;
                 return processIssue(action, context, "processing_no_power");
             }
@@ -126,9 +131,7 @@ public final class RocketServiceForecast {
                     timedOut = true;
                     break;
                 }
-                apply(craft, visitor);
-                if (target != craft) apply(target, machines);
-                if (freight != null) apply(partner, freight);
+                commit.run();
                 craft.blockedState = RocketFlightPathCalculator.TerminalState.NOT_ENOUGH_SERVICE_RF;
                 return processIssue(action, context, "processing_no_power");
             }
@@ -140,9 +143,7 @@ public final class RocketServiceForecast {
                 break;
             }
         }
-        apply(craft, visitor);
-        if (target != craft) apply(target, machines);
-        if (freight != null) apply(partner, freight);
+        commit.run();
         if (!VacuumProcessing.zeroGForDuration(craft.x, craft.y, craft.velocityX, craft.velocityY, elapsed, context.objects.values()))
             return processIssue(action, context, "requires_zero_g");
         if (!upkeep(craft, context, elapsed)) return processIssue(action, context, "station_keeping_exhausted");

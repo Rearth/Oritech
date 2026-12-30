@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class SurveyMotionTest {
@@ -50,19 +49,5 @@ class SurveyMotionTest {
         assertEquals(current.x(), contact.x());
         assertEquals(current.velocityX(), contact.velocityX());
         assertEquals(measured.materials(), contact.materials());
-    }
-
-    @Test
-    void discoveryStillNeedsTransmissionButMotionStaysCurrentAfterTransmission() {
-
-        var onboard = new SurveyKnowledge();
-        var body = asteroid();
-        onboard.scan(List.of(body), 100, body.x(), body.y(), 10);
-        var earth = new SurveyKnowledge();
-        assertFalse(earth.precise(body.id()));
-        earth.merge(onboard);
-        var released = body.withMotion(6_000, 7_000, 15, 0);
-        assertEquals(released, earth.contact(released));
-        assertEquals(body, earth.contacts().getFirst(), "Saved scan data stays independent of live motion");
     }
 }

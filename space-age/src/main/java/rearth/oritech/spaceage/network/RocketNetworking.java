@@ -113,10 +113,10 @@ public final class RocketNetworking {
     }
 
     public static void sendCollision(ServerPlayer player, UUID rocketId, BlockPos position,
-                                     double speedMetersPerSecond, float explosionStrength, boolean nuclearExplosion) {
+                                     double speedMetersPerSecond, float explosionStrength) {
 
         PacketDistributor.sendToPlayer(player,
-                new CollisionPayload(rocketId, position, speedMetersPerSecond, explosionStrength, nuclearExplosion));
+                new CollisionPayload(rocketId, position, speedMetersPerSecond, explosionStrength));
     }
 
     public static void clearRockets(ServerPlayer player) {
@@ -151,9 +151,9 @@ public final class RocketNetworking {
         context.enqueueWork(() -> {
             RocketClientController.removeRocket(payload.rocketId());
             RocketEffects.impact(Vec3.atCenterOf(payload.position()), Math.min(2.5f, .5f + payload.explosionStrength() * .15f));
-            OritechSpaceAge.LOGGER.debug("Received rocket collision {} at {}: speed={}m/s, strength={}, nuclear={}",
+            OritechSpaceAge.LOGGER.debug("Received rocket collision {} at {}: speed={}m/s, strength={}",
                     payload.rocketId(), payload.position(), payload.speedMetersPerSecond(),
-                    payload.explosionStrength(), payload.nuclearExplosion());
+                    payload.explosionStrength());
         });
     }
 
@@ -302,7 +302,7 @@ public final class RocketNetworking {
     }
 
     public record CollisionPayload(UUID rocketId, BlockPos position, double speedMetersPerSecond,
-                                   float explosionStrength, boolean nuclearExplosion) implements CustomPacketPayload {
+                                   float explosionStrength) implements CustomPacketPayload {
 
         private static final Type<CollisionPayload> TYPE = new Type<>(OritechSpaceAge.id("rocket_collision"));
 

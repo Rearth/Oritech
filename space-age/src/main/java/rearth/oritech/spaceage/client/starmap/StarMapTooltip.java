@@ -7,6 +7,7 @@ import rearth.oritech.spaceage.simulation.SpaceGravity;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.AsteroidShape;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import rearth.oritech.spaceage.simulation.survey.SurveyRules;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
 
@@ -79,7 +80,7 @@ final class StarMapTooltip {
         var lines = new ArrayList<Component>();
         lines.add(RocketStarMapWidget.objectName(object).copy().withStyle(ChatFormatting.BOLD));
         if (object.strange()) {
-            lines.add(Component.translatable("screen.oritech_space_age.object.mass", format(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             lines.add(Component.translatable("screen.oritech_space_age.object.unknown_size"));
             lines.add(Component.translatable("screen.oritech_space_age.object.velocity", "???"));
             lines.add(Component.translatable("screen.oritech_space_age.object.materials").append(" ???"));
@@ -119,7 +120,7 @@ final class StarMapTooltip {
                     String.format(Locale.ROOT, "%.0f", material.amount() / totalWeight * 100))));
         }
         if (object.type() == SpaceObjects.ObjectType.ASTEROID) {
-            lines.add(Component.translatable("screen.oritech_space_age.object.mass", format(object.mass() * 1_000)));
+            lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             var speed = Math.hypot(object.velocityX(), object.velocityY());
             if (!object.tugId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET))
                 lines.add(Component.translatable("screen.oritech_space_age.object.tugged",

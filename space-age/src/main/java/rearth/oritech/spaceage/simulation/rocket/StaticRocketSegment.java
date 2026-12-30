@@ -15,7 +15,6 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
@@ -37,12 +36,11 @@ public record StaticRocketSegment(UUID segmentId, Set<BlockData> blocks, Map<UUI
             COUPLING_MAP_CODEC.fieldOf("original_couplings").forGetter(StaticRocketSegment::originalCouplings),
             Codec.LONG.fieldOf("static_weight").forGetter(StaticRocketSegment::staticWeight),
             Codec.INT.fieldOf("engine_count").forGetter(StaticRocketSegment::engineCount),
-            Codec.LONG.optionalFieldOf("initial_rf", 0L).forGetter(StaticRocketSegment::initialRF),
-            Codec.LONG.optionalFieldOf("initial_fuel", 0L).forGetter(StaticRocketSegment::initialFuel),
+            Codec.LONG.fieldOf("initial_rf").forGetter(StaticRocketSegment::initialRF),
+            Codec.LONG.fieldOf("initial_fuel").forGetter(StaticRocketSegment::initialFuel),
             Codec.DOUBLE.fieldOf("payload_energy").forGetter(StaticRocketSegment::payloadEnergyJoules),
-            BlockPos.CODEC.optionalFieldOf("plan_anchor").forGetter(segment -> Optional.of(segment.planAnchor()))
-    ).apply(instance, (id, blocks, couplings, weight, engines, rf, fuel, energy, anchor) ->
-            new StaticRocketSegment(id, blocks, couplings, weight, engines, rf, fuel, energy, anchor.orElseGet(() -> blockAnchor(blocks)))));
+            BlockPos.CODEC.fieldOf("plan_anchor").forGetter(StaticRocketSegment::planAnchor)
+    ).apply(instance, StaticRocketSegment::new));
 
     public StaticRocketSegment(UUID id, Set<BlockData> blocks, Map<UUID, Set<CouplingData>> couplings, long weight, int engines,
                                long rf, long fuel, double energy) {
@@ -91,11 +89,6 @@ public record StaticRocketSegment(UUID segmentId, Set<BlockData> blocks, Map<UUI
         return originalCouplings.keySet();
     }
 
-    public Set<CouplingData> getCouplingsToSegment(UUID targetSegmentId) {
-
-        return originalCouplings.get(targetSegmentId);
-    }
-
     public record BlockData(BlockPos relativePos, BlockState state) {
 
         public static final Codec<BlockData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -121,7 +114,7 @@ public record StaticRocketSegment(UUID segmentId, Set<BlockData> blocks, Map<UUI
 
             var facing = state.getValue(BlockStateProperties.FACING);
             var otherSide = Direction.getNearest(oppositeSide.subtract(relativePos), facing.getOpposite());
-            // Older craft may have a coupling whose default facing differs from the scanned connection.
+            // Couplings connect any touching segments, so the placed block can face across the actual connection.
             if (facing.getAxis() != otherSide.getAxis()) facing = otherSide.getAxis().getPositive();
             // Facing points toward the north model plate. Keep the plate opposite the other segment.
             var ownSide = otherSide.getOpposite();

@@ -68,6 +68,11 @@ public class AssemblyBlock extends Block implements PlacementPreview {
         if (footprint().part != null) builder.add(footprint().part);
     }
 
+    public int cellCount() {
+
+        return footprint().offsets.size();
+    }
+
     public BlockPos origin(BlockPos pos, BlockState state) {
 
         var shape = footprint();

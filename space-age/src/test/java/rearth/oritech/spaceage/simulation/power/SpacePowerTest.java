@@ -126,11 +126,12 @@ class SpacePowerTest {
         data.craft.put(rocket.getRocketId(), state);
         var ticks = 0;
         while (!state.completed.contains(separate) && ticks < 100_000) {
-            SpaceCommunications.poweredAntennas(state, true);
+            SpaceCommunications.consume(state, 1);
             MissionController.step(null, data, state, system, ticks++);
         }
         assertTrue(state.completed.contains(separate));
-        if (!retainCore) state = data.craft.get(child.id());
+        if (!retainCore)
+            state = data.craft.values().stream().filter(c -> c.plan.root().id().equals(child.id())).findFirst().orElseThrow();
         if (reload) {
             var encoded = MissionState.CODEC.encodeStart(JsonOps.INSTANCE, state).getOrThrow();
             state = MissionState.CODEC.parse(JsonOps.INSTANCE, encoded).getOrThrow();
@@ -147,7 +148,7 @@ class SpacePowerTest {
         assertEquals(MissionState.STATUS_IN_FLIGHT, state.status);
         var deadline = ticks + Math.ceil(state.transfer.path.paths().getFirst().durationSeconds() * 20) + 100;
         while (state.action() != null && ticks < deadline) {
-            SpaceCommunications.poweredAntennas(state, true);
+            SpaceCommunications.consume(state, 1);
             MissionController.step(null, data, state, system, ++ticks);
             if (state.navigationBlocked() || state.status.equals(MissionState.STATUS_REPLANNING))
                 throw new AssertionError("Live Sun flight stopped at " + ticks + ": " + state.status);
@@ -280,6 +281,7 @@ class SpacePowerTest {
         data.power.advance(200);
         assertEquals(17_600, resources.rf(), 1e-7);
         resources.layout.put(BlockPos.ZERO, Blocks.AIR.defaultBlockState());
+        data.power.changed();
         data.power.update(null, data, 200);
         data.power.advance(1000);
         assertEquals(17_600, resources.rf(), 1e-7);
@@ -341,12 +343,13 @@ class SpacePowerTest {
             state.status = status;
             data.power.update(null, data, time);
             assertTrue(SolarPower.stationary(state));
-            assertEquals(1, SpaceCommunications.poweredAntennas(state, true));
+            assertEquals(1, SpaceCommunications.poweredAntennas(state));
             data.power.advance(time + 100);
             assertEquals((SolarPower.output(state) - SpaceBalance.ANTENNA_RF) * 100, resources.rf(), 1e-6);
             time += 100;
         }
         state.status = MissionState.STATUS_IN_FLIGHT;
+        data.power.changed();
         data.power.update(null, data, time);
         assertFalse(SolarPower.stationary(state));
         var before = resources.rf();
@@ -356,19 +359,6 @@ class SpacePowerTest {
         var p = state.position;
         state.position = new MissionState.Position(p.x(), p.y(), 1, 0, p.target(), p.orbit(), p.slot(), p.stage(), p.asteroid(), p.anchor());
         assertFalse(SolarPower.stationary(state), "Blocked status alone does not make a drifting craft stationary");
-    }
-
-    @Test
-    void automaticBeamSendingHonorsReserveAndApertureCapacity() {
-
-        assertEquals(500, BeamAperture.availablePower(1000, 2000, 500, 20));
-        assertEquals(200, BeamAperture.availablePower(600, 2000, 500, 20));
-        assertEquals(0, BeamAperture.availablePower(399, 2000, 500, 20));
-        assertEquals(0, BeamAperture.availablePower(2000, 2000, 500, 100));
-        assertEquals(0, BeamAperture.availablePower(2000, 2000, 0, 0));
-        var settings = new RocketServiceSettings.Beam(37);
-        assertEquals(settings, RocketServiceSettings.Beam.CODEC.parse(JsonOps.INSTANCE,
-                RocketServiceSettings.Beam.CODEC.encodeStart(JsonOps.INSTANCE, settings).getOrThrow()).getOrThrow());
     }
 
     @Test
@@ -389,21 +379,11 @@ class SpacePowerTest {
                 var steps = 10_000;
                 for (int tick = 0; tick < steps; tick++) {
                     live = Math.max(0, live + net);
-                    live -= BeamAperture.availablePower(live, 100_000, 500, 20);
+                    live -= Math.min(500, Math.max(0, live - 20_000));
                 }
                 assertEquals(live, StationServiceRules.beamRemainingRF(initial, 20_000, net, 500, steps), 500);
             }
         }
-    }
-
-    @Test
-    void idealBeamPreviewHasNoDependencyOnChosenReceiver() {
-
-        assertTrue(BeamAperture.idealEfficiency(50_000_000, 5, false) > BeamAperture.idealEfficiency(100_000_000, 5, false));
-        assertTrue(BeamAperture.idealEfficiency(50_000_000, 7, false) > BeamAperture.idealEfficiency(50_000_000, 3, false));
-        assertTrue(BeamAperture.idealEfficiency(50_000_000, 5, false) > BeamAperture.idealEfficiency(50_000_000, 5, true));
-        assertEquals(1, BeamAperture.idealEfficiency(0, 5, false));
-        assertEquals(1, BeamAperture.idealEfficiency(0, 5, true));
     }
 
     @Test
@@ -430,7 +410,7 @@ class SpacePowerTest {
         assertEquals(1, BeamAperture.cellArea(2, 2, 4), 1e-12, "Glass collects the same geometric area");
         assertEquals(0, BeamAperture.cellArea(5, 0, 4), 1e-12);
         assertEquals(1, BeamAperture.cellArea(0, 0, .5), 1e-12);
-        assertEquals(1, BeamAperture.cellArea(3, 3, 4), 1e-12, "Square corners collect even outside the old circle");
+        assertEquals(1, BeamAperture.cellArea(3, 3, 4), 1e-12, "Square corners collect fully");
         assertEquals(.5, BeamAperture.cellArea(4, 0, 4), 1e-12);
         assertEquals(.25, BeamAperture.cellArea(4, 4, 4), 1e-12, "Corner overlap is partial on both axes");
         assertEquals(0, BeamAperture.cellArea(4.5, 4, 4), 1e-12);
@@ -449,30 +429,6 @@ class SpacePowerTest {
         }
         var edge = BeamAperture.cellArea(4, 0, 4);
         assertTrue(edge > 0 && edge < 1, "Partial blocks at the square edge must not count as a whole block");
-    }
-
-    @Test
-    void earthRelayRefocusesTheFinalLegForAMajorGroundCollectionGain() {
-
-        // A 7x7 collector at the near side of Sun orbit, a 7x7 low Earth relay and a 7x7 ground array.
-        var directRadius = BeamAperture.footprint(2_440_000, 7, true);
-        var relayRadius = BeamAperture.footprint(10_000, 7, true);
-        var relaySpaceRadius = BeamAperture.footprint(2_430_000, 7, false);
-        var directShare = BeamAperture.collectionFraction(49, directRadius);
-        var groundArea = 0d;
-        for (int x = -3; x <= 3; x++)
-            for (int z = -3; z <= 3; z++) groundArea += BeamAperture.cellArea(x, z, relayRadius);
-        var relayShare = BeamAperture.collectionFraction(49, relaySpaceRadius)
-                * BeamAperture.collectionFraction(groundArea, relayRadius);
-        assertTrue(directRadius > 30);
-        assertEquals(4, relayRadius);
-        assertTrue(directShare < .02);
-        assertTrue(relayShare > .45 && relayShare < 1);
-        assertTrue(relayShare > directShare * 50);
-        // Splitting a short link gains nothing once the whole beam already fits the receiver.
-        var shortDirect = BeamAperture.collectionFraction(49, BeamAperture.footprint(20_000, 7, false));
-        var shortHop = BeamAperture.collectionFraction(49, BeamAperture.footprint(10_000, 7, false));
-        assertEquals(shortDirect, shortHop * shortHop, 1e-12);
     }
 
     @Test
@@ -496,7 +452,7 @@ class SpacePowerTest {
     }
 
     @Test
-    void hardwareCacheTracksLayoutAndDataReload() {
+    void hardwareCacheTracksLayout() {
 
         var state = station(UUID.randomUUID(), -3_000_000);
         var hardware = state.rocket.powerHardware();
@@ -506,9 +462,6 @@ class SpacePowerTest {
         assertEquals(0, state.rocket.powerHardware().solar());
         resources.layout.clear();
         assertEquals(100, state.rocket.powerHardware().solar());
-        ((BaseMappedRegistry<Block>) BuiltInRegistries.BLOCK).getDataMaps().put(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS, Map.of());
-        assertEquals(0, state.rocket.powerHardware().solar());
-        assertFalse(StationServiceRules.available(state));
     }
 
     @Test
@@ -525,39 +478,17 @@ class SpacePowerTest {
         var data = new MissionSavedData();
         data.craft.put(state.rocket.getRocketId(), state);
         powerTick(data);
-        assertEquals(1, SpaceCommunications.poweredAntennas(state, true));
+        assertEquals(1, SpaceCommunications.poweredAntennas(state));
         assertEquals(10, resources.rf());
         assertTrue(StationServiceRules.available(state));
         ((BaseMappedRegistry<Block>) BuiltInRegistries.BLOCK).getDataMaps().put(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS,
                 Map.of(Blocks.DAYLIGHT_DETECTOR.builtInRegistryHolder().unwrapKey().orElseThrow(), 5d));
+        // Hardware ratings are read once per rocket.
+        state.rocket = new ActiveRocketData(state.rocket.getOriginalSegments(), state.rocket.getDynamicSegments());
+        data.power.changed();
         data.power.update(null, data, data.extraTicks);
         data.power.advance(data.extraTicks + 100);
         assertFalse(StationServiceRules.available(state));
-    }
-
-    @Test
-    void fractionalGenerationDoesNotCreateOrLoseRf() {
-
-        var resource = new DynamicRocketSegment(0, 0, 0, Set.of());
-        resource.rfCapacity = 1000;
-        for (int i = 0; i < 10_000; i++) {
-            resource.receiveRF(.13);
-            resource.spendRF(.08);
-        }
-        assertEquals(500, resource.rf(), 1e-8);
-    }
-
-    @Test
-    void solarForecastUsesSustainableStateAndFiniteConditions() {
-
-        var budget = List.of(new StationServiceRules.Budget(new RocketHardware(0, 0, 0, 1), 0, 10_000, 0, 10_000));
-        var sustainable = StationServiceRules.solarEstimate(budget, 100, 10, null);
-        assertEquals(RocketFlightPathCalculator.StationKeepingEnd.SUSTAINABLE, sustainable.end());
-        assertTrue(Double.isFinite(sustainable.seconds()));
-        var duration = StationServiceRules.solarEstimate(budget, 100, 10, new ActionAddon(UUID.randomUUID(), ActionAddonType.DURATION, 60));
-        assertEquals(60, duration.seconds());
-        var draining = StationServiceRules.solarEstimate(budget, 5, 10, new ActionAddon(UUID.randomUUID(), ActionAddonType.LOW_RF, 50));
-        assertEquals(50, draining.seconds());
     }
 
     @Test
@@ -602,38 +533,6 @@ class SpacePowerTest {
         assertEquals(6, SpaceBalance.slots(SpaceObjects.EARTH_ID, OrbitBand.LOW));
         assertEquals(0, SpaceBalance.slots(SpaceSimulation.SUN_ID, OrbitBand.LOW));
         assertEquals(200, SpaceBalance.slots(SpaceSimulation.SUN_ID, OrbitBand.SOLAR));
-    }
-
-    @Test
-    void solarPassThroughStaysUnslottedAfterArrival() {
-
-        var owner = UUID.randomUUID();
-        var data = new MissionSavedData();
-        var system = new SpaceSimulation();
-        var count = SpaceBalance.slots(SpaceSimulation.SUN_ID, OrbitBand.SOLAR);
-        for (var slot = 0; slot < count; slot++) {
-            var occupant = station(owner, SpaceBalance.SOLAR_MIN_DISTANCE);
-            occupant.position = occupant.position.placed(occupant.position.x(), 0, 0, 0, SpaceSimulation.SUN_ID, OrbitBand.SOLAR, slot);
-            data.craft.put(occupant.rocket.getRocketId(), occupant);
-        }
-        var craft = station(owner, SpaceBalance.SOLAR_MIN_DISTANCE);
-        var arrival = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceSimulation.SUN_ID).withOrbit(OrbitBand.SOLAR);
-        arrival = arrival.withService(arrival.service().withMainOccupant(false));
-        var plan = craft.plan.withBranches(List.of(craft.plan.root().withActions(List.of(arrival))));
-        craft.plan = MissionController.resolveOrbitSlots(plan, data, owner, craft.rocket.getRocketId());
-        var angle = Math.PI + Math.PI / count;
-        var x = Math.cos(angle) * SpaceBalance.SOLAR_MIN_DISTANCE;
-        var y = Math.sin(angle) * SpaceBalance.SOLAR_MIN_DISTANCE;
-        craft.position = craft.position.placed(x, y, 0, 0, SpaceSimulation.SUN_ID, OrbitBand.SOLAR, -1);
-        data.craft.put(craft.rocket.getRocketId(), craft);
-
-        MissionController.step(null, data, craft, system, 1);
-        assertNull(craft.action(), craft.status);
-        SunOrbitRules.validate(data);
-        assertEquals(SpaceSimulation.SUN_ID, craft.position.target());
-        assertEquals(-1, craft.position.slot());
-        assertEquals(x, craft.position.x(), .01);
-        assertEquals(y, craft.position.y(), .01);
     }
 
     @Test

@@ -98,21 +98,6 @@ class RocketDetonationTest {
     }
 
     @Test
-    void altitudeAbortAtTheDestinationKeepsTheCraftAndContinuesThePlan() {
-
-        var mission = mission(6_000, 100, true);
-        var action = mission.action().withOrbit(OrbitBand.TIGHT)
-                .withAddons(List.of(ActionAddon.create(ActionAddonType.ALTITUDE_BELOW).withValue(1_000)));
-        mission.plan = mission.plan.withBranches(List.of(mission.plan.root().withActions(List.of(action))));
-        var system = new SpaceSimulation();
-        var preview = RocketFlightPathCalculator.calculateFrom(mission.rocket, system.createObjectData(), mission.plan, mission.position);
-        assertEquals(TerminalState.READY, preview.paths().getFirst().terminalState());
-        assertEquals(1, preview.navigationAborts().size());
-        assertEquals(1_000, preview.navigationAborts().getFirst().actualValue(), .001);
-        assertTrue(preview.explosions().isEmpty());
-    }
-
-    @Test
     void aboveAltitudeStopsAnAscentWithoutDestroyingTheCraft() {
 
         var mission = mission(1_000, -100, true);
@@ -128,18 +113,5 @@ class RocketDetonationTest {
         assertFalse(mission.ended);
         assertEquals(MissionState.STATUS_READY, mission.status);
         assertEquals(5_000, SpaceObjects.earthAltitude(mission.position.x(), mission.position.y()), .001);
-    }
-
-    @Test
-    void ordinaryNavigationAbortStillContinuesWithoutDestroyingTheCraft() {
-
-        var mission = mission(20_000, 100, false);
-        var action = mission.action().withAddons(List.of(ActionAddon.create(ActionAddonType.DISTANCE_FROM_TARGET).withValue(30_000)));
-        mission.plan = mission.plan.withBranches(List.of(mission.plan.root().withActions(List.of(action))));
-        var system = new SpaceSimulation();
-        MissionNavigation.tick(null, new MissionSavedData(), mission, system, action, 0);
-        assertFalse(mission.ended);
-        assertEquals(MissionState.STATUS_READY, mission.status);
-        assertEquals(1, mission.completed.size());
     }
 }

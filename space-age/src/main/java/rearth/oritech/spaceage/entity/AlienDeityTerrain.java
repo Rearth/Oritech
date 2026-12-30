@@ -31,6 +31,12 @@ final class AlienDeityTerrain {
         resetGemTimer();
     }
 
+    private static void sparkle(ServerLevel world, Vec3 point) {
+
+        world.sendParticles(new DustParticleOptions(0x71FFF4, 1.1f), point.x, point.y, point.z, 22, .3, .3, .3, .03);
+        world.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 12, .2, .2, .2, .045);
+    }
+
     private void resetGemTimer() {
 
         steps = mob.getRandom().nextIntBetweenInclusive(300, 600);
@@ -68,7 +74,8 @@ final class AlienDeityTerrain {
         for (var check : BlockPos.betweenClosed(pos.offset(-5, -5, -5), pos.offset(5, 5, 5))) {
             if (world.hasChunkAt(check) && world.getBlockState(check).is(gems) && ++nearby >= 4) return false;
         }
-        if (!world.setBlockAndUpdate(pos, gems.defaultBlockState().setValue(AmethystClusterBlock.FACING, face))) return false;
+        if (!world.setBlockAndUpdate(pos, gems.defaultBlockState().setValue(AmethystClusterBlock.FACING, face)))
+            return false;
         sparkle(world, pos.getCenter());
         return true;
     }
@@ -144,11 +151,5 @@ final class AlienDeityTerrain {
         var ripe = corn.getStateForAge(corn.getMaxAge()).setValue(CornCropBlock.ROTATION, state.getValue(CornCropBlock.ROTATION));
         corn.placeStalk(world, target, ripe);
         return true;
-    }
-
-    private static void sparkle(ServerLevel world, Vec3 point) {
-
-        world.sendParticles(new DustParticleOptions(0x71FFF4, 1.1f), point.x, point.y, point.z, 22, .3, .3, .3, .03);
-        world.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 12, .2, .2, .2, .045);
     }
 }

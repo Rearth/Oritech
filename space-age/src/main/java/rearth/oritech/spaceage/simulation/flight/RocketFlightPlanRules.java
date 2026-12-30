@@ -460,6 +460,11 @@ public final class RocketFlightPlanRules {
             return code.startsWith("navigation_") ? Component.translatable("screen.oritech_space_age.blocked." + code.substring("navigation_".length()))
                     : Component.translatable("screen.oritech_space_age.validation." + code, required, available);
         }
+
+        public List<? extends Component> lines() {
+
+            return failure != null ? failure.lines() : List.of(description());
+        }
     }
 
     public record Validation(SpaceSimulation.FlightPlan plan, List<Issue> issues) {

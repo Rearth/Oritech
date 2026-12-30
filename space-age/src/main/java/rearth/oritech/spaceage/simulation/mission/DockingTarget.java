@@ -28,7 +28,7 @@ public record DockingTarget(UUID id, String name, ActiveRocketData rocket, Missi
             UUIDUtil.STRING_CODEC.listOf().fieldOf("visitors").forGetter(DockingTarget::visitors),
             DockingLink.CODEC.listOf().fieldOf("links").forGetter(DockingTarget::links),
             Codec.DOUBLE.fieldOf("visitor_mass").forGetter(DockingTarget::visitorMass),
-            SpacePowerHardware.CODEC.optionalFieldOf("power", new SpacePowerHardware(0, 0, 0, 0)).forGetter(DockingTarget::power)
+            SpacePowerHardware.CODEC.fieldOf("power").forGetter(DockingTarget::power)
     ).apply(i, DockingTarget::new));
 
     public DockingTarget {

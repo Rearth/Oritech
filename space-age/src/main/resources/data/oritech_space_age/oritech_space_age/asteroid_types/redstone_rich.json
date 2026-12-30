@@ -6,7 +6,11 @@
   "materials": [
     {
       "block": "oritech_space_age:superdense_redstone_ore",
-      "weight": 80
+      "weight": 65
+    },
+    {
+      "block": "oritech_space_age:superdense_copper_ore",
+      "weight": 15
     },
     {
       "block": "minecraft:deepslate",

@@ -45,7 +45,6 @@ public final class SpaceAgeBlockEntities {
                     SpaceAgeBlocks.ION_BOOSTER_ROCKET.get(), SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get(), SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get()));
 
 
-
     public static final Supplier<BlockEntityType<RocketAssemblerBlockEntity>> ROCKET_ASSEMBLER =
             BLOCK_ENTITY_TYPES.register("rocket_assembler", () -> new BlockEntityType<>(
                     RocketAssemblerBlockEntity::new,

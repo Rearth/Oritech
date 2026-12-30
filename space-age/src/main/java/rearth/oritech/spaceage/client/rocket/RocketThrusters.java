@@ -16,6 +16,7 @@ import rearth.oritech.spaceage.simulation.mission.MissionState;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.RocketFlight;
 import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
+import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +30,12 @@ public final class RocketThrusters {
     private static final Identifier CHEMICAL = OritechSpaceAge.id("textures/effect/thruster_chemical_strip.png");
     private static final Identifier EXOTIC = OritechSpaceAge.id("textures/effect/thruster_exotic_strip.png");
     private static final Identifier ION = OritechSpaceAge.id("textures/effect/thruster_ion_strip.png");
+
+    // Blocks above the landing site where the streak is gone, and the distance over which it fades before that.
+    private static final double STREAK_END_HEIGHT = 100;
+    private static final double STREAK_FADE_BLOCKS = 100;
+    // Slightly above the streak's end, so the canopy opens through the last flames.
+    private static final double PARACHUTE_HEIGHT = 130;
 
     private RocketThrusters() {
     }
@@ -58,7 +65,7 @@ public final class RocketThrusters {
 
     public static boolean visible(RocketFlight flight, double time) {
 
-        return flight != null && flight.canReachOrbit() && time >= flight.launchTick() && !flight.isInSpace(time)
+        return flight != null && time >= flight.launchTick() && !flight.isInSpace(time)
                 && (flight.impactTick() < 0 || time < flight.impactTick())
                 && (flight.takeoffCollisionTick() < 0 || time < flight.takeoffCollisionTick());
     }
@@ -66,6 +73,26 @@ public final class RocketThrusters {
     public static boolean crashing(RocketFlight flight, double time) {
 
         return flight.reentryTick() >= 0 && time >= flight.reentryTick() && flight.impactSpeedMetersPerSecond() > 12;
+    }
+
+    public static boolean parachuteOpen(RocketFlight flight, double time) {
+
+        return flight.reentryTick() >= 0 && time >= flight.reentryTick() && !crashing(flight, time)
+                && RocketSimulationController.getRocketPosition(flight, time).y - flight.impactPosition().getY() <= PARACHUTE_HEIGHT;
+    }
+
+    /**
+     * Plasma strength from 0 to 1. Controlled landings cool off shortly before touchdown, crashes burn until impact.
+     */
+    public static double reentryHeat(RocketFlight flight, double time) {
+
+        if (flight.reentryTick() < 0 || time < flight.reentryTick() || time >= flight.impactTick()) return 0;
+        var duration = Math.max(1, flight.impactTick() - flight.reentryTick());
+        var height = Math.max(1, flight.orbitPosition().getY() - flight.impactPosition().getY());
+        var fallen = RocketSimulationController.descentProgress((time - flight.reentryTick()) / duration,
+                height, duration / 20.0, flight.impactSpeedMetersPerSecond());
+        var fadeIn = Math.min(1, (time - flight.reentryTick()) / 8);
+        return fadeIn * (crashing(flight, time) ? 1 - .5 * fallen : Math.clamp((height * (1 - fallen) - STREAK_END_HEIGHT) / STREAK_FADE_BLOCKS, 0, 1));
     }
 
     public static boolean firing(Nozzle nozzle, RocketFlight flight, double time) {

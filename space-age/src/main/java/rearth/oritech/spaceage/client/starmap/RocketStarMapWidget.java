@@ -181,7 +181,8 @@ public final class RocketStarMapWidget extends UIComponent {
 
     public static Component objectName(SpaceSimulation.SpaceObjectData object) {
 
-        if (object.strange()) return Component.literal("XzMxQrrVn").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.LIGHT_PURPLE);
+        if (object.strange())
+            return Component.literal("XzMxQrrVn").withStyle(ChatFormatting.OBFUSCATED, ChatFormatting.LIGHT_PURPLE);
 
         if (object.type() == SpaceObjects.ObjectType.WAYPOINT)
             return Component.translatable("screen.oritech_space_age.waypoint", Math.round(object.x()), Math.round(object.y()));
@@ -530,7 +531,7 @@ public final class RocketStarMapWidget extends UIComponent {
         }
         for (var band : List.of(SpaceSimulation.OrbitBand.LOW, SpaceSimulation.OrbitBand.HIGH)) {
             var count = SpaceBalance.slots(band);
-            var covered = coverageNodes.stream().filter(n -> n.orbit() == band && n.relay() && n.slot() >= 0 && n.antennas() > 0)
+            var covered = coverageNodes.stream().filter(n -> n.orbit() == band && !n.ground() && n.slot() >= 0 && n.antennas() > 0)
                     .map(SpaceCommunications.Node::slot).collect(Collectors.toSet());
             for (int slot = 0; slot < count; slot++)
                 for (int part = 0; part < 8; part++) {

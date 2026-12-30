@@ -21,7 +21,6 @@ import java.util.Collection;
 @EventBusSubscriber(modid = OritechSpaceAge.MOD_ID, value = Dist.CLIENT)
 public final class SpaceAgeClientRecipes {
 
-    public static int revision;
     private static RecipeMap recipes = RecipeMap.EMPTY;
 
     private SpaceAgeClientRecipes() {
@@ -31,14 +30,12 @@ public final class SpaceAgeClientRecipes {
     public static void received(RecipesReceivedEvent event) {
 
         recipes = event.getRecipeMap();
-        revision++;
     }
 
     @SubscribeEvent
     public static void logout(ClientPlayerNetworkEvent.LoggingOut event) {
 
         recipes = RecipeMap.EMPTY;
-        revision++;
     }
 
     public static Collection<RecipeHolder<VacuumRecipe>> vacuum() {

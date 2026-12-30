@@ -102,11 +102,6 @@ public final class BeamAperture {
         return List.copyOf(result);
     }
 
-    public static double availablePower(double stored, double capacity, double throughput, int reservePercent) {
-
-        return Math.min(throughput, Math.max(0, stored - capacity * reservePercent / 100d));
-    }
-
     /**
      * Fixed reference collecting area, never dependent on the chosen receiver's installed hardware.
      */

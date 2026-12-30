@@ -10,13 +10,13 @@ import rearth.oritech.spaceage.recipe.VacuumRecipe;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.mission.MissionJourney.Leg;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
+import rearth.oritech.spaceage.simulation.flight.FlightMotion;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.FlightPath;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.power.SpacePowerService;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
-import rearth.oritech.spaceage.simulation.survey.SpaceCommunications;
 import rearth.oritech.spaceage.simulation.survey.SurveyKnowledge;
 
 import java.util.ArrayList;
@@ -35,6 +35,7 @@ public final class MissionState {
 
     public static final String STATUS_READY = "status.oritech_space_age.ready";
     public static final String STATUS_COMPLETE = "status.oritech_space_age.mission_complete";
+    public static final String STATUS_EARTH_SCAN_QUEUED = "status.oritech_space_age.earth_scan_queued";
     public static final String STATUS_SCAN_WAITING = "status.oritech_space_age.scan_waiting";
     public static final String STATUS_SCANNING = "status.oritech_space_age.scanning";
     public static final String STATUS_INFORMATION_DELIVERED = "status.oritech_space_age.information_delivered";
@@ -69,14 +70,15 @@ public final class MissionState {
             SpaceSimulation.FlightPlan.CODEC.fieldOf("plan").forGetter(m -> m.plan),
             Position.CODEC.fieldOf("position").forGetter(m -> m.position),
             SurveyKnowledge.CODEC.fieldOf("knowledge").forGetter(m -> m.knowledge),
-            Codec.LONG.fieldOf("action_ticks").forGetter(m -> m.serviceTicks),
+            Codec.LONG.fieldOf("action_ticks").forGetter(MissionState::serviceTime),
             Codec.STRING.fieldOf("status").forGetter(m -> m.status),
             ActiveTransfer.CODEC.optionalFieldOf("transfer").forGetter(m -> Optional.ofNullable(m.transfer)),
             BlockPos.CODEC.fieldOf("launch").forGetter(m -> m.launch),
             SpaceSimulation.FlightPlanAction.CODEC.listOf().fieldOf("completed").forGetter(m -> m.completed),
             Codec.LONG.fieldOf("position_revision").forGetter(m -> m.positionRevision),
             Codec.INT.fieldOf("service_progress").forGetter(m -> m.serviceProgress),
-            Leg.CODEC.listOf().optionalFieldOf("journey_history", List.of()).forGetter(m -> m.journeyHistory)
+            Leg.CODEC.listOf().fieldOf("journey_history").forGetter(m -> m.journeyHistory),
+            Codec.LONG.fieldOf("pending_motion").forGetter(MissionState::pendingMotion)
     ).apply(i, MissionState::new));
     public final UUID owner;
     public final SurveyKnowledge knowledge;
@@ -90,15 +92,22 @@ public final class MissionState {
     public long positionRevision;
     public int serviceProgress;
     public String status;
-    public String route = "communication.oritech_space_age.no_route";
+    // Only used without a schedule. Live craft ask the radio network instead.
     public boolean connected;
-    public SpaceCommunications.Connection communication = new SpaceCommunications.Connection(false, 0, 0,
-            "communication.oritech_space_age.no_ground");
     public boolean ended;
     // Beam arming and the latest solved power budget; recalculated by SpacePowerService.
     public UUID powerAction;
     public double powerReadyAt;
     public SpacePowerService.Report powerReport = SpacePowerService.Report.EMPTY;
+    // Owned by MissionSchedule. Craft without one are stepped directly.
+    MissionSchedule schedule;
+    long nextStep = Long.MAX_VALUE;
+    long lastStep;
+    long savedMotion;
+    // The action clock keeps running while the craft sleeps.
+    boolean timingService;
+    int poweredAntennas;
+    private long powerChangedAt;
     private long serviceTicks;
     private SpaceSimulation.FlightPlan journeyPlan;
     private long journeyRevision = -1;
@@ -107,8 +116,9 @@ public final class MissionState {
     private MissionState(UUID owner, ActiveRocketData rocket, SpaceSimulation.FlightPlan plan, Position position,
                          SurveyKnowledge knowledge, long ticks, String status,
                          Optional<ActiveTransfer> transfer, BlockPos launch, List<SpaceSimulation.FlightPlanAction> completed,
-                         long positionRevision, int serviceProgress, List<Leg> journeyHistory) {
+                         long positionRevision, int serviceProgress, List<Leg> journeyHistory, long savedMotion) {
 
+        this.savedMotion = savedMotion;
         this.positionRevision = positionRevision;
         this.serviceProgress = serviceProgress;
         this.owner = owner;
@@ -130,7 +140,7 @@ public final class MissionState {
                         Position position, SurveyKnowledge knowledge, BlockPos launch) {
 
         this(owner, rocket, plan, position, knowledge, 0, STATUS_READY,
-                Optional.empty(), launch, List.of(), 0, 0, List.of());
+                Optional.empty(), launch, List.of(), 0, 0, List.of(), 0);
     }
 
     public static boolean isRecovered(String status) {
@@ -168,16 +178,29 @@ public final class MissionState {
         if (ended) return MissionForecast.Navigation.EMPTY.flight();
         if (!plan.equals(journeyPlan) || journeyRevision != positionRevision) {
             journeyPreview = RocketFlightPathCalculator.calculateFrom(rocket, system.knownObjects(knowledge), plan, position,
-                    recipes, RocketDocking.targets(missions, owner));
+                    recipes, RocketDocking.targetsForPlan(missions, this));
             journeyPlan = plan;
             journeyRevision = positionRevision;
         }
         return journeyPreview;
     }
 
+    private long serviceTime() {
+
+        return serviceTicks + (timingService ? schedule.now - lastStep : 0);
+    }
+
+    void beginStep(long tick) {
+
+        // The action itself counts the last tick.
+        if (timingService) serviceTicks += Math.max(0, tick - lastStep - 1);
+        timingService = false;
+        lastStep = tick;
+    }
+
     public long actionTicks() {
 
-        return transfer == null ? serviceTicks : transfer.ticks;
+        return transfer == null ? serviceTime() : transfer.ticks;
     }
 
     public long advanceAction() {
@@ -188,6 +211,8 @@ public final class MissionState {
     void resetAction() {
 
         MissionJourney.remember(this);
+        timingService = false;
+        if (schedule != null) lastStep = schedule.now;
         serviceTicks = 0;
         serviceProgress = 0;
         transfer = null;
@@ -198,9 +223,15 @@ public final class MissionState {
         return plan.currentAction();
     }
 
+    public int stationaryAntennas() {
+
+        // A dirty network temporarily detaches its accounts while a batch of commands is applied.
+        return schedule == null ? -1 : poweredAntennas;
+    }
+
     public boolean canUpdateMission() {
 
-        return connected && !ended;
+        return !ended && (schedule == null ? connected : schedule.data.communications.connection(this).connected());
     }
 
     public boolean canDismiss() {
@@ -223,10 +254,57 @@ public final class MissionState {
         resetAction();
     }
 
+    // Up to four ticks can be waiting for the next movement batch when a save or poll arrives.
+    private long pendingMotion() {
+
+        if (schedule == null) return savedMotion;
+        if (ended || nextStep == Long.MAX_VALUE || navigationBlocked()) return 0;
+        if (transfer == null && position.vx() == 0 && position.vy() == 0) return 0;
+        return Math.min(MissionSchedule.INTERVAL - 1, Math.max(0, schedule.now - lastStep));
+    }
+
+    public long displayTicks() {
+
+        return actionTicks() + (transfer != null && status.equals(STATUS_IN_FLIGHT) ? pendingMotion() : 0);
+    }
+
+    public Position displayPosition() {
+
+        var pending = pendingMotion();
+        if (pending == 0) return position;
+
+        // Guided craft follow their path, everything else drifts.
+        if (transfer != null && status.equals(STATUS_IN_FLIGHT)) {
+            var path = transfer.rootPath();
+            if (path != null && !path.samples().isEmpty())
+                return FlightMotion.position(path.samples(), Math.min(path.durationSeconds(), displayTicks() / 20d), position);
+        }
+        var card = action();
+        if (card != null && (card.type() == SpaceSimulation.ActionType.NAVIGATE_TO || card.type() == SpaceSimulation.ActionType.MAINTAIN_POSITION
+                || card.type() == SpaceSimulation.ActionType.EXPLODE)) return position;
+        return position.placed(position.x() + position.vx() * pending / 20, position.y() + position.vy() * pending / 20,
+                position.vx(), position.vy(), position.target(), position.orbit(), position.slot());
+    }
+
     public Telemetry telemetry(long tick) {
 
-        return new Telemetry(copyRocket(rocket), plan, position, tick, status, List.copyOf(completed), actionTicks(),
+        return new Telemetry(copyRocket(rocket), plan, displayPosition(), tick, status, List.copyOf(completed), displayTicks(),
                 actionDurationTicks(), serviceProgress, powerReport, true);
+    }
+
+    public void reportPower(SpacePowerService.Report report) {
+
+        if (schedule != null && !report.equals(powerReport)) powerChangedAt = schedule.now;
+        powerReport = report;
+    }
+
+    public boolean needsTelemetry(long since) {
+
+        // Include the last update when a battery stops charging or discharging between polls.
+        if (lastStep >= since || powerChangedAt >= since || powerReport.net() != 0) return true;
+        var action = action();
+        return action != null && (action.type() == SpaceSimulation.ActionType.PROCESS || actionDurationTicks() > 0
+                || action.type() == SpaceSimulation.ActionType.BEAM_POWER && action.targetId().equals(SpaceObjects.EARTH_ID));
     }
 
     public Telemetry summary(long tick) {
@@ -236,19 +314,14 @@ public final class MissionState {
         rocket.getOriginalSegments().forEach((id, segment) -> {
             structures.put(id, new StaticRocketSegment(id, Set.of(), Map.of(), segment.staticWeight(), segment.engineCount(),
                     segment.initialRF(), segment.initialFuel(), segment.payloadEnergyJoules(), segment.planAnchor()));
-            var original = rocket.getDynamicSegments().get(id);
-            var summary = new DynamicRocketSegment(0, 0, original.currentFuelWeight, Set.of(), Map.of(), original.fuelCapacity, original.rfCapacity);
-            summary.setResources(original.fuel(), original.rf());
-            summary.strangeMatter = original.strangeMatter;
-            summary.initialStrangeMatter = original.initialStrangeMatter;
-            resources.put(id, summary);
+            resources.put(id, rocket.getDynamicSegments().get(id).copyResources());
         });
         var summaryRocket = new ActiveRocketData(rocket.getRocketId(), structures, resources, null);
         summaryRocket.copyLaunchFrom(rocket);
         // Fleet summaries omit the blocks used to choose the automatic model.
         summaryRocket.setModelChoice(rocket.spacecraftModel());
-        return new Telemetry(summaryRocket, plan, position, tick, status,
-                List.copyOf(completed), actionTicks(), actionDurationTicks(), serviceProgress, powerReport, false);
+        return new Telemetry(summaryRocket, plan, displayPosition(), tick, status,
+                List.copyOf(completed), displayTicks(), actionDurationTicks(), serviceProgress, powerReport, false);
     }
 
     private long actionDurationTicks() {
@@ -259,10 +332,9 @@ public final class MissionState {
             return action.addons().stream().filter(addon -> addon.type() == SpaceSimulation.ActionAddonType.DURATION)
                     .mapToLong(addon -> addon.value() * 20L).findFirst().orElse(0);
         if (action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION) return action.service().timeoutTicks();
-        if (action.type() != SpaceSimulation.ActionType.NAVIGATE_TO || transfer == null || transfer.path == null)
-            return 0;
-        return transfer.path.paths().stream().filter(item -> item.branchId().equals(plan.root().id())).findFirst()
-                .map(item -> Math.max(1L, Math.round(item.durationSeconds() * 20))).orElse(0L);
+        if (action.type() != SpaceSimulation.ActionType.NAVIGATE_TO || transfer == null) return 0;
+        var path = transfer.rootPath();
+        return path == null ? 0 : Math.max(1L, Math.round(path.durationSeconds() * 20));
     }
 
     public record Position(double x, double y, double vx, double vy, UUID target, SpaceSimulation.OrbitBand orbit,
@@ -277,8 +349,8 @@ public final class MissionState {
                 Codec.INT.fieldOf("slot").forGetter(Position::slot), Codec.INT.fieldOf("stage").forGetter(Position::stage),
                 UUIDUtil.STRING_CODEC.fieldOf("asteroid").forGetter(Position::asteroid),
                 SpaceSimulation.SegmentRef.CODEC.fieldOf("anchor").forGetter(Position::anchor),
-                Codec.DOUBLE.optionalFieldOf("headingX", 0.0).forGetter(Position::headingX),
-                Codec.DOUBLE.optionalFieldOf("headingY", 0.0).forGetter(Position::headingY)
+                Codec.DOUBLE.fieldOf("headingX").forGetter(Position::headingX),
+                Codec.DOUBLE.fieldOf("headingY").forGetter(Position::headingY)
         ).apply(i, Position::new));
 
         public Position(double x, double y, double vx, double vy, UUID target, SpaceSimulation.OrbitBand orbit,
@@ -295,9 +367,8 @@ public final class MissionState {
 
         public double headingAngle() {
 
-            // Older craft may only have a velocity until the next guidance update.
-            return headingX != 0 || headingY != 0 ? Math.atan2(headingY, headingX)
-                    : vx != 0 || vy != 0 ? Math.atan2(vy, vx) : -Math.PI / 2;
+            // A craft which never moved points away from Earth's surface.
+            return headingX == 0 && headingY == 0 ? -Math.PI / 2 : Math.atan2(headingY, headingX);
         }
 
         /**
@@ -327,11 +398,11 @@ public final class MissionState {
                 Position.CODEC.fieldOf("position").forGetter(Telemetry::position),
                 Codec.LONG.fieldOf("tick").forGetter(Telemetry::tick), Codec.STRING.fieldOf("status").forGetter(Telemetry::status),
                 SpaceSimulation.FlightPlanAction.CODEC.listOf().fieldOf("completed").forGetter(Telemetry::completed),
-                Codec.LONG.optionalFieldOf("action_ticks", 0L).forGetter(Telemetry::actionTicks),
-                Codec.LONG.optionalFieldOf("action_duration_ticks", 0L).forGetter(Telemetry::actionDurationTicks),
+                Codec.LONG.fieldOf("action_ticks").forGetter(Telemetry::actionTicks),
+                Codec.LONG.fieldOf("action_duration_ticks").forGetter(Telemetry::actionDurationTicks),
                 Codec.INT.fieldOf("service_progress").forGetter(Telemetry::serviceProgress),
-                SpacePowerService.Report.CODEC.optionalFieldOf("power", SpacePowerService.Report.EMPTY).forGetter(Telemetry::power),
-                Codec.BOOL.optionalFieldOf("full_layout", true).forGetter(Telemetry::fullLayout)
+                SpacePowerService.Report.CODEC.fieldOf("power").forGetter(Telemetry::power),
+                Codec.BOOL.fieldOf("full_layout").forGetter(Telemetry::fullLayout)
         ).apply(i, Telemetry::new));
 
         public Telemetry(ActiveRocketData rocket, SpaceSimulation.FlightPlan plan, Position position, long tick, String status,

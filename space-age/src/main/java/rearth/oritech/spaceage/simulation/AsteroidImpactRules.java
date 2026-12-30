@@ -6,8 +6,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Random;
-import java.util.UUID;
 
 /**
  * Shared, deliberately small balancing model for planner collision and landing predictions.
@@ -39,13 +37,6 @@ public final class AsteroidImpactRules {
                                                   double relativeSpeed, SpaceSimulation.SpaceObjectData attached,
                                                   SpaceSimulation.FlightPlanAction action, double explosiveEnergy) {
 
-        return predictArrival(rocketMass, target, relativeSpeed, attached, action, explosiveEnergy, action.id());
-    }
-
-    public static ImpactPrediction predictArrival(double rocketMass, SpaceSimulation.SpaceObjectData target,
-                                                  double relativeSpeed, SpaceSimulation.SpaceObjectData attached,
-                                                  SpaceSimulation.FlightPlanAction action, double explosiveEnergy, UUID impactorId) {
-
         var asteroidMass = attached == null ? 0 : attached.mass() * SpaceBalance.KILOGRAMS_PER_ASTEROID_MASS;
         var combinedMass = Math.max(1, rocketMass + asteroidMass);
         var kinetic = combinedMass * relativeSpeed * relativeSpeed * 0.5;
@@ -56,7 +47,7 @@ public final class AsteroidImpactRules {
         var landingZ = action.landingZ() + action.landingOffsetZ();
 
         if (target.type() == SpaceObjects.ObjectType.RESOURCE_BODY) {
-            var fragments = relativeSpeed > safeSpeed ? createResourceFragments(target, energy, action, impactorId) : List.<AsteroidFragment>of();
+            var fragments = relativeSpeed > safeSpeed ? createResourceFragments(target, energy) : List.<AsteroidFragment>of();
             return new ImpactPrediction(fragments.isEmpty() ? ArrivalOutcome.SAFE_APPROACH : ArrivalOutcome.ASTEROID_FRAGMENTATION,
                     relativeSpeed, kinetic, 0, fragments.isEmpty() ? FragmentationMode.NONE : FragmentationMode.CHIPPING,
                     fragments, 0, List.of(), landingX, landingZ, explosive, false);
@@ -71,7 +62,7 @@ public final class AsteroidImpactRules {
             if (!target.strange() && relativeSpeed > safeSpeed && energy >= minimumChipEnergy) {
                 var mode = energyPerKilogram >= SpaceBalance.ASTEROID_BREAKUP_ENERGY_PER_KILOGRAM
                         ? FragmentationMode.CATASTROPHIC : FragmentationMode.CHIPPING;
-                var fragments = createFragments(target, energy, energyPerKilogram, mode);
+                var fragments = createFragments(target, energyPerKilogram, mode);
                 var fragmentedMass = fragments.stream().mapToDouble(AsteroidFragment::mass).sum();
                 var remainingMass = mode == FragmentationMode.CATASTROPHIC ? 0
                         : (float) Math.max(0, target.mass() - fragmentedMass);
@@ -104,25 +95,16 @@ public final class AsteroidImpactRules {
                 .filter(material -> material.amount() > 0).toList();
     }
 
-    private static List<AsteroidFragment> createFragments(SpaceSimulation.SpaceObjectData target, double energy,
+    private static List<AsteroidFragment> createFragments(SpaceSimulation.SpaceObjectData target,
                                                           double energyPerKilogram, FragmentationMode mode) {
 
-        var fragmentedFraction = mode == FragmentationMode.CATASTROPHIC ? 1
-                : Math.min(0.2, energyPerKilogram / SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM);
+        var fragmentedFraction = mode == FragmentationMode.CATASTROPHIC ? 1 : chippedFraction(energyPerKilogram);
         var count = mode == FragmentationMode.CHIPPING
                 ? Mth.clamp(2 + (int) (fragmentedFraction / 0.075), 2, 4)
                 : Mth.clamp(4 + (int) (energyPerKilogram / 250_000), 4, 8);
-        var random = new Random(target.id().getMostSignificantBits() ^ target.id().getLeastSignificantBits()
-                ^ Double.doubleToLongBits(energy));
-        var weights = new double[count];
-        double totalWeight = 0;
-        for (int index = 0; index < count; index++) {
-            weights[index] = 0.04 + Math.pow(random.nextDouble(), mode == FragmentationMode.CHIPPING ? 3 : 2);
-            totalWeight += weights[index];
-        }
-        var fractions = new double[count];
-        for (int index = 0; index < count; index++)
-            fractions[index] = fragmentedFraction * weights[index] / totalWeight;
+        var weights = chunkWeights(count);
+        var totalWeight = Arrays.stream(weights).sum();
+        var fractions = Arrays.stream(weights).map(weight -> fragmentedFraction * weight / totalWeight).toArray();
 
         var materials = distributeMaterials(target.materials(), fractions);
         var sourceMass = DenseOres.mass(target.materials());
@@ -138,25 +120,39 @@ public final class AsteroidImpactRules {
         return List.copyOf(fragments);
     }
 
-    private static List<AsteroidFragment> createResourceFragments(SpaceSimulation.SpaceObjectData target, double energy,
-                                                                  SpaceSimulation.FlightPlanAction action, UUID impactorId) {
+    /**
+     * Cheap surface chips first, then slowly deeper excavation until the whole asteroid breaks.
+     */
+    private static double chippedFraction(double energyPerKilogram) {
 
-        // Each craft gets its own collision, while forecasts and reloaded execution agree.
-        var random = new Random(target.id().getMostSignificantBits() ^ action.id().getLeastSignificantBits()
-                ^ impactorId.getMostSignificantBits() ^ impactorId.getLeastSignificantBits() ^ Double.doubleToLongBits(energy));
-        var count = 1 + random.nextInt(3);
+        var easy = SpaceBalance.ASTEROID_EASY_CHIP_FRACTION;
+        var easyEnergy = easy * SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM;
+        if (energyPerKilogram <= easyEnergy) return energyPerKilogram / SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM;
+        var depth = Math.log(energyPerKilogram / easyEnergy)
+                / Math.log(SpaceBalance.ASTEROID_BREAKUP_ENERGY_PER_KILOGRAM / easyEnergy);
+        return Mth.lerp(Math.min(1, depth), easy, SpaceBalance.ASTEROID_MAX_CHIP_FRACTION);
+    }
+
+    private static double[] chunkWeights(int count) {
+
+        var weights = new double[count];
+        for (int index = 0; index < count; index++)
+            weights[index] = Math.pow(SpaceBalance.ASTEROID_FRAGMENT_SIZE_RATIO, index);
+        return weights;
+    }
+
+    private static List<AsteroidFragment> createResourceFragments(SpaceSimulation.SpaceObjectData target, double energy) {
+
         var composition = target.materials().stream().mapToDouble(SpaceObjects.AsteroidMaterial::amount).toArray();
         var averageDensity = DenseOres.mass(target.materials()) / Arrays.stream(composition).sum();
-        var totalBlocks = Math.max(count, (int) (energy / (SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM
-                * SpaceBalance.KILOGRAMS_PER_ASTEROID_MASS * averageDensity)));
-        var weights = new double[count];
-        for (int index = 0; index < count; index++) weights[index] = 0.1 + random.nextDouble();
-        var blocks = partition(totalBlocks - count, weights);
+        var totalBlocks = (int) Math.clamp(energy / (SpaceBalance.ASTEROID_CHIP_ENERGY_PER_KILOGRAM
+                * SpaceBalance.KILOGRAMS_PER_ASTEROID_MASS * averageDensity), 1, SpaceBalance.MAX_RESOURCE_BODY_BLOCKS);
+        // One chunk below 100 blocks, then one more for every tenfold increase.
+        var count = Math.max(1, (int) Math.log10(totalBlocks));
+        var blocks = partition(totalBlocks, chunkWeights(count));
         var fragments = new ArrayList<AsteroidFragment>();
         for (int index = 0; index < count; index++) {
-            // Every ejected chunk has at least one block and remains an ordinary finite asteroid.
-            var amount = blocks[index] + 1;
-            var resources = partition(amount, composition);
+            var resources = partition(blocks[index], composition);
             var materials = new ArrayList<SpaceObjects.AsteroidMaterial>();
             for (int resource = 0; resource < resources.length; resource++) {
                 if (resources[resource] > 0) materials.add(new SpaceObjects.AsteroidMaterial(

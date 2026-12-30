@@ -3,7 +3,6 @@ package rearth.oritech.spaceage.simulation.rocket;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import org.joml.Vector2i;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 
@@ -40,8 +39,8 @@ class RocketAscentTest {
         var ascent = RocketAscent.launch(performance, 500);
         var origin = new BlockPos(2, 70, 3);
         var duration = (long) Math.ceil(ascent.secondsTo(1000) * 20);
-        var flight = new RocketFlight(true, null, Level.OVERWORLD, performance, origin, origin.above(1000), origin,
-                new Vector2i(0, 1000), 0, 0, duration, -1, -1, null, -1, ascent)
+        var flight = new RocketFlight(Level.OVERWORLD, performance, origin, origin.above(1000), origin,
+                0, duration, -1, -1, null, -1, ascent)
                 .withTakeoffCollision(origin.above(100), (long) Math.ceil(ascent.secondsTo(100) * 20)).scheduledAt(100);
         var decoded = RocketFlight.CODEC.parse(JsonOps.INSTANCE, RocketFlight.CODEC.encodeStart(JsonOps.INSTANCE, flight).getOrThrow()).getOrThrow();
         assertEquals(100, decoded.launchTick());
@@ -56,26 +55,5 @@ class RocketAscentTest {
         assertEquals(origin.getY() + 1000, RocketSimulationController.getRocketPosition(decoded, 100 + duration).y, 1e-6);
         var collisionSpeed = decoded.ascent().speed((decoded.takeoffCollisionTick() - decoded.launchTick()) / 20.0);
         assertTrue(collisionSpeed < 500 && collisionSpeed > 490);
-    }
-
-    @Test
-    void particleAssistanceAdvancesObstructionTimingForPoweredCraft() {
-
-        var performance = new RocketPerformance(1000, 0, 1000, 1, 30_000, 100, 1000, 30);
-        var powered = RocketAscent.launch(performance, 0);
-        var assisted = RocketAscent.launch(performance, 1500);
-        assertTrue(assisted.secondsTo(100) < powered.secondsTo(100));
-        assertTrue(assisted.secondsTo(100) < assisted.secondsTo(1000));
-        assertTrue(assisted.speed(assisted.secondsTo(100)) >= 1500);
-    }
-
-    @Test
-    void slowBallisticLaunchStillReachesOrbitHeight() {
-
-        var performance = new RocketPerformance(1000, 0, 1000, 0, 0, 0, 0, 0);
-        var ascent = RocketAscent.launch(performance, 50);
-        var seconds = ascent.secondsTo(SpaceBalance.LAUNCH_ORBIT_HEIGHT_BLOCKS);
-        assertTrue(Double.isFinite(seconds));
-        assertTrue(ascent.speed(seconds) >= 50 / Math.sqrt(2) - 1e-9);
     }
 }

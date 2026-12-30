@@ -1,9 +1,7 @@
 package rearth.oritech.spaceage.simulation;
 
-import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
-import org.joml.Vector2f;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.simulation.SpaceObjects.DetectionState;
 import rearth.oritech.spaceage.simulation.SpaceObjects.ObjectType;
@@ -77,30 +75,5 @@ class SurveyBeltTest {
         assertEquals(DetectionState.SURVEYED, highlight.detectionState());
         assertEquals(region.surveyHalfAngle(), highlight.surveyHalfAngle());
         assertFalse(simulation.createObjectData().stream().anyMatch(object -> object.id().equals(region.id())));
-    }
-
-    @Test
-    void existingSavedRegionsAreNotRegeneratedFromNewDefinitions() {
-
-        var simulation = new SpaceSimulation();
-        var before = simulation.truth().stream().filter(object -> object.type() == ObjectType.ASTEROID).toList();
-        var json = SpaceSimulation.CODEC.encodeStart(JsonOps.INSTANCE, simulation).getOrThrow().getAsJsonObject();
-        var objects = json.getAsJsonArray("objects");
-        var iterator = objects.iterator();
-        while (iterator.hasNext()) {
-            var object = iterator.next().getAsJsonObject();
-            if (object.has("survey_half_angle") && object.get("survey_half_angle").getAsFloat() > 0) iterator.remove();
-        }
-        for (var i = 0; i < 72; i++) {
-            var angle = i * Math.PI * 2 / 72;
-            var region = new SpaceObjects.SimulatedObject(UUID.randomUUID(), ObjectType.SURVEY_REGION);
-            region.currentPosition = new Vector2f((float) (Math.cos(angle) * 6_500_000), (float) (Math.sin(angle) * 6_500_000));
-            region.radius = 310_000;
-            objects.add(SpaceObjects.SimulatedObject.CODEC.encodeStart(JsonOps.INSTANCE, region).getOrThrow());
-        }
-        var loaded = SpaceSimulation.CODEC.parse(JsonOps.INSTANCE, json).getOrThrow();
-        assertEquals(0, loaded.truth().stream().filter(SurveyRules::beltSegment).count());
-        assertEquals(before, loaded.truth().stream().filter(object -> object.type() == ObjectType.ASTEROID).toList());
-        assertEquals(72 + 6 + 10, loaded.truth().stream().filter(object -> object.type() == ObjectType.SURVEY_REGION).count());
     }
 }

@@ -14,7 +14,6 @@ import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.simulation.SpaceObjects.AsteroidMaterial;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -150,8 +149,7 @@ public final class AsteroidDeliveries extends SavedData {
 
             // The lowest point of a bent asteroid can be several blocks off center.
             var columns = AsteroidShape.columns(volume, volume, heightLimit);
-            var contact = columns.stream().filter(c -> c.bottom() == 0)
-                    .min(Comparator.comparingInt(c -> c.x() * c.x() + c.z() * c.z())).orElseThrow();
+            var contact = AsteroidShape.contact(columns);
             var origin = bottom.offset(-contact.x(), 0, -contact.z());
             var job = new Job(origin, volume, materials, materials, 0, 0, 0, heightLimit);
             job.columns = columns;

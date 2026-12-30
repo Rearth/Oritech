@@ -9,6 +9,7 @@ import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanBranch;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import rearth.oritech.spaceage.simulation.flight.ParachuteLanding;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.TerminalState;
@@ -87,15 +88,21 @@ final class FlightPlannerLabels {
         return state == TerminalState.DESTROYED ? ChatFormatting.GOLD : ChatFormatting.RED;
     }
 
-    static Component blockedTooltip(RocketFlightPathCalculator.FlightPath flight, UUID actionId,
+    static List<Component> blockedTooltip(RocketFlightPathCalculator.FlightPath flight, UUID actionId,
                                     RocketFlightPathCalculator.TerminalState state) {
 
         var processing = flight.processingEstimates().stream().filter(estimate -> estimate.actionId().equals(actionId)).findFirst().orElse(null);
         if (processing != null && !processing.issue().isEmpty())
-            return Component.translatable("status.oritech_space_age." + processing.issue()).withStyle(ChatFormatting.RED);
+            return List.of(Component.translatable("status.oritech_space_age." + processing.issue()).withStyle(ChatFormatting.RED));
         return flight.paths().stream().filter(path -> path.actionMoments().stream().anyMatch(moment -> moment.actionId().equals(actionId)))
-                .flatMap(path -> path.failure().stream()).findFirst().<Component>map(failure -> failure.description().withStyle(terminalStyle(state)))
-                .orElseGet(() -> blockedTooltip(state));
+                .findFirst()
+                .map(path -> blockedTooltip(path, state)).orElseGet(() -> List.of(blockedTooltip(state)));
+    }
+
+    static List<Component> blockedTooltip(RocketFlightPathCalculator.CraftPath path, RocketFlightPathCalculator.TerminalState state) {
+
+        return path.failure().map(failure -> failure.lines().stream().<Component>map(line -> line.withStyle(terminalStyle(state))).toList())
+                .orElseGet(() -> List.of(blockedTooltip(state)));
     }
 
     static RocketFlightPathCalculator.ScanEstimate scanEstimate(RocketFlightPathCalculator.FlightPath flight, UUID actionId) {
@@ -296,46 +303,67 @@ final class FlightPlannerLabels {
         if (result.parachutes() == 0) return List.of();
         var lines = new ArrayList<Component>();
         lines.add(Component.translatable("screen.oritech_space_age.parachute.stats", result.parachutes(),
-                String.format(Locale.ROOT, "%.0f", result.mass())));
+                SpaceUnits.mass(result.mass())));
         lines.add(Component.translatable("screen.oritech_space_age.parachute.braking", String.format(Locale.ROOT, "%.1f", result.deltaVReduction())));
         return lines;
     }
 
-    static List<Component> arrivalTooltip(AsteroidImpactRules.ImpactPrediction prediction) {
+    static List<Component> arrivalTooltip(AsteroidImpactRules.ImpactPrediction prediction, UUID targetId) {
 
         var lines = new ArrayList<Component>();
+        var outcomeColor = switch (prediction.outcome()) {
+            case SAFE_APPROACH -> ChatFormatting.GREEN;
+            case ROCKET_DESTRUCTION -> ChatFormatting.RED;
+            case ASTEROID_FRAGMENTATION, HEAVY_IMPACT -> ChatFormatting.GOLD;
+        };
         lines.add(Component.translatable("screen.oritech_space_age.arrival_outcome."
-                + prediction.outcome().name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.BOLD));
+                + prediction.outcome().name().toLowerCase(Locale.ROOT)).withStyle(ChatFormatting.BOLD, outcomeColor));
         lines.add(Component.translatable("screen.oritech_space_age.arrival_relative_speed",
-                String.format(Locale.ROOT, "%.1f", prediction.relativeSpeedMetersPerSecond())));
-        lines.add(Component.translatable("screen.oritech_space_age.arrival_energy",
-                String.format(Locale.ROOT, "%.2f", prediction.kineticEnergyJoules() / 1_000_000),
-                String.format(Locale.ROOT, "%.2f", prediction.explosiveEnergyJoules() / 1_000_000),
-                String.format(Locale.ROOT, "%.2f", prediction.totalEnergyJoules() / 1_000_000)));
-        lines.add(Component.translatable("screen.oritech_space_age.arrival_position", prediction.landingX(), prediction.landingZ()));
-        if (prediction.craterRadiusBlocks() > 0)
-            lines.add(Component.translatable("screen.oritech_space_age.arrival_crater", prediction.craterRadiusBlocks()));
-        if (prediction.fragmentCount() > 0) {
-            lines.add(Component.translatable("screen.oritech_space_age.arrival_fragments."
-                    + prediction.fragmentationMode().name().toLowerCase(Locale.ROOT), prediction.fragmentCount()));
-            for (int index = 0; index < prediction.fragments().size(); index++) {
-                var fragment = prediction.fragments().get(index);
-                var size = AsteroidShape.size(fragment.materials());
-                lines.add(Component.translatable("screen.oritech_space_age.arrival_fragment", index + 1,
-                        String.format(Locale.ROOT, "%.0f", fragment.mass() * 1_000), size.width(), size.height(), size.depth()));
-            }
-            if (prediction.remainingTargetMass() > 0) {
-                lines.add(Component.translatable("screen.oritech_space_age.arrival_remaining_asteroid",
-                        String.format(Locale.ROOT, "%.0f", prediction.remainingTargetMass() * 1_000)));
-            }
+                String.format(Locale.ROOT, "%,.0f", prediction.relativeSpeedMetersPerSecond())));
+        if (prediction.outcome() != AsteroidImpactRules.ArrivalOutcome.SAFE_APPROACH) {
+            lines.add(Component.translatable("screen.oritech_space_age.arrival_energy", SpaceUnits.energy(prediction.totalEnergyJoules())));
+            if (prediction.explosiveEnergyJoules() > 0)
+                lines.add(Component.translatable("screen.oritech_space_age.arrival_energy_split", SpaceUnits.energy(prediction.kineticEnergyJoules()),
+                        SpaceUnits.energy(prediction.explosiveEnergyJoules())).withStyle(ChatFormatting.GRAY));
         }
-        if (prediction.strange()) lines.add(Component.literal("???"));
-        else if (!prediction.recoverableMaterials().isEmpty()) {
+        // Landing sites, craters and recovered blocks only exist in the Overworld.
+        var earth = targetId.equals(SpaceObjects.EARTH_ID);
+        if (earth) {
+            lines.add(Component.translatable("screen.oritech_space_age.arrival_position", prediction.landingX(), prediction.landingZ()));
+            if (prediction.craterRadiusBlocks() > 0)
+                lines.add(Component.translatable("screen.oritech_space_age.arrival_crater", prediction.craterRadiusBlocks()));
+        }
+        if (prediction.fragmentCount() > 0) addFragments(lines, prediction);
+        if (earth && prediction.strange()) lines.add(Component.literal("???"));
+        else if (earth && !prediction.recoverableMaterials().isEmpty()) {
             lines.add(Component.translatable("screen.oritech_space_age.arrival_recoverable"));
             prediction.recoverableMaterials().forEach(material -> lines.add(Component.translatable(
-                    "screen.oritech_space_age.object.material_known", BuiltInRegistries.BLOCK.getValue(material.block()).getName(), material.amount())));
+                    "screen.oritech_space_age.object.material_known", BuiltInRegistries.BLOCK.getValue(material.block()).getName(),
+                    String.format(Locale.ROOT, "%,d", material.amount())).withStyle(ChatFormatting.GRAY)));
         }
         return lines;
+    }
+
+    private static void addFragments(List<Component> lines, AsteroidImpactRules.ImpactPrediction prediction) {
+
+        lines.add(Component.translatable("screen.oritech_space_age.arrival_fragments."
+                + prediction.fragmentationMode().name().toLowerCase(Locale.ROOT), prediction.fragmentCount()));
+        for (int index = 0; index < prediction.fragments().size(); index++) {
+            var fragment = prediction.fragments().get(index);
+            var size = AsteroidShape.size(fragment.materials());
+            var mass = SpaceUnits.mass(fragment.mass() * 1_000);
+            // Partially surveyed asteroids have no known block counts to size chunks from.
+            lines.add((size.width() == 0 ? Component.translatable("screen.oritech_space_age.arrival_fragment_unsized", index + 1, mass)
+                    : Component.translatable("screen.oritech_space_age.arrival_fragment", index + 1, mass,
+                    size.width(), size.height(), size.depth())).withStyle(ChatFormatting.GRAY));
+        }
+        // Resource bodies never shrink and report no remaining mass.
+        if (prediction.remainingTargetMass() > 0) {
+            var chipped = prediction.fragments().stream().mapToDouble(AsteroidImpactRules.AsteroidFragment::mass).sum();
+            var share = prediction.remainingTargetMass() / (prediction.remainingTargetMass() + chipped) * 100;
+            lines.add(Component.translatable("screen.oritech_space_age.arrival_remaining_asteroid",
+                    SpaceUnits.mass(prediction.remainingTargetMass() * 1_000), String.format(Locale.ROOT, "%.0f", share)));
+        }
     }
 
     static List<Component> releasedAsteroidTooltip(RocketFlightPathCalculator.AsteroidPath path) {
@@ -345,7 +373,7 @@ final class FlightPlannerLabels {
                     Component.translatable("screen.oritech_space_age.action.predicted_uncertainty",
                             path.landingUncertaintyBlocks()));
         }
-        var lines = new ArrayList<>(arrivalTooltip(path.earthImpact()));
+        var lines = new ArrayList<>(arrivalTooltip(path.earthImpact(), SpaceObjects.EARTH_ID));
         lines.add(Component.translatable("screen.oritech_space_age.action.predicted_uncertainty", path.landingUncertaintyBlocks()));
         return lines;
     }

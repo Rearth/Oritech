@@ -17,6 +17,7 @@ import rearth.oritech.spaceage.simulation.AsteroidTarget;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathState.Context;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathState.Craft;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathState.Segment;
@@ -85,6 +86,17 @@ public final class RocketFlightPathCalculator {
                                            Collection<RecipeHolder<VacuumRecipe>> recipes,
                                            List<DockingTarget> stations) {
 
+        return calculateFrom(rocket, objects, plan, position, recipes, stations, true);
+    }
+
+    /**
+     * @param explainFailures whether a blocked leg searches for a feasible arrival speed and thrust.
+     */
+    static FlightPath calculateFrom(ActiveRocketData rocket, List<SpaceSimulation.SpaceObjectData> objects,
+                                    SpaceSimulation.FlightPlan plan, MissionState.Position position,
+                                    Collection<RecipeHolder<VacuumRecipe>> recipes,
+                                    List<DockingTarget> stations, boolean explainFailures) {
+
         var objectsById = new HashMap<UUID, SpaceSimulation.SpaceObjectData>();
         objects.forEach(object -> objectsById.put(object.id(), object));
         NavigationWaypoint.targets(plan).forEach(object -> objectsById.put(object.id(), object));
@@ -103,6 +115,7 @@ public final class RocketFlightPathCalculator {
         var context = new Context(objectsById, branchesByParent, configurations,
                 RocketFlightPlanRules.stageCount(plan, rocket.getStaticSegments().size()));
         context.recipes = recipes;
+        context.explainFailures = explainFailures;
         stations.forEach(target -> {
             context.stations.put(target.id(), target);
             var host = createInitialCraft(target.rocket(), earth, SpaceSimulation.FlightPlan.empty().root(), objectsById);
@@ -112,6 +125,8 @@ public final class RocketFlightPathCalculator {
                     target.visitorMass() - (target.visitors().contains(rocket.getRocketId()) ? RocketPerformanceCalculator.calculate(rocket).wetMassKilograms() : 0));
             context.stationCraft.put(target.id(), host);
         });
+
+        // Start from the live craft when there is one, otherwise from the launch pad.
         var initial = createInitialCraft(rocket, earth, plan.root(), objectsById);
         if (position != null) {
             initial.x = position.x();
@@ -126,6 +141,7 @@ public final class RocketFlightPathCalculator {
             initial.attachedAsteroid = objectsById.get(position.asteroid());
             initial.asteroidAnchor = position.anchor();
         }
+
         stations.stream().filter(t -> t.id().equals(rocket.getRocketId())).findFirst().ifPresent(t -> initial.dockedVisitorMass = t.visitorMass());
         for (var target : stations)
             for (var link : target.links()) {
@@ -201,7 +217,8 @@ public final class RocketFlightPathCalculator {
                     && (action.type() == SpaceSimulation.ActionType.NAVIGATE_TO || action.type() == SpaceSimulation.ActionType.DOCK
                     || action.type() == SpaceSimulation.ActionType.EXPLODE);
             completed = !requiresUndocking && switch (action.type()) {
-                case SCAN, TRANSMIT_INFORMATION -> service(action, state, context);
+                case SCAN -> scan(action, state, context);
+                case TRANSMIT_INFORMATION -> transmit(action, state);
                 case NAVIGATE_TO ->
                         state.dockedHost.equals(SpaceSimulation.FlightPlanAction.NO_TARGET) && RocketFlightNavigation.navigate(action, state, context);
                 case CONNECT_ASTEROID -> connectAsteroid(action, state, context);
@@ -243,11 +260,9 @@ public final class RocketFlightPathCalculator {
         context.paths.put(branch.id(), state.toPath(terminal, context));
     }
 
-    private static boolean service(SpaceSimulation.FlightPlanAction action, Craft state, Context context) {
+    private static boolean transmit(SpaceSimulation.FlightPlanAction action, Craft state) {
 
-        if (action.type() == SpaceSimulation.ActionType.SCAN) return scan(action, state, context);
-        double remainingTicks = action.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION
-                ? Math.max(1, action.service().timeoutTicks()) : action.service().durationTicks();
+        double remainingTicks = Math.max(1, action.service().timeoutTicks());
         var cost = SpaceBalance.ANTENNA_RF;
         var installed = state.segments.values().stream().anyMatch(segment -> segment.hardware.antennas() > 0);
         if (!installed) {
@@ -365,6 +380,7 @@ public final class RocketFlightPathCalculator {
                     : StationServiceRules.solarEstimate(StationServiceRules.budgets(state), solar, services, null);
             context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, estimate.end(),
                     endurance.seconds(), endurance.end(), solar, services, 0, 0, 0));
+
             state.velocityX = 0;
             state.velocityY = 0;
             state.addSample(PathPhase.COAST, state.currentTarget, action.id());
@@ -379,6 +395,8 @@ public final class RocketFlightPathCalculator {
             state.maintainingPosition = sustainable;
             return;
         }
+
+        // Without solar power the hold lasts as long as its fuel and RF.
         var thrust = state.segments.values().stream().mapToDouble(segment -> segment.thrust(false)).sum();
         var correctionBurnSecondsPerSecond = SpaceBalance.stationKeepingBurnSecondsPerSecond(thrust, state.mass());
         var serviceRF = state.segments.values().stream()
@@ -389,6 +407,7 @@ public final class RocketFlightPathCalculator {
             if (beamEstimate.end() != StationKeepingEnd.SUSTAINABLE && beamEstimate.seconds() <= estimate.seconds())
                 estimate = beamEstimate;
         }
+
         var duration = estimate.seconds();
         var end = estimate.end();
         var conditionReached = estimate.conditionReached();
@@ -398,6 +417,7 @@ public final class RocketFlightPathCalculator {
             if (beamEndurance.end() != StationKeepingEnd.SUSTAINABLE && beamEndurance.seconds() <= endurance.seconds())
                 endurance = beamEndurance;
         }
+
         var antennaRF = state.segments.values().stream().mapToDouble(s -> StationServiceRules.antennaRF(s.hardware, 1)).sum();
         var exoticRate = state.segments.values().stream().filter(s -> s.exoticSeconds() > 0)
                 .mapToDouble(s -> s.hardware.exoticCost(correctionBurnSecondsPerSecond)).sum();
@@ -405,6 +425,7 @@ public final class RocketFlightPathCalculator {
         var fuelCapacity = state.segments.values().stream().filter(s -> s.hardware.chemical() > 0).mapToDouble(s -> s.physical.fuelCapacity).sum();
         context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, end, endurance.seconds(), endurance.end(),
                 0, antennaRF, serviceRF - antennaRF, fuelCapacity > 0 ? fuelRate * 6000 / fuelCapacity : 0, exoticRate * 60));
+
         state.velocityX = 0;
         state.velocityY = 0;
         state.addSample(PathPhase.COAST, state.currentTarget, action.id());
@@ -412,6 +433,8 @@ public final class RocketFlightPathCalculator {
             state.time += duration;
             state.addSample(PathPhase.COAST, state.currentTarget, action.id());
         }
+
+        // Spend the resources used during the hold before the next card.
         var storedRF = state.segments.values().stream().mapToDouble(segment -> segment.rf()).sum();
         var beamRemaining = StationServiceRules.beamRemainingRF(storedRF, reserve, -serviceRF, beamOutput, duration * 20);
         state.segments.values().forEach(segment -> {
@@ -625,7 +648,6 @@ public final class RocketFlightPathCalculator {
         NO_ANTENNA,
         NOT_ENOUGH_SERVICE_RF,
         PRECISE_POSITION_REQUIRED,
-        NOT_ENOUGH_DELTA_V,
         NO_ACTIVE_ENGINES,
         NO_FEASIBLE_TRANSFER,
         INTEGRATION_STEP_LIMIT,
@@ -786,18 +808,54 @@ public final class RocketFlightPathCalculator {
 
     /**
      * Numeric cause of an infeasible transfer, shared by cards, validation and network forecasts.
+     *
+     * @param lowestArrival   Slowest feasible arrival in m/s, or zero if unknown.
+     * @param thrustNeeded    Newtons for the requested arrival, or zero if unknown.
+     * @param thrustAvailable Newtons left when this leg starts.
      */
-    public record NavigationFailure(String reason, double actual, double limit) {
+    public record NavigationFailure(String reason, double actual, double limit, int lowestArrival, double thrustNeeded, double thrustAvailable) {
 
         public static final Codec<NavigationFailure> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("reason").forGetter(NavigationFailure::reason),
                 Codec.DOUBLE.fieldOf("actual").forGetter(NavigationFailure::actual),
-                Codec.DOUBLE.fieldOf("limit").forGetter(NavigationFailure::limit)
+                Codec.DOUBLE.fieldOf("limit").forGetter(NavigationFailure::limit),
+                Codec.INT.optionalFieldOf("lowest_arrival", 0).forGetter(NavigationFailure::lowestArrival),
+                Codec.DOUBLE.optionalFieldOf("thrust_needed", 0d).forGetter(NavigationFailure::thrustNeeded),
+                Codec.DOUBLE.optionalFieldOf("thrust_available", 0d).forGetter(NavigationFailure::thrustAvailable)
         ).apply(i, NavigationFailure::new));
+
+        public NavigationFailure(String reason, double actual, double limit) {
+
+            this(reason, actual, limit, 0, 0, 0);
+        }
 
         private static String number(double value) {
 
             return String.format(Locale.ROOT, "%.2f", value);
+        }
+
+        NavigationFailure withLowestArrival(int speed) {
+
+            return new NavigationFailure(reason, actual, limit, speed, thrustNeeded, thrustAvailable);
+        }
+
+        NavigationFailure withThrust(double needed, double available) {
+
+            return new NavigationFailure(reason, actual, limit, lowestArrival, needed, available);
+        }
+
+        /**
+         * The cause, followed by what would make this leg work.
+         */
+        public List<MutableComponent> lines() {
+
+            var lines = new ArrayList<MutableComponent>();
+            lines.add(description());
+            if (lowestArrival > 0) lines.add(Component.translatable("screen.oritech_space_age.transfer.lowest_arrival",
+                    String.format(Locale.ROOT, "%,d", lowestArrival)));
+            if (thrustNeeded > 0) lines.add(Component.translatable("screen.oritech_space_age.transfer.thrust",
+                    SpaceUnits.force(thrustNeeded), SpaceUnits.force(thrustAvailable)));
+            return lines;
         }
 
         public MutableComponent description() {

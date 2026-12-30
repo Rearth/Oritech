@@ -36,7 +36,6 @@ public final class GroundBeamRenderer {
     private static final int ENERGY_COLOR = 0x67DEFF;
     private static final Map<SurfaceBeam, Double> visibility = new HashMap<>();
     private static ClientLevel world;
-    private static long expires;
     private static double lastTime;
     private static List<SurfaceBeam> targets = List.of();
 
@@ -47,7 +46,6 @@ public final class GroundBeamRenderer {
 
         world = null;
         targets = List.of();
-        expires = 0;
         visibility.clear();
     }
 
@@ -60,7 +58,6 @@ public final class GroundBeamRenderer {
         }
         world = level;
         targets = payload.targets();
-        expires = world == null ? 0 : world.getGameTime() + 30;
     }
 
     public static void extract(ExtractLevelRenderStateEvent event) {
@@ -70,7 +67,7 @@ public final class GroundBeamRenderer {
         var time = level.getGameTime() + event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         var fadeStep = Math.clamp(time - lastTime, 0, 5) / 10;
         lastTime = time;
-        var active = level.getGameTime() <= expires ? targets : List.<SurfaceBeam>of();
+        var active = targets;
         for (var beam : active) visibility.putIfAbsent(beam, 0d);
         visibility.replaceAll((beam, alpha) -> Math.clamp(alpha + (active.contains(beam) ? fadeStep : -fadeStep), 0, 1));
         visibility.entrySet().removeIf(entry -> entry.getValue() == 0 && !active.contains(entry.getKey()));

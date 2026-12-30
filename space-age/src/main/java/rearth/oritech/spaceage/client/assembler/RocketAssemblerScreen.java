@@ -25,6 +25,7 @@ import rearth.oritech.client.ui.OritechWidgetScreen;
 import rearth.oritech.client.ui.render.BlockPreviewEntities;
 import rearth.oritech.client.ui.render.BlockPreviewRenderState;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerMenu;
+import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampMenu;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
@@ -33,10 +34,12 @@ import rearth.oritech.spaceage.client.SpaceAgeButtons;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
 import rearth.oritech.spaceage.client.launch_ramp.LaunchRampScreen;
 import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
+import rearth.oritech.spaceage.client.rocket.RocketPartTooltips;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.network.RocketNetworking;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import rearth.oritech.spaceage.simulation.flight.NavigationComputerRules;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
@@ -68,6 +71,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
     private static final int WINDOW_PADDING = 6;
     private static final float SEGMENT_HIGHLIGHT = 0.25f;
     private static final float BLOCK_HIGHLIGHT = 0.5f;
+    private static final int TOOLTIP_SEPARATOR = 7;
 
     private final Inventory screenInventory;
     private final Component screenTitle;
@@ -220,7 +224,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                         .filter(b -> b.state().is(SpaceAgeBlocks.PARACHUTE)).count()),
                 stat("wet_mass", format(performance.wetMassKilograms())),
                 stat("engines", performance.engineCount()),
-                stat("thrust", format(performance.thrustNewtons())),
+                stat("thrust", SpaceUnits.force(performance.thrustNewtons())),
                 stat("burn_time", format(performance.availableBurnSeconds())),
                 stat("delta_v", format(performance.availableDeltaVMetersPerSecond())),
                 stat("acceleration", format(performance.liftoffAccelerationMetersPerSecondSquared()))
@@ -671,18 +675,23 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             var hovered = getHoveredBlock();
             var hoveredSegment = hovered == null ? null : segmentsByPosition.get(asBlockPos(hovered.offset()));
             if (hoveredSegment != null) {
-                var tooltip = new ArrayList<>(getSegmentStats(hoveredSegment, rocket));
+                var segmentLines = getSegmentStats(hoveredSegment, rocket);
+                var hoveredPos = asBlockPos(hovered.offset());
+                var tooltip = RocketPartTooltips.mounted(hovered.state(), minecraft.level, rocket.getLaunchPosition().offset(hoveredPos));
                 var position = hovered.state().getBlock() instanceof BlockPairController block
                         ? block.origin(asBlockPos(hovered.offset()), hovered.state()) : asBlockPos(hovered.offset());
                 var ref = new RocketServiceSettings.HardwareRef(SpaceSimulation.SegmentRef.of(rocket.getOriginalSegments().get(hoveredSegment)), position);
                 var resources = rocket.getDynamicSegments().get(hoveredSegment);
+                var cube = resources.payloads.get(hoveredPos);
+                if (cube != null) {
+                    if (!cube.name().isBlank()) tooltip.set(0, Component.literal(cube.name()).withStyle(ChatFormatting.BOLD));
+                    tooltip.add(Component.translatable("tooltip.oritech_space_age.part.payload", cube.blockCount()).withStyle(ChatFormatting.GRAY));
+                }
                 var controller = resources.crafters.get(position);
                 if (controller != null) {
                     if (!controller.name.isBlank())
                         tooltip.add(Component.literal(controller.name + " (" + position.toShortString() + ")"));
                     var industrial = hovered.state().getBlock() instanceof VacuumCrafterBlock.Industrial;
-                    if (hovered.state().getBlock() instanceof VacuumCrafterBlock)
-                        tooltip.add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial" : "tooltip.oritech_space_age.basic"));
                     tooltip.add(Component.translatable(industrial ? "tooltip.oritech_space_age.industrial_cells" : "screen.oritech_space_age.pair.faces"));
                     var pair = RocketLayout.pair(rocket, ref);
                     var match = PhysicalCrafting.match(rocket, pair, SpaceAgeClientRecipes.vacuum());
@@ -696,7 +705,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 }
                 if (resources.reserved.containsKey(position))
                     tooltip.add(Component.translatable(MissionState.STATUS_CARGO_WORKING));
-                renderTooltipPanel(graphics, mouseX - x, mouseY - y, tooltip);
+                renderTooltipPanel(graphics, mouseX - x, mouseY - y, segmentLines, tooltip);
             }
         }
 
@@ -710,11 +719,21 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             if (hovered.state().getBlock() instanceof BlockPairController
                     && BlockPairController.cells(asBlockPos(hovered.offset()), hovered.state()).contains(asBlockPos(entry.offset())))
                 return OverlayTexture.pack(BLOCK_HIGHLIGHT, false);
-            if (entry.offset().equals(hovered.offset())) return OverlayTexture.pack(BLOCK_HIGHLIGHT, false);
+            if (samePart(entry, hovered)) return OverlayTexture.pack(BLOCK_HIGHLIGHT, false);
             if (positionsBySegment.getOrDefault(segmentId, Set.of()).contains(asBlockPos(entry.offset()))) {
                 return OverlayTexture.pack(SEGMENT_HIGHLIGHT, false);
             }
             return OverlayTexture.NO_OVERLAY;
+        }
+
+        /**
+         * The model of an oversized part sits on one cell, but every cell of it can be hovered.
+         */
+        private boolean samePart(BlockEntry entry, BlockEntry hovered) {
+
+            if (entry.offset().equals(hovered.offset())) return true;
+            return hovered.state().getBlock() instanceof AssemblyBlock assembly && entry.state().is(assembly)
+                    && assembly.origin(asBlockPos(entry.offset()), entry.state()).equals(assembly.origin(asBlockPos(hovered.offset()), hovered.state()));
         }
 
         @Override
@@ -764,15 +783,19 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             return handled;
         }
 
-        private void renderTooltipPanel(GuiGraphicsExtractor graphics, int blockX, int blockY, List<Component> tooltip) {
+        private void renderTooltipPanel(GuiGraphicsExtractor graphics, int blockX, int blockY,
+                                        List<Component> segment, List<Component> block) {
 
+            var tooltip = new ArrayList<>(segment);
+            tooltip.addAll(block);
             if (tooltip.isEmpty()) return;
             var font = Minecraft.getInstance().font;
             var maxWidth = tooltip.stream().mapToInt(font::width).max().orElse(0);
             var panelWidth = maxWidth + 12;
-            var panelHeight = tooltip.size() * font.lineHeight + 10;
+            var panelHeight = tooltip.size() * font.lineHeight + 10 + TOOLTIP_SEPARATOR;
             var tooltipX = Math.max(5, Math.min(width - panelWidth - 5, blockX + 12));
-            var tooltipY = Math.max(5, Math.min(height - panelHeight - 5, blockY - panelHeight - 8));
+            // Panels taller than the preview grow over the header instead of losing their last lines.
+            var tooltipY = Math.min(height - panelHeight - 5, Math.max(5, blockY - panelHeight - 8));
             graphics.nextStratum();
             graphics.fill(tooltipX, tooltipY, tooltipX + panelWidth, tooltipY + panelHeight, 0xE0101418);
             graphics.fill(tooltipX, tooltipY, tooltipX + panelWidth, tooltipY + 1, 0xFF9DB4C7);
@@ -781,8 +804,10 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             graphics.fill(tooltipX + panelWidth - 1, tooltipY, tooltipX + panelWidth, tooltipY + panelHeight, 0xFF9DB4C7);
             for (int index = 0; index < tooltip.size(); index++) {
                 graphics.text(font, tooltip.get(index), tooltipX + 6,
-                        tooltipY + 5 + index * font.lineHeight, 0xFFF2F6FA, false);
+                        tooltipY + 5 + index * font.lineHeight + (index >= segment.size() ? TOOLTIP_SEPARATOR : 0), 0xFFF2F6FA, false);
             }
+            var separatorY = tooltipY + 5 + segment.size() * font.lineHeight + TOOLTIP_SEPARATOR / 2 - 1;
+            graphics.fill(tooltipX + 6, separatorY, tooltipX + panelWidth - 6, separatorY + 1, 0xFF9DB4C7);
         }
 
         private BlockPos asBlockPos(Vec3i position) {

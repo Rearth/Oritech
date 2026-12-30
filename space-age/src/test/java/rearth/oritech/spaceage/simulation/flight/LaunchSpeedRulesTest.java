@@ -2,7 +2,6 @@ package rearth.oritech.spaceage.simulation.flight;
 
 import net.minecraft.core.BlockPos;
 import org.junit.jupiter.api.Test;
-import rearth.oritech.spaceage.SpaceAgeConfig;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
@@ -20,9 +19,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 
 class LaunchSpeedRulesTest {
 
@@ -32,6 +29,11 @@ class LaunchSpeedRulesTest {
         var window = LaunchSpeedRules.window(30_000, speed -> speed >= 4_000 && speed <= 5_000 || speed >= 12_000);
         assertEquals(List.of(new LaunchSpeedRules.Range(4_000, 5_000), new LaunchSpeedRules.Range(12_000, 30_000)), window.ranges());
         assertEquals(4_000, window.min());
+
+        // A narrow window between the coarse samples is still found.
+        var narrow = LaunchSpeedRules.window(30_000, speed -> speed >= 6_500 && speed <= 6_600);
+        assertEquals(6_500, narrow.min());
+        assertEquals(6_600, narrow.max());
     }
 
     @Test
@@ -52,7 +54,7 @@ class LaunchSpeedRulesTest {
 
         assertTrue(LaunchSpeedRules.valid(single, rocket, objects, 10_000, List.of(), List.of()));
         assertTrue(LaunchSpeedRules.valid(single, rocket, objects, 20_000, List.of(), List.of()),
-                "Launches above the former velocity cap must use their actual speed");
+                "Very fast launches must use their actual speed");
         assertTrue(LaunchSpeedRules.valid(extended, rocket, objects, 10_000, List.of(), List.of()));
         assertEquals(LaunchSpeedRules.window(single, rocket, objects, List.of(), List.of()),
                 LaunchSpeedRules.window(extended, rocket, objects, List.of(), List.of()));
@@ -66,19 +68,11 @@ class LaunchSpeedRulesTest {
     }
 
     @Test
-    void windowFindsBothBoundsWhenTooFastAlsoFails() {
-
-        var window = LaunchSpeedRules.window(30_000, speed -> speed >= 6_200 && speed <= 11_800);
-        assertTrue(Math.abs(window.min() - 6_200) <= 2, "lower bound " + window.min());
-        assertTrue(Math.abs(window.max() - 11_800) <= 2, "upper bound " + window.max());
-    }
-
-    @Test
     void disjointSpeedWindowsSuggestTheNearestWorkingSpeed() {
 
         var window = new LaunchSpeedRules.Window(3511, Long.MAX_VALUE,
                 List.of(new LaunchSpeedRules.Range(3511, 4625), new LaunchSpeedRules.Range(7858, Long.MAX_VALUE)));
-        assertTrue(!window.contains(7799));
+        assertFalse(window.contains(7799));
         assertEquals(7858, window.nearest(7799));
         assertEquals(4625, window.nearest(5000));
         assertEquals(3511, window.nearest(0));
@@ -96,24 +90,6 @@ class LaunchSpeedRulesTest {
         assertNull(LaunchSpeedRules.window(30_000, speed -> false));
         var open = LaunchSpeedRules.window(30_000, speed -> speed >= 9_000);
         assertEquals(30_000, open.max());
-    }
-
-    @Test
-    void launchVelocityKeepsIncreasingAboveTheFormerCap() {
-
-        assertEquals(2_000, LaunchSpeedRules.velocity(20_000));
-        assertEquals(4_000, LaunchSpeedRules.velocity(40_000));
-        assertEquals((Long.MAX_VALUE / 2) * SpaceAgeConfig.launchSpeedFactor(), LaunchSpeedRules.velocity(Long.MAX_VALUE / 2));
-        assertTrue(LaunchSpeedRules.orbitVelocity() > 0);
-        assertTrue(LaunchSpeedRules.velocity(LaunchSpeedRules.orbitParticleSpeed()) >= LaunchSpeedRules.orbitVelocity());
-    }
-
-    @Test
-    void finerSamplingFindsAWindowBetweenTheOriginalCoarseSamples() {
-
-        var window = LaunchSpeedRules.window(30_000, speed -> speed >= 6_500 && speed <= 6_600);
-        assertEquals(6_500, window.min());
-        assertEquals(6_600, window.max());
     }
 
 }

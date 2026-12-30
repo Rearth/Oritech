@@ -4,10 +4,8 @@ import com.geckolib.loading.loader.GeckoLibGsonLoader;
 import com.geckolib.loading.math.MathParser;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import net.minecraft.client.resources.model.cuboid.CuboidModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.RenderShape;
-import net.minecraft.world.phys.AABB;
 import rearth.oritech.spaceage.block.basic.ThrusterBlockEntity;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.OritechSpaceAge;
@@ -42,45 +40,15 @@ class AssemblyModelsTest {
     }
 
     @Test
-    void previewsUseThePlacementAnchor() {
-
-        assertTrue(SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().placementPreview().isEmpty());
-        assertEquals(new AABB(0, 0, 0, 1, 2, 1), SpaceAgeBlocks.ION_BOOSTER_ROCKET.get().placementPreview().bounds());
-        assertEquals(new AABB(0, 0, 0, 2, 2, 2), SpaceAgeBlocks.ELITE_BOOSTER_ROCKET.get().placementPreview().bounds());
-        assertEquals(new AABB(0, 0, 0, 2, 2, 2), SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET.get().placementPreview().bounds());
-        assertEquals(new AABB(-1, 0, -1, 2, 4, 2), SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get().placementPreview().bounds());
-    }
-
-    @Test
-    void stellarCoreResourcesBake() throws IOException {
+    void animatedBlockResourcesBake() throws IOException {
 
         var loader = new GeckoLibGsonLoader();
-        var model = "geckolib/models/stellar_core.geo.json";
-        var animation = "geckolib/animations/stellar_core.animation.json";
-        assertEquals(2, loader.bakeGeckoLibModelFile(OritechSpaceAge.id(model), resource(model)).topLevelBones().length);
-        var clips = loader.bakeGeckoLibAnimationsFile(OritechSpaceAge.id(animation), resource(animation), MathParser.create());
-        assertNotNull(clips.getAnimation("idle"));
-        assertEquals(1, resource(animation).getAsJsonObject("animations").size());
-    }
-
-    @Test
-    void staticProcessorResourcesBake() throws IOException {
-
-        var loader = new GeckoLibGsonLoader();
-        var model = "geckolib/models/industrial_vacuum_processor.geo.json";
-        var animation = "geckolib/animations/industrial_vacuum_processor.animation.json";
-        assertTrue(loader.bakeGeckoLibModelFile(OritechSpaceAge.id(model), resource(model)).topLevelBones().length > 0);
-        var baked = loader.bakeGeckoLibAnimationsFile(OritechSpaceAge.id(animation), resource(animation), MathParser.create());
-        assertNotNull(baked.getAnimation("idle"));
-    }
-
-    @Test
-    void oversizedThrustersDisableSingleBlockAmbientOcclusion() throws IOException {
-
-        for (var tier : List.of("elite", "exotic", "ion")) {
-            var json = resource("models/block/" + tier + "_booster_rocket.json");
-            var model = CuboidModel.GSON.fromJson(json, CuboidModel.class);
-            assertEquals(Boolean.FALSE, model.ambientOcclusion());
+        for (var name : List.of("stellar_core", "industrial_vacuum_processor")) {
+            var model = "geckolib/models/" + name + ".geo.json";
+            var animation = "geckolib/animations/" + name + ".animation.json";
+            assertTrue(loader.bakeGeckoLibModelFile(OritechSpaceAge.id(model), resource(model)).topLevelBones().length > 0);
+            var clips = loader.bakeGeckoLibAnimationsFile(OritechSpaceAge.id(animation), resource(animation), MathParser.create());
+            assertNotNull(clips.getAnimation("idle"));
         }
     }
 

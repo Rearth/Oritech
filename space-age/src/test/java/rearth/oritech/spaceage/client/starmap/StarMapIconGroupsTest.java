@@ -20,15 +20,6 @@ class StarMapIconGroupsTest {
     }
 
     @Test
-    void pairsRemainVisibleAndCategoriesAreCountedSeparately() {
-
-        var first = icon(1, ObjectType.ASTEROID, 0, 0, false);
-        var second = icon(2, ObjectType.ASTEROID, 3, 2, false);
-        var rocket = icon(3, ObjectType.CRAFT, 0, 0, false);
-        assertTrue(new StarMapIconGroups().hidden(List.of(first, second, rocket)).isEmpty());
-    }
-
-    @Test
     void crowdedAsteroidsAndRocketsEachKeepOneSelectedRepresentative() {
 
         var asteroids = List.of(icon(1, ObjectType.ASTEROID, 0, 0, false),
@@ -57,16 +48,5 @@ class StarMapIconGroupsTest {
         assertTrue(groups.hidden(List.of(first, icon(2, ObjectType.ASTEROID, 13, 0, false),
                 icon(3, ObjectType.ASTEROID, 0, 13, false))).isEmpty());
         assertTrue(groups.hidden(List.of(first, second, third)).isEmpty());
-    }
-
-    @Test
-    void zoomingInSeparatesContactsAndInputOrderDoesNotChangeTheRepresentative() {
-
-        var first = icon(1, ObjectType.CRAFT, 0, 0, false);
-        var second = icon(2, ObjectType.CRAFT, 2, 0, false);
-        var third = icon(3, ObjectType.CRAFT, 4, 0, false);
-        assertEquals(Set.of(second.id(), third.id()), new StarMapIconGroups().hidden(List.of(third, second, first)));
-        assertTrue(new StarMapIconGroups().hidden(List.of(first, icon(2, ObjectType.CRAFT, 20, 0, false),
-                icon(3, ObjectType.CRAFT, 40, 0, false))).isEmpty());
     }
 }

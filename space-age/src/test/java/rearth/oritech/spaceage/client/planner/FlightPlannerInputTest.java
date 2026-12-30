@@ -42,7 +42,7 @@ class FlightPlannerInputTest {
     }
 
     @Test
-    void cruiseSpeedAcceptsUnitsAndMaximumButNotZero() {
+    void speedInputAcceptsUnitsAndRespectsItsLimits() {
 
         assertEquals(0, FlightPlannerLabels.parseSpeedLimit(" MAXIMUM "));
         assertEquals(0, FlightPlannerLabels.parseSpeedLimit("max"));
@@ -51,14 +51,11 @@ class FlightPlannerInputTest {
         for (var invalid : new String[]{"0", "-1", "100001", "1.5", "", "fast", "2147483648"}) {
             assertNull(FlightPlannerLabels.parseSpeedLimit(invalid), invalid);
         }
-    }
 
-    @Test
-    void arrivalSpeedAllowsStoppingButUsesTheSameUpperLimit() {
-
+        // Arrival speed allows stopping, but has no maximum keyword.
         assertEquals(0, FlightPlannerLabels.parseArrivalVelocity(" 0 m/s "));
         assertEquals(100_000, FlightPlannerLabels.parseArrivalVelocity("100000"));
-        for (var invalid : new String[]{"max", "-1", "100001", "1.5", "", "2147483648"}) {
+        for (var invalid : new String[]{"max", "-1", "100001", "1.5", ""}) {
             assertNull(FlightPlannerLabels.parseArrivalVelocity(invalid), invalid);
         }
     }

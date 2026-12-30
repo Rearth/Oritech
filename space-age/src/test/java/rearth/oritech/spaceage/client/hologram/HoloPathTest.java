@@ -16,8 +16,6 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.flight.FlightMotion;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.PathPhase;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator.PathSample;
-import rearth.oritech.spaceage.simulation.mission.MissionJourney;
-import rearth.oritech.spaceage.simulation.mission.MissionJourney.Leg;
 
 import java.util.List;
 import java.util.Set;
@@ -49,26 +47,6 @@ class HoloPathTest {
     }
 
     @Test
-    void surfacePointsMeetVisibleCubeAtEveryPadOrientationWithoutMovingOrbits() {
-
-        for (var facing : new int[]{0, 90, 180, 270}) {
-            var snapshot = snapshot(facing);
-            for (var point : List.of(new Point(1_000, 0), new Point(-600, 800), new Point(0, -1_000))) {
-                var mapped = HoloView.surfacePosition(point, FRAME, snapshot);
-                var projected = HoloView.project(mapped.x(), mapped.y(), FRAME, snapshot);
-                var center = HoloView.project(0, 0, FRAME, snapshot);
-                assertEquals(HoloView.modelDiameter(EARTH, FRAME, snapshot) / 2,
-                        Math.max(Math.abs(projected.x() - center.x()), Math.abs(projected.y() - center.y())), 1e-10);
-                var roundTrip = HoloView.unproject(HoloView.project(point.x(), point.y(), FRAME, snapshot), FRAME, snapshot);
-                assertEquals(point.x(), roundTrip.x(), 1e-9);
-                assertEquals(point.y(), roundTrip.y(), 1e-9);
-            }
-            var orbit = new Point(2_000, 0);
-            assertEquals(orbit, HoloView.surfacePosition(orbit, FRAME, snapshot));
-        }
-    }
-
-    @Test
     void landingCurveAndMarkerShareSurfaceMappingAndPreserveOvershoot() {
 
         var samples = List.of(sample(0, -2_000, 300, 800, 0), sample(5, 2_000, 500, 0, 0), sample(10, 1_000, 0, 0, 0));
@@ -86,15 +64,5 @@ class HoloPathTest {
         assertEquals(500, middle.y(), 1e-9);
         assertTrue(points.size() > samples.size(), "Display curves must interpolate guidance rather than connect knots directly");
         assertEquals(samples, craft.path(), "Display mapping must not mutate flight guidance");
-    }
-
-    @Test
-    void recordedJourneysAndStationaryCraftUseTheSameSurfaceEdge() {
-
-        var route = new HoloPath(craft(List.of(), 0), snapshot(0), FRAME);
-        var leg = new Leg(ID, List.of(new MissionJourney.Point(-2_000, 0), new MissionJourney.Point(1_000, 0)));
-        assertEquals(route.position(0, 1_000, 0), route.journey(leg).getLast());
-        var departure = new Leg(ID, List.of(new MissionJourney.Point(1_000, 0), new MissionJourney.Point(2_000, 0)));
-        assertEquals(route.position(0, 1_000, 0), route.journey(departure).getFirst());
     }
 }

@@ -12,7 +12,6 @@ import rearth.oritech.spaceage.simulation.AsteroidTarget;
 import rearth.oritech.spaceage.simulation.AsteroidImpactRules;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.SpaceBalance.OrbitSlot;
-import rearth.oritech.spaceage.simulation.SpaceAgeAdvancements;
 import rearth.oritech.spaceage.simulation.AsteroidDeliveries;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
@@ -22,7 +21,6 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanBranch;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.OrbitBand;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SegmentRef;
-import rearth.oritech.spaceage.simulation.SpaceSimulation.ServiceSettings;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.SpaceObjectData;
 import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
@@ -47,11 +45,9 @@ import rearth.oritech.spaceage.simulation.survey.SurveyRules;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -60,9 +56,6 @@ import java.util.stream.Collectors;
  * Tick actual missions; predictions use the same transfer compiler but never execute service effects.
  */
 public final class MissionController {
-
-    // Docked hosts pay visitor upkeep separately unless their own card already pays it.
-    private static final Set<ActionType> SELF_PAYING_ACTIONS = EnumSet.of(ActionType.MAINTAIN_POSITION, ActionType.PROCESS, ActionType.BEAM_POWER);
 
     private MissionController() {
     }
@@ -78,16 +71,14 @@ public final class MissionController {
     public static void launch(ServerLevel level, UUID owner, ActiveRocketData rocket, FlightPlan plan, BlockPos launch, double speed) {
 
         rocket.setLaunchPosition(launch);
+        var data = MissionSavedData.get(level.getServer());
         var system = SpaceSimulationSavedData.get(level.getServer()).getOrCreate(owner);
-        plan = resolveOrbitSlots(plan, MissionSavedData.get(level.getServer()), owner, rocket.getRocketId());
+        plan = resolveOrbitSlots(plan, data, owner, rocket.getRocketId());
         var objects = new HashMap<UUID, SpaceObjectData>();
         system.createObjectData().forEach(o -> objects.put(o.id(), o));
         var initial = RocketFlightPathCalculator.createInitialCraft(rocket, objects.get(SpaceObjects.EARTH_ID), plan.root(), objects);
         var position = launchPosition(initial.x, initial.y, launch, speed);
-        var state = new MissionState(owner, rocket, plan, position, system.earthKnowledge.copy(), launch);
-        var data = MissionSavedData.get(level.getServer());
-        data.craft.put(rocket.getRocketId(), state);
-        data.setDirty();
+        data.add(new MissionState(owner, rocket, plan, position, system.earthKnowledge.copy(), launch));
         RocketSimulationController.launchMissionVisual(level, rocket, plan, launch, speed);
     }
 
@@ -115,93 +106,36 @@ public final class MissionController {
     private static void tickOnce(MinecraftServer server, MissionSavedData data, long tick, boolean physicalTick) {
 
         var systems = SpaceSimulationSavedData.get(server);
-        systems.tickAsteroids(server.overworld(), data.craft.values());
-        RocketDocking.synchronize(data);
         if (physicalTick) {
             SurfaceBeamData.get(server.overworld()).tick(server.overworld());
             AsteroidDeliveries.get(server.overworld()).tick(server.overworld());
         }
-        data.power.update(server, data, tick);
-        RocketProcessingService.tickJobs(data, owner -> systems.getOrCreate(owner).truth());
-        var nodes = SpaceCommunications.update(server, data);
-        for (var state : List.copyOf(data.craft.values())) {
-            if (state.ended) continue;
-            var system = systems.getOrCreate(state.owner);
-            step(server, data, state, system, tick);
-            if (!state.ended && !state.position.asteroid().equals(FlightPlanAction.NO_TARGET))
-                system.moveAttached(state.position.asteroid(), state.position.x(), state.position.y(), state.position.vx(), state.position.vy(), state.rocket.getRocketId());
-        }
-
-        // An idle host still pays for its visitors.
-        if (tick % SpaceBalance.STATION_KEEPING_INTERVAL_TICKS == 0) {
-            data.dockingLinks.stream().map(DockingLink::host).distinct().map(data.craft::get).filter(Objects::nonNull)
-                    .filter(host -> host.action() == null || !SELF_PAYING_ACTIONS.contains(host.action().type()))
-                    .filter(host -> !StationServiceRules.upkeep(host, RocketDocking.mass(data, host), SpaceBalance.STATION_KEEPING_INTERVAL_TICKS))
-                    .forEach(host -> host.status = MissionState.STATUS_STATION_KEEPING_EXHAUSTED);
-        }
-        RocketDocking.synchronize(data);
-        data.power.update(server, data, tick);
+        data.schedule.tick(server, systems, tick);
         if (physicalTick) {
             data.power.surface(server);
             GroundBeamNetworking.sync(server, data.power);
         }
-        shareFleetKnowledge(data, nodes);
-        SpaceAgeAdvancements.recordCompletedOrbits(data, systems);
         systems.setDirty();
         if (!data.craft.isEmpty()) data.setDirty();
     }
 
-    /**
-     * Isolated fleets can cooperate. Ground delivery remains explicit.
-     */
-    private static void shareFleetKnowledge(MissionSavedData data, List<SpaceCommunications.Node> nodes) {
-
-        record Cell(UUID owner, int x, int y) {
-        }
-
-        var cells = new HashMap<Cell, List<SpaceCommunications.Node>>();
-        for (var node : nodes) {
-            if (node.ground() || node.antennas() <= 0) continue;
-            var x = (int) Math.floor(node.x() / SpaceBalance.ANTENNA_RANGE);
-            var y = (int) Math.floor(node.y() / SpaceBalance.ANTENNA_RANGE);
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    for (var other : cells.getOrDefault(new Cell(node.owner(), x + dx, y + dy), List.of())) {
-                        if (!SpaceCommunications.linked(node, other)) continue;
-                        var left = data.craft.get(node.id());
-                        var right = data.craft.get(other.id());
-                        left.knowledge.merge(right.knowledge);
-                        right.knowledge.merge(left.knowledge);
-                    }
-                }
-            }
-            cells.computeIfAbsent(new Cell(node.owner(), x, y), ignored -> new ArrayList<>()).add(node);
-        }
-    }
-
     public static void step(MinecraftServer server, MissionSavedData data, MissionState state, SpaceSimulation system, long tick) {
 
+        step(server, data, state, system, tick, 1);
+    }
+
+    static void step(MinecraftServer server, MissionSavedData data, MissionState state, SpaceSimulation system, long tick, long elapsed) {
+
+        if (!resolveAsteroid(state, system)) return;
         var action = state.action();
-        if (action != null && (state.transfer == null && action.type() == ActionType.NAVIGATE_TO && action.asteroidTarget().closest()
-                || action.targetId().equals(FlightPlanAction.CLOSEST_ASTEROID))) {
-            var resolved = AsteroidTarget.resolve(action, system.knownObjects(state.knowledge), state.position.x(), state.position.y(), 0, action.type() == ActionType.DECOUPLE ? state.position.asteroid() : state.position.target());
-            if (resolved.targetId().equals(FlightPlanAction.NO_TARGET)) {
-                state.status = "status.oritech_space_age.no_matching_asteroid";
-                return;
-            }
-            var root = state.plan.root();
-            var original = action;
-            state.plan = state.plan.withBranches(state.plan.branches().stream().map(b -> b.isRoot()
-                    ? root.withActions(root.actions().stream().map(a -> a.id().equals(original.id()) ? resolved : a).toList()) : b).toList());
-            action = resolved;
-        }
+
         var linked = RocketDocking.linked(data, state.rocket.getRocketId());
         if (!linked && (action == null || action.type() != ActionType.NAVIGATE_TO && action.type() != ActionType.MAINTAIN_POSITION
                 && action.type() != ActionType.EXPLODE)) {
             // Craft without active guidance drift with their current velocity.
             var p = state.position;
             if (Math.hypot(p.vx(), p.vy()) > .001) state.positionRevision++;
-            state.position = p.placed(p.x() + p.vx() / 20, p.y() + p.vy() / 20, p.vx(), p.vy(), p.target(), p.orbit(), p.slot());
+            state.position = p.placed(p.x() + p.vx() * elapsed / 20, p.y() + p.vy() * elapsed / 20, p.vx(), p.vy(), p.target(), p.orbit(), p.slot());
         }
         if (action == null) {
             // Keep the explanation when the last card ended early.
@@ -210,6 +144,7 @@ public final class MissionController {
                 state.status = MissionState.STATUS_COMPLETE;
             return;
         }
+
         if (linked && (action.type() == ActionType.NAVIGATE_TO || action.type() == ActionType.DOCK
                 || action.type() == ActionType.DECOUPLE && !RocketDocking.preservesPorts(data, state,
                 action) || action.type() == ActionType.EXPLODE)) {
@@ -221,6 +156,7 @@ public final class MissionController {
             state.status = MissionState.STATUS_CARGO_WORKING;
             return;
         }
+
         switch (action.type()) {
             case PROCESS -> {
                 var visual = state.rocket.getFlight();
@@ -232,15 +168,43 @@ public final class MissionController {
             case UNDOCK -> RocketDocking.undock(data, state);
             case SCAN -> scan(server, data, state, system, action, tick);
             case TRANSMIT_INFORMATION -> transmit(server, state, system, action);
-            case NAVIGATE_TO -> MissionNavigation.tick(server, data, state, system, action, tick);
+            case NAVIGATE_TO -> MissionNavigation.tick(server, data, state, system, action, tick, elapsed);
             case CONNECT_ASTEROID -> connectAsteroid(data, state, system, action);
-            case DECOUPLE -> decouple(data, state, system, action, tick);
+            case DECOUPLE -> decouple(data, state, system, action);
             case DEPLOY_CUBESAT -> deploy(data, state, action);
             case BEAM_POWER -> SpacePowerService.step(data, state);
             case MAINTAIN_POSITION -> maintainPosition(data, state, system, action);
             case EXPLODE -> RocketDetonation.explode(server, data, state, system);
             case DISCONNECT_BOOSTER -> state.complete();
         }
+    }
+
+    /**
+     * Replaces a closest-asteroid selection with the asteroid it currently refers to. Returns false while none matches.
+     */
+    private static boolean resolveAsteroid(MissionState state, SpaceSimulation system) {
+
+        var action = state.action();
+        if (action == null) return true;
+        var selecting = state.transfer == null && action.type() == ActionType.NAVIGATE_TO && action.asteroidTarget().closest();
+        if (!selecting && !action.targetId().equals(FlightPlanAction.CLOSEST_ASTEROID)) return true;
+
+        var p = state.position;
+        var resolved = AsteroidTarget.resolve(action, system.knownObjects(state.knowledge), p.x(), p.y(), 0,
+                action.type() == ActionType.DECOUPLE ? p.asteroid() : p.target());
+        if (resolved.targetId().equals(FlightPlanAction.NO_TARGET)) {
+            state.status = "status.oritech_space_age.no_matching_asteroid";
+            return false;
+        }
+
+        state.plan = replaceCard(state.plan, resolved);
+        return true;
+    }
+
+    private static FlightPlan replaceCard(FlightPlan plan, FlightPlanAction changed) {
+
+        return plan.withBranches(plan.branches().stream().map(branch -> branch.isRoot() ? branch.withActions(branch.actions().stream()
+                .map(card -> card.id().equals(changed.id()) ? changed : card).toList()) : branch).toList());
     }
 
     private static void scan(MinecraftServer server, MissionSavedData data, MissionState state,
@@ -268,6 +232,8 @@ public final class MissionController {
                 return;
             }
         }
+
+        // Every segment with a scanner contributes its own battery.
         long available = 0;
         var scannerInstalled = false;
         for (var entry : state.rocket.getStaticSegments().entrySet()) {
@@ -280,15 +246,17 @@ public final class MissionController {
             state.status = MissionState.STATUS_SCAN_WAITING;
             return;
         }
+
         if (earthScan != null) {
             var worldTick = server.overworld().getGameTime();
             // Share the world scan budget across craft, even when the simulation runs faster in Creative.
             if (data.lastEarthScanTick == worldTick) {
-                state.status = "status.oritech_space_age.earth_scan_queued";
+                state.status = MissionState.STATUS_EARTH_SCAN_QUEUED;
                 return;
             }
             data.lastEarthScanTick = worldTick;
         }
+
         var remaining = requiredRF;
         for (var entry : state.rocket.getStaticSegments().entrySet()) {
             if (RocketHardware.of(entry.getValue()).scanners() == 0) continue;
@@ -298,6 +266,7 @@ public final class MissionController {
             remaining -= spent;
             if (remaining == 0) break;
         }
+
         if (earthScan != null) state.knowledge.addEarthReport(earthScan.run(server.overworld(), tick));
         else
             state.knowledge.scanRegion(objects, target, tick, state.position.x(), state.position.y(), SpaceBalance.SCAN_RANGE);
@@ -309,7 +278,7 @@ public final class MissionController {
                                  FlightPlanAction action) {
 
         state.advanceAction();
-        if (state.connected) {
+        if (state.canUpdateMission()) {
             deliverSurveyKnowledge(server, state, system);
             state.complete();
             state.status = MissionState.STATUS_INFORMATION_DELIVERED;
@@ -323,8 +292,7 @@ public final class MissionController {
     private static void connectAsteroid(MissionSavedData data, MissionState state, SpaceSimulation system,
                                         FlightPlanAction action) {
 
-        var target = system.truth().stream().filter(object -> object.id().equals(action.targetId()))
-                .findFirst().orElse(null);
+        var target = system.asteroidData(action.targetId()).orElse(null);
         var alreadyAttached = data.craft.values().stream().anyMatch(other -> other != state && !other.ended
                 && other.owner.equals(state.owner) && other.position.asteroid().equals(action.targetId()));
         if (alreadyAttached || !state.position.asteroid().equals(FlightPlanAction.NO_TARGET)) {
@@ -348,7 +316,7 @@ public final class MissionController {
     }
 
     private static void decouple(MissionSavedData data, MissionState state, SpaceSimulation system,
-                                 FlightPlanAction action, long tick) {
+                                 FlightPlanAction action) {
 
         if (!state.position.asteroid().equals(FlightPlanAction.NO_TARGET)
                 && action.targetId().equals(state.position.asteroid())) {
@@ -366,6 +334,8 @@ public final class MissionController {
             if (retained != null && detached != null) {
                 state.rocket.getDynamicSegments().get(retained).removeConnection(detached);
                 state.rocket.getDynamicSegments().get(detached).removeConnection(retained);
+
+                // Collect everything still connected to the detached side.
                 var component = new HashSet<UUID>();
                 var open = new ArrayDeque<UUID>();
                 open.add(detached);
@@ -375,7 +345,8 @@ public final class MissionController {
                         open.addAll(state.rocket.getDynamicSegments().get(id).getConnectedSegments());
                     }
                 }
-                if (!component.contains(retained)) split(data, state, component, action.id(), tick);
+
+                if (!component.contains(retained)) split(data, state, component, action.id());
             }
         }
         state.complete();
@@ -392,6 +363,7 @@ public final class MissionController {
             state.status = MissionState.STATUS_READY;
             return;
         }
+
         if (SolarPower.stationary(state) && SolarPower.output(state) > 0) {
             if (!StationServiceRules.available(state)) {
                 state.complete();
@@ -403,40 +375,37 @@ public final class MissionController {
             }
             return;
         }
+
+        // Without solar power the craft pays for its position with regular correction burns.
         var performance = RocketPerformanceCalculator.calculate(state.rocket);
-        var hasAntenna = state.rocket.getStaticSegments().values().stream()
-                .anyMatch(segment -> RocketHardware.of(segment).antennas() > 0);
-        var outOfCommunicationRF = hasAntenna && SpaceCommunications.poweredAntennas(state, false) == 0;
+        var hasAntenna = state.rocket.hardware().values().stream().anyMatch(hardware -> hardware.antennas() > 0);
+        var outOfCommunicationRF = hasAntenna && SpaceCommunications.poweredAntennas(state) == 0;
         if (performance.availableBurnSeconds() <= 0 || outOfCommunicationRF) {
             if (!RocketDocking.linked(data, state.rocket.getRocketId())) state.complete();
             state.status = MissionState.STATUS_STATION_KEEPING_EXHAUSTED;
             return;
         }
+
         if (state.advanceAction() % SpaceBalance.STATION_KEEPING_INTERVAL_TICKS == 0) {
             var mass = RocketDocking.mass(data, state);
             if (!state.position.asteroid().equals(FlightPlanAction.NO_TARGET)) {
-                mass += system.truth().stream()
-                        .filter(object -> object.id().equals(state.position.asteroid()))
-                        .mapToDouble(object -> object.mass() * SpaceBalance.KILOGRAMS_PER_ASTEROID_MASS)
-                        .findFirst().orElse(0);
+                mass += system.asteroidData(state.position.asteroid()).map(SpaceObjectData::mass).orElse(0f)
+                        * SpaceBalance.KILOGRAMS_PER_ASTEROID_MASS;
             }
-            var correctionSeconds = SpaceBalance.stationKeepingBurnSecondsPerSecond(
-                    performance.thrustNewtons(), mass) * SpaceBalance.STATION_KEEPING_INTERVAL_TICKS / 20;
-            state.rocket.getStaticSegments().forEach((id, segment) ->
-                    RocketHardware.of(segment).burn(state.rocket.getDynamicSegments().get(id), correctionSeconds));
+            var correctionSeconds = StationServiceRules.burnSeconds(performance.thrustNewtons(), mass, SpaceBalance.STATION_KEEPING_INTERVAL_TICKS);
+            state.rocket.hardware().forEach((id, hardware) -> hardware.burn(state.rocket.getDynamicSegments().get(id), correctionSeconds));
         }
         state.status = MissionState.STATUS_MAINTAINING_POSITION;
     }
 
     private static boolean maintainPositionConditionReached(MissionState state, FlightPlanAction action) {
 
-        var addon = action.addons().stream().filter(item -> item.type().isStationaryCondition())
-                .findFirst().orElse(null);
-        return addon != null && StationServiceRules.conditionReached(StationServiceRules.budgets(state.rocket), addon, 0, state.actionTicks() / 20d);
+        return action.addons().stream().anyMatch(addon -> addon.type().isStationaryCondition() && StationServiceRules.reached(state, addon));
     }
 
-    static MissionState split(MissionSavedData data, MissionState state, Set<UUID> detached, UUID action, long tick) {
+    static MissionState split(MissionSavedData data, MissionState state, Set<UUID> detached, UUID action) {
 
+        if (SolarPower.stationary(state)) data.power.changed();
         var childStatic = new HashMap<UUID, StaticRocketSegment>();
         var childDynamic = new HashMap<UUID, DynamicRocketSegment>();
         var parentStatic = new HashMap<>(state.rocket.getOriginalSegments());
@@ -447,23 +416,27 @@ public final class MissionController {
         });
         childDynamic.values().forEach(r -> r.getConnectedSegments().retainAll(detached));
         parentDynamic.values().forEach(r -> r.getConnectedSegments().removeAll(detached));
+
+        // The detached side continues its own branch of the program.
         var child = childBranch(state, action);
         var position = state.position;
         var attachment = state.transfer == null ? position : state.transfer.start.position();
         var takesAsteroid = childStatic.values().stream().anyMatch(s -> SegmentRef.of(s).equals(attachment.anchor()));
         var childPosition = position.withAttachment(takesAsteroid ? attachment.asteroid() : FlightPlanAction.NO_TARGET, attachment.anchor());
         if (takesAsteroid) state.position = position.withAttachment(FlightPlanAction.NO_TARGET, attachment.anchor());
-        var rocket = new ActiveRocketData(child.id(), childStatic, childDynamic, null);
+
+        // A saved branch can fly on many launches. Each physical craft needs its own identity.
+        var rocket = new ActiveRocketData(childStatic, childDynamic);
         rocket.copyLaunchFrom(state.rocket);
         childDynamic.values().forEach(r -> r.crafters.values().forEach(c -> c.reassignOperator(state.rocket.getRocketId(), rocket.getRocketId())));
         var mission = new MissionState(state.owner, rocket, takeChildProgram(state, child, rocket, state.plan.name()),
                 childPosition, state.knowledge.copy(), state.launch);
-        data.craft.put(rocket.getRocketId(), mission);
+        data.add(mission);
+
         var parent = new ActiveRocketData(state.rocket.getRocketId(), parentStatic, parentDynamic, state.rocket.getFlight());
         parent.copyLaunchFrom(state.rocket);
         state.rocket = parent;
-        var parentRefs = planRefs(parent);
-        state.plan = state.plan.withSegmentConfigurations(state.plan.segmentConfigurations().stream().filter(c -> parentRefs.contains(c.segment())).toList());
+        dropDetachedConfigurations(state);
         return mission;
     }
 
@@ -480,8 +453,9 @@ public final class MissionController {
         }
         var cube = holder.payloads.remove(action.payload());
         holder.layout.put(action.payload(), Blocks.AIR.defaultBlockState());
+
         var child = childBranch(state, action.id());
-        var rocket = cube.unfold(child.id(), action.payload());
+        var rocket = cube.unfold(UUID.randomUUID(), action.payload());
         rocket.copyLaunchFrom(state.rocket);
         var cubeName = cube.name().isBlank() ? "Cube-Sat" : cube.name();
         var name = state.plan.name().isBlank() ? cubeName : state.plan.name() + " · " + cubeName;
@@ -490,10 +464,17 @@ public final class MissionController {
                 FlightPlanAction.NO_TARGET, new SegmentRef(BlockPos.ZERO), p.headingX(), p.headingY());
         var mission = new MissionState(state.owner, rocket, takeChildProgram(state, child, rocket,
                 name.substring(0, Math.min(name.length(), RocketFlightPlanRules.MAX_ROCKET_NAME_LENGTH))), position, state.knowledge.copy(), state.launch);
-        data.craft.put(rocket.getRocketId(), mission);
-        var parentRefs = planRefs(state.rocket);
-        state.plan = state.plan.withSegmentConfigurations(state.plan.segmentConfigurations().stream().filter(c -> parentRefs.contains(c.segment())).toList());
+
+        data.add(mission);
+        dropDetachedConfigurations(state);
         state.complete();
+    }
+
+    private static void dropDetachedConfigurations(MissionState state) {
+
+        var refs = planRefs(state.rocket);
+        state.plan = state.plan.withSegmentConfigurations(state.plan.segmentConfigurations().stream()
+                .filter(configuration -> refs.contains(configuration.segment())).toList());
     }
 
     private static FlightPlanBranch childBranch(MissionState state, UUID action) {
@@ -520,6 +501,7 @@ public final class MissionController {
         state.plan.branches().stream().filter(b -> !b.isRoot() && !b.id().equals(child.id())).forEach(childBranches::add);
         var childRefs = planRefs(rocket);
         var childSettings = state.plan.segmentConfigurations().stream().filter(c -> childRefs.contains(c.segment())).toList();
+
         // The launched child owns its program now; it no longer occupies the parent's memory.
         var childBranchIds = new HashSet<UUID>();
         childBranchIds.add(child.id());
@@ -535,6 +517,7 @@ public final class MissionController {
                     found = true;
                 }
         } while (found);
+
         state.plan = state.plan.withBranches(state.plan.branches().stream().filter(b -> !childBranchIds.contains(b.id())).toList());
         return RocketFlightPlanRules.normalize(new FlightPlan(childBranches, childSettings, name, state.plan.category()));
     }
@@ -568,16 +551,13 @@ public final class MissionController {
                 || target.equals(state.rocket.getRocketId())) return false;
         if (!target.equals(SpaceObjects.EARTH_ID) && stations.stream().noneMatch(station -> station.id().equals(target)))
             return false;
-        var redirected = action.withTarget(target).withLanding(x, z, 0, 0);
-        var root = state.plan.root();
-        var plan = state.plan.withBranches(state.plan.branches().stream().map(branch -> branch.id().equals(root.id())
-                ? branch.withActions(branch.actions().stream().map(card -> card.id().equals(action.id()) ? redirected : card).toList())
-                : branch).toList());
+        var plan = replaceCard(state.plan, action.withTarget(target).withLanding(x, z, 0, 0));
         state.knowledge.merge(system.earthKnowledge);
         var validation = RocketFlightPlanRules.inspect(plan, state.rocket, system.knownObjects(state.knowledge), false, state.position, recipes, stations);
         if (!validation.valid()) return false;
         // Changing the beam destination keeps the current action's elapsed time and completion conditions.
         state.plan = validation.plan();
+        if (state.schedule != null) state.schedule.changed(state);
         state.status = MissionState.STATUS_UPDATE_ACCEPTED;
         return true;
     }
@@ -590,15 +570,18 @@ public final class MissionController {
     public static boolean replace(MissionState state, FlightPlan plan, SpaceSimulation system,
                                   Collection<RecipeHolder<VacuumRecipe>> recipes, List<DockingTarget> stations) {
 
-        if (!state.connected || state.ended) return false;
+        if (!state.canUpdateMission()) return false;
         // Stale editor drafts must not replay actions which completed while the player was editing.
         var finished = state.completed.stream().map(FlightPlanAction::id).collect(Collectors.toSet());
         plan = plan.withBranches(plan.branches().stream().map(branch -> branch.withActions(branch.actions().stream()
                 .filter(action -> !finished.contains(action.id())).toList())).toList());
+
         state.knowledge.merge(system.earthKnowledge);
         var validation = RocketFlightPlanRules.inspect(plan, state.rocket, system.knownObjects(state.knowledge), false, state.position, recipes, stations);
         if (!validation.valid()) return false;
         var validated = validation.plan();
+
+        // The running card keeps its progress unless it or the engine setup changed.
         var current = state.action();
         var unchangedCurrent = current != null && !validated.root().actions().isEmpty()
                 && current.equals(validated.root().actions().getFirst());
@@ -609,8 +592,10 @@ public final class MissionController {
             var next = validated.configurationFor(ref);
             return previous.booster() == next.booster() && previous.engineStages().equals(next.engineStages());
         });
+
         state.plan = validated;
         if (!unchangedCurrent || !unchangedGuidance || state.navigationBlocked()) state.resetAction();
+        if (state.schedule != null) state.schedule.changed(state);
         state.status = MissionState.STATUS_UPDATE_ACCEPTED;
         return true;
     }

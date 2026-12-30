@@ -26,6 +26,7 @@ import rearth.oritech.spaceage.init.SpaceAgeBlockEntities;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
 import rearth.oritech.spaceage.simulation.mission.MissionSavedData;
+import rearth.oritech.spaceage.simulation.survey.SpaceCommunications;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -38,8 +39,9 @@ public class GroundStationBlockEntity extends BlockEntity implements SpaceMachin
     private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private final List<BlockPos> antennas = new ArrayList<>();
-    private @Nullable UUID owner;
     public int connectedAntennas;
+    private @Nullable UUID owner;
+    private SpaceCommunications registered;
 
     public GroundStationBlockEntity(BlockPos pos, BlockState state) {
 
@@ -81,8 +83,29 @@ public class GroundStationBlockEntity extends BlockEntity implements SpaceMachin
     @Override
     public void bindNetwork(@Nullable UUID network) {
 
+        unregister();
         owner = network;
         setChanged();
+    }
+
+    private void unregister() {
+
+        if (registered != null) registered.station(GlobalPos.of(Level.OVERWORLD, worldPosition), null, 0);
+        registered = null;
+    }
+
+    @Override
+    public void setRemoved() {
+
+        unregister();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+
+        unregister();
+        super.onChunkUnloaded();
     }
 
     public void tick() {
@@ -90,11 +113,15 @@ public class GroundStationBlockEntity extends BlockEntity implements SpaceMachin
         if (!(level instanceof ServerLevel server) || level.dimension() != Level.OVERWORLD || owner == null) return;
         if (activeNetwork(SpaceSimulationSavedData.get(server.getServer())) == null) return;
         if (level.getGameTime() % 20 == 0) findAntennas();
+        var previous = connectedAntennas;
         connectedAntennas = 0;
         for (var pos : antennas) {
             if (level.hasChunkAt(pos) && level.getBlockState(pos).is(SpaceAgeBlocks.ANTENNA)) connectedAntennas++;
         }
-        MissionSavedData.get(server.getServer()).stations.put(GlobalPos.of(level.dimension(), worldPosition), this);
+        if (registered == null || previous != connectedAntennas) {
+            registered = MissionSavedData.get(server.getServer()).communications;
+            registered.station(GlobalPos.of(level.dimension(), worldPosition), owner, connectedAntennas);
+        }
     }
 
     private void findAntennas() {

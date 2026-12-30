@@ -13,19 +13,6 @@ import java.util.UUID;
 
 public interface SpaceMachine extends MenuProvider {
 
-    @Nullable UUID networkId();
-
-    void bindNetwork(@Nullable UUID network);
-
-    default @Nullable UUID activeNetwork(SpaceSimulationSavedData systems) {
-
-        var id = networkId();
-        if (id == null || systems.exists(id)) return id;
-        // An unloaded machine may outlive the last member of its network.
-        bindNetwork(null);
-        return null;
-    }
-
     static @Nullable SpaceMachine target(BlockEntity block) {
 
         if (block instanceof HoloControllerBlockEntity controller) return controller.station();
@@ -38,5 +25,18 @@ public interface SpaceMachine extends MenuProvider {
         var machine = target(player.level().getBlockEntity(pos));
         var network = SpaceSimulationSavedData.networkOf(server);
         return machine != null && network != null && network.equals(machine.networkId());
+    }
+
+    @Nullable UUID networkId();
+
+    void bindNetwork(@Nullable UUID network);
+
+    default @Nullable UUID activeNetwork(SpaceSimulationSavedData systems) {
+
+        var id = networkId();
+        if (id == null || systems.exists(id)) return id;
+        // An unloaded machine may outlive the last member of its network.
+        bindNetwork(null);
+        return null;
     }
 }

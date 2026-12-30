@@ -63,11 +63,6 @@ public final class StellarLighting {
     private final Map<Long, Long2ByteMap> emitters = new ConcurrentHashMap<>();
     private int radius;
 
-    public interface Access {
-
-        StellarLighting oritechSpaceAge$stellarLighting();
-    }
-
     public static StellarLighting get(Level level) {
 
         return ((Access) level).oritechSpaceAge$stellarLighting();
@@ -118,6 +113,16 @@ public final class StellarLighting {
             var level = context.player().level();
             get(level).apply(level, update.chunk(), update.sources());
         });
+    }
+
+    private static boolean surface(BlockState state) {
+
+        return opaque(state) || state.is(BlockTags.GROWS_CROPS);
+    }
+
+    private static boolean opaque(BlockState state) {
+
+        return state.getLightDampening() >= 15;
     }
 
     public int emission(BlockPos pos) {
@@ -270,14 +275,9 @@ public final class StellarLighting {
         if (visible) next.put(pos.asLong(), (byte) 15);
     }
 
-    private static boolean surface(BlockState state) {
+    public interface Access {
 
-        return opaque(state) || state.is(BlockTags.GROWS_CROPS);
-    }
-
-    private static boolean opaque(BlockState state) {
-
-        return state.getLightDampening() >= 15;
+        StellarLighting oritechSpaceAge$stellarLighting();
     }
 
     private record Update(ChunkPos chunk, Long2ByteMap sources) implements CustomPacketPayload {

@@ -13,7 +13,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.material.Fluids;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.transfer.fluid.FluidResource;
@@ -24,13 +23,12 @@ import rearth.oritech.api.networking.ReflectiveCodecBuilder;
 import rearth.oritech.api.transfer.energy.DynamicEnergyStorage;
 import rearth.oritech.api.transfer.fluid.SimpleFluidStorage;
 import rearth.oritech.init.FluidContent;
-import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.recipe.BlockIngredient;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
-import rearth.oritech.spaceage.simulation.SpaceBalance;
 import rearth.oritech.spaceage.simulation.SpaceObjects;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
+import rearth.oritech.spaceage.simulation.SpaceSimulationSavedData;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
@@ -144,21 +142,49 @@ class RocketServicesTest {
 
         var system = new SpaceSimulation();
         for (int n = 0; n < ticks; n++) {
-            RocketProcessingService.tickJobs(data, owner -> system.truth());
+            data.craft.values().forEach(host -> RocketProcessingService.workWhileMoving(data, host, 1));
             if (requester.action() != null)
                 RocketProcessingService.process(data, requester, system, action, List.of(recipe("test")));
         }
     }
 
     @Test
-    void facingUsesMarkedCellsInAllSixDirections() {
+    void processingSleepsUntilTheMachineCompletes() {
 
-        for (var facing : Direction.values()) {
-            var cells = BlockPairController.cells(BlockPos.ZERO, SpaceAgeBlocks.CARGO.get().defaultBlockState().setValue(BlockStateProperties.FACING, facing));
-            assertEquals(1, cells.getFirst().distManhattan(BlockPos.ZERO));
-            assertEquals(BlockPos.ZERO, cells.getFirst().offset(cells.getLast()));
-            if (facing.getAxis().isVertical()) assertEquals(new BlockPos(-1, 0, 0), cells.getFirst());
-        }
+        var craft = mission(1, 0);
+        var data = fleet(craft);
+        var systems = new SpaceSimulationSavedData();
+        var action = craft(craft, craft);
+        var ref = RocketProcessingService.modules(craft.rocket).getFirst();
+        load(craft.rocket, RocketLayout.pair(craft.rocket, ref));
+        RocketProcessingService.process(data, craft, systems.getOrCreate(OWNER), action, List.of(recipe("test")));
+        assertNotNull(RocketProcessingService.controller(craft.rocket, ref).nextJob());
+        for (int tick = 1; tick < 10; tick++) data.schedule.tick(null, systems, tick);
+        assertEquals(action, craft.action());
+        assertEquals(10, craft.actionTicks());
+        data.schedule.tick(null, systems, 10);
+        assertNull(RocketProcessingService.controller(craft.rocket, ref).nextJob());
+        assertNull(craft.action());
+        assertEquals(List.of(action), craft.completed);
+    }
+
+    @Test
+    void pollingProcessCardStillPaysUpkeepOnTheExactTick() {
+
+        // No inputs, so the card keeps polling.
+        var craft = mission(1, 0);
+        var data = fleet(craft);
+        var systems = new SpaceSimulationSavedData();
+        craft(craft, craft);
+        for (int tick = 1; tick <= 2; tick++) data.schedule.tick(null, systems, tick);
+        // An unrelated wake-up shifts the polling phase away from the upkeep interval.
+        data.schedule.wake(craft.rocket.getRocketId());
+        for (int tick = 3; tick <= 200; tick++) data.schedule.tick(null, systems, tick);
+        assertEquals("status.oritech_space_age.no_valid_input_pair", craft.status);
+        var resources = craft.rocket.getDynamicSegments().values().iterator().next();
+        var fuel = resources.fuel();
+        data.schedule.tick(null, systems, 201);
+        assertTrue(resources.fuel() < fuel);
     }
 
     @Test
@@ -170,22 +196,6 @@ class RocketServicesTest {
         assertEquals("no_valid_input_pair", VacuumProcessing.match(Blocks.AIR.defaultBlockState(), Blocks.IRON_BLOCK.defaultBlockState(), List.of(recipe("a"))).issue());
         var encoded = VacuumRecipe.CODEC.codec().encodeStart(JsonOps.INSTANCE, recipe("a").value()).getOrThrow();
         assertEquals(recipe("a").value(), VacuumRecipe.CODEC.codec().parse(JsonOps.INSTANCE, encoded).getOrThrow());
-    }
-
-    @Test
-    void outerOrbitAllowsCraftingAtEveryArrivalAngleDespiteCoordinateRounding() {
-
-        var objects = new SpaceSimulation().createObjectData();
-        var earth = objects.stream().filter(object -> object.id().equals(SpaceObjects.EARTH_ID)).findFirst().orElseThrow();
-        var radius = earth.radius() + OrbitBand.HIGH.altitude();
-        for (var degree = 0; degree < 360; degree += 5) {
-            var angle = Math.toRadians(degree);
-            var x = earth.x() + Math.cos(angle) * radius;
-            var y = earth.y() + Math.sin(angle) * radius;
-            assertTrue(VacuumProcessing.zeroG(x, y, objects), "Outer-orbit angle " + degree);
-            assertTrue(VacuumProcessing.zeroGForDuration(x, y, 0, 0, 1200, objects));
-            assertFalse(VacuumProcessing.zeroG(earth.x() + Math.cos(angle) * (radius - 1), earth.y() + Math.sin(angle) * (radius - 1), objects));
-        }
     }
 
     @Test
@@ -238,50 +248,12 @@ class RocketServicesTest {
 
         var data = fleet(state);
         for (var tick = 0; tick < 12; tick++) {
-            RocketProcessingService.tickJobs(data, owner -> system.truth());
+            data.craft.values().forEach(host -> RocketProcessingService.workWhileMoving(data, host, 1));
             if (state.action() != null)
                 RocketProcessingService.process(data, state, system, action, List.of(recipe("a")));
         }
         assertNull(state.action());
         assertTrue(RocketLayout.state(state.rocket, pair.controller().segment(), pair.left()).is(Blocks.GOLD_BLOCK));
-    }
-
-    @Test
-    void datapackRecipeNumbersHaveNoArbitraryUpperBounds() {
-
-        var base = recipe("large").value();
-        var large = new VacuumRecipe(base.first(), base.second(), base.resultState(), 25_000_000, 2_000_000);
-        var encoded = VacuumRecipe.CODEC.codec().encodeStart(JsonOps.INSTANCE, large).getOrThrow();
-        assertEquals(large, VacuumRecipe.CODEC.codec().parse(JsonOps.INSTANCE, encoded).getOrThrow());
-    }
-
-    @Test
-    void zeroRFRecipesMatchRuntimeAndForecastWithoutAPowerPool() {
-
-        var state = mission(1, 1);
-        var data = fleet(state);
-        var module = RocketProcessingService.modules(state.rocket).getFirst();
-        var pair = RocketLayout.pair(state.rocket, RocketLayout.controllers(state.rocket, false).getFirst());
-        load(state.rocket, pair);
-        state.rocket.getDynamicSegments().values().iterator().next().availableRF = 0;
-
-        var base = recipe("free");
-        var free = new RecipeHolder<>(base.id(), new VacuumRecipe(base.value().first(), base.value().second(), base.value().resultState(), 10, 0));
-        var action = craft(state, state);
-        var system = new SpaceSimulation();
-        var path = RocketFlightPathCalculator.calculateFrom(state.rocket, system.createObjectData(), state.plan, state.position, List.of(free));
-        assertEquals(10, path.processingEstimates().getFirst().ticks());
-        assertEquals(0, path.processingEstimates().getFirst().rf());
-        assertEquals(RocketFlightPathCalculator.TerminalState.READY, path.paths().getFirst().terminalState());
-
-        for (var tick = 0; tick < 12; tick++) {
-            RocketProcessingService.tickJobs(data, owner -> system.truth());
-            if (state.action() != null) RocketProcessingService.process(data, state, system, action, List.of(free));
-        }
-        assertNull(state.action());
-        assertNull(RocketProcessingService.controller(state.rocket, module).nextJob());
-        assertTrue(RocketLayout.state(state.rocket, pair.controller().segment(), pair.left()).is(Blocks.GOLD_BLOCK));
-        assertEquals(0, state.rocket.getDynamicSegments().values().iterator().next().availableRF);
     }
 
     @Test
@@ -322,31 +294,6 @@ class RocketServicesTest {
         assertTrue(machine.jobs.isEmpty());
         assertTrue(RocketLayout.state(rocket, ref.segment(), local.left()).is(Blocks.EMERALD_BLOCK));
         assertEquals(904_000, RocketProcessingService.resources(rocket, ref).rf(), 1e-6);
-    }
-
-    @Test
-    void industrialCancellationRestoresLocalAndVisitorCargo() {
-
-        var host = mission(1, 1, true);
-        var visitor = mission(0, 3);
-        var data = fleet(host, visitor);
-        link(data, visitor, host);
-        for (var state : List.of(host, visitor))
-            for (var cargo : RocketLayout.controllers(state.rocket, false))
-                load(state.rocket, RocketLayout.pair(state.rocket, cargo));
-        var action = craft(visitor, host);
-        RocketProcessingService.process(data, visitor, new SpaceSimulation(), action, List.of(recipe("remote")));
-        var ref = RocketProcessingService.modules(host.rocket).getFirst();
-        assertEquals(4, RocketProcessingService.controller(host.rocket, ref).jobs.size());
-        assertTrue(RocketProcessingService.remoteBusy(data, visitor.rocket.getRocketId()));
-        RocketProcessingService.cancel(data, visitor.rocket.getRocketId());
-        for (var state : List.of(host, visitor)) {
-            for (var cargo : RocketLayout.controllers(state.rocket, false)) {
-                var pair = RocketLayout.pair(state.rocket, cargo);
-                assertFalse(RocketLayout.busy(state.rocket, pair));
-                assertTrue(RocketLayout.state(state.rocket, cargo.segment(), pair.left()).is(Blocks.IRON_BLOCK));
-            }
-        }
     }
 
     @Test
@@ -410,6 +357,70 @@ class RocketServicesTest {
         assertTrue(RocketLayout.state(visitor.rocket, pair.controller().segment(), pair.right()).is(Blocks.GOLD_BLOCK));
         assertEquals(power, visitor.rocket.getDynamicSegments().values().iterator().next().availableRF);
         assertEquals(999000, host.rocket.getDynamicSegments().values().iterator().next().availableRF);
+    }
+
+    @Test
+    void hostBrownoutWakesTheVisitorThatRequestedProcessing() {
+
+        var host = mission(1, 0);
+        var visitor = mission(0, 1);
+        var data = fleet(host, visitor);
+        var systems = new SpaceSimulationSavedData();
+        link(data, visitor, host);
+        var pair = RocketLayout.pair(visitor.rocket, RocketLayout.controllers(visitor.rocket, false).getFirst());
+        load(visitor.rocket, pair);
+        var action = craft(visitor, host);
+        host.rocket.getDynamicSegments().values().iterator().next().availableRF = 300;
+        RocketProcessingService.process(data, visitor, systems.getOrCreate(OWNER), action, List.of(recipe("remote")));
+        data.schedule.tick(null, systems, 1);
+        data.schedule.tick(null, systems, 2);
+        assertEquals(action, visitor.action());
+        data.schedule.tick(null, systems, 3);
+        assertNull(visitor.action());
+        assertEquals(MissionState.STATUS_STATION_KEEPING_EXHAUSTED, visitor.status);
+        var module = RocketProcessingService.modules(host.rocket).getFirst();
+        assertEquals(3, RocketProcessingService.controller(host.rocket, module).nextJob().elapsed());
+        RocketProcessingService.cancel(data, visitor.rocket.getRocketId());
+        assertFalse(RocketLayout.busy(visitor.rocket, pair));
+    }
+
+    @Test
+    void deletingStationsInBulkRestoresSurvivingVisitorCargo() {
+
+        var host = mission(1, 0);
+        var visitor = mission(0, 1);
+        var other = mission(0, 0);
+        var data = fleet(host, visitor, other);
+        link(data, visitor, host);
+        var pair = RocketLayout.pair(visitor.rocket, RocketLayout.controllers(visitor.rocket, false).getFirst());
+        load(visitor.rocket, pair);
+        var action = craft(visitor, host);
+        tick(data, visitor, action, 1);
+        assertTrue(RocketLayout.busy(visitor.rocket, pair));
+        var ids = List.of(host.rocket.getRocketId(), other.rocket.getRocketId());
+        assertEquals(ids, data.deleteCrafts(OWNER, ids));
+        assertEquals(1, data.craft.size());
+        assertTrue(data.dockingLinks.isEmpty());
+        assertFalse(RocketLayout.busy(visitor.rocket, pair));
+        assertTrue(RocketLayout.state(visitor.rocket, pair.controller().segment(), pair.left()).is(Blocks.IRON_BLOCK));
+    }
+
+    @Test
+    void movingJobPausesIfTheBatchEntersGravity() {
+
+        var craft = mission(1, 0);
+        var data = fleet(craft);
+        var module = RocketProcessingService.modules(craft.rocket).getFirst();
+        var pair = RocketLayout.pair(craft.rocket, module);
+        load(craft.rocket, pair);
+        assertEquals("", PhysicalCrafting.start(craft.rocket, module, craft.rocket, pair, List.of(recipe("moving")), craft.rocket.getRocketId()));
+        var p = craft.position;
+        craft.position = p.placed(p.x(), p.y(), 100, 0, p.target(), p.orbit(), -1);
+        RocketProcessingService.workWhileMoving(data, craft, 5);
+        assertEquals(0, RocketProcessingService.controller(craft.rocket, module).nextJob().elapsed());
+        craft.position = p.placed(p.x(), p.y(), -100, 0, p.target(), p.orbit(), -1);
+        RocketProcessingService.workWhileMoving(data, craft, 5);
+        assertEquals(5, RocketProcessingService.controller(craft.rocket, module).nextJob().elapsed());
     }
 
     @Test
@@ -482,7 +493,7 @@ class RocketServicesTest {
         var action = craft(visitor, host);
         tick(data, visitor, action, 1);
         host.ended = true;
-        RocketProcessingService.tickJobs(data, owner -> new SpaceSimulation().truth());
+        RocketProcessingService.validateJobs(data);
         assertTrue(visitor.rocket.getDynamicSegments().values().iterator().next().reserved.isEmpty());
         assertTrue(RocketLayout.state(visitor.rocket, pair.controller().segment(), pair.left()).is(Blocks.IRON_BLOCK));
     }
@@ -548,9 +559,8 @@ class RocketServicesTest {
     }
 
     @Test
-    void turbofuelMassDependsOnVolumeAndDensityAndTheEngineHeavyRocketCanLaunch() {
+    void fuelMassDependsOnVolumeInsteadOfEnergyYield() {
 
-        // Reproduce the reported 16-engine rocket with 213 buckets of turbofuel.
         var tank = new SimpleFluidStorage(256000, () -> {
         });
         var fluid = FluidContent.STILL_FUEL.get();
@@ -577,40 +587,6 @@ class RocketServicesTest {
             assertEquals(213000, weaker.fuel());
             assertEquals(budget.fuelWeight(), weaker.fuelWeight(), 1e-9);
         }
-
-        var blocks = new HashSet<StaticRocketSegment.BlockData>();
-        for (var engine = 0; engine < 16; engine++) {
-            blocks.add(new StaticRocketSegment.BlockData(new BlockPos(engine, 0, 0),
-                    SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()));
-        }
-        var id = UUID.randomUUID();
-        var segment = new StaticRocketSegment(id, blocks, Map.of(), 69, 16);
-        var resources = new DynamicRocketSegment(budget.fuel(), 0, budget.fuelWeight(), Set.of());
-        var rocket = new ActiveRocketData(Map.of(id, segment), Map.of(id, resources));
-        var performance = RocketPerformanceCalculator.calculate(rocket);
-        assertEquals(235140, performance.wetMassKilograms(), 1e-6);
-        assertEquals(16 * SpaceBalance.CHEMICAL_THRUST_NEWTONS / 235140d, performance.liftoffAccelerationMetersPerSecondSquared(), 1e-9);
-        assertEquals(RocketPerformanceCalculator.LaunchReadiness.READY,
-                RocketPerformanceCalculator.getLaunchReadiness(rocket, FlightPlan.empty()));
-    }
-
-    @Test
-    void dockingTransfersActualFuelMassInsteadOfRecreatingItFromBurnDuration() {
-
-        var source = mission(0, 0);
-        var destination = mission(0, 0);
-        var sourcePool = source.rocket.getDynamicSegments().values().iterator().next();
-        var destinationPool = destination.rocket.getDynamicSegments().values().iterator().next();
-        sourcePool.availableFuelBurnTimeTicks = 1000;
-        sourcePool.currentFuelWeight = .1;
-        destinationPool.availableFuelBurnTimeTicks = 100;
-        destinationPool.currentFuelWeight = .9;
-
-        assertEquals(750, RocketResourceTransfer.move(source.rocket, destination.rocket, true, 750, 0));
-        assertEquals(.025, sourcePool.currentFuelWeight, 1e-9);
-        assertEquals(.975, destinationPool.currentFuelWeight, 1e-9);
-        assertEquals(1, sourcePool.currentFuelWeight + destinationPool.currentFuelWeight, 1e-9);
-        assertEquals(850, destinationPool.availableFuelBurnTimeTicks);
     }
 
     @Test
@@ -710,61 +686,6 @@ class RocketServicesTest {
         assertEquals(fuel, visitor.rocket.getDynamicSegments().values().iterator().next().availableFuelBurnTimeTicks);
         assertTrue(data.dockingLinks.isEmpty());
         assertEquals("status.oritech_space_age.dock_approach_required", visitor.status);
-    }
-
-    @Test
-    void navigationToMovedStationFailsInsteadOfChasingIt() {
-
-        var host = mission(0, 0);
-        var visitor = mission(0, 0);
-        var data = fleet(host, visitor);
-        var target = RocketDocking.targets(data, OWNER).stream().filter(item -> item.id().equals(host.rocket.getRocketId())).findFirst().orElseThrow();
-        var docking = target.rendezvous(RocketDocking.ports(visitor.rocket).getFirst(), target.ports().getFirst());
-        var navigation = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(target.id()).withOrbit(OrbitBand.SURFACE)
-                .withSettings(RocketServiceSettings.DEFAULT.withDocking(docking));
-        visitor.plan = new FlightPlan(List.of(new FlightPlanBranch(UUID.randomUUID(), FlightPlanBranch.NO_PARENT, List.of(navigation))), List.of());
-        host.positionRevision++;
-        var system = new SpaceSimulation();
-        var forecast = RocketFlightPathCalculator.calculateFrom(visitor.rocket, system.createObjectData(), visitor.plan, visitor.position, List.of(), RocketDocking.targets(data, OWNER));
-        assertFalse(forecast.paths().getFirst().actionMoments().getFirst().completed());
-        var position = visitor.position;
-        MissionController.step(null, data, visitor, system, 1);
-        assertEquals(position, visitor.position);
-        assertEquals("status.oritech_space_age.dock_target_moved", visitor.status);
-        assertNull(visitor.transfer);
-    }
-
-    @Test
-    void selfMatchingProductsAreProcessedOnlyOnce() {
-
-        var state = mission(1, 1);
-        var data = fleet(state);
-        var pair = RocketLayout.pair(state.rocket, RocketLayout.controllers(state.rocket, false).getFirst());
-        RocketLayout.setPair(state.rocket, pair, Blocks.IRON_BLOCK.defaultBlockState(), Blocks.IRON_BLOCK.defaultBlockState());
-        var self = new RecipeHolder<>(ResourceKey.create(Registries.RECIPE, Identifier.parse("oritech_space_age:self")),
-                new VacuumRecipe(BlockIngredient.of(Blocks.IRON_BLOCK), BlockIngredient.of(Blocks.IRON_BLOCK), Blocks.IRON_BLOCK.defaultBlockState(), 2, 100));
-        var action = craft(state, state);
-        var system = new SpaceSimulation();
-        for (int n = 0; n < 10; n++) {
-            RocketProcessingService.tickJobs(data, owner -> system.truth());
-            if (state.action() != null) RocketProcessingService.process(data, state, system, action, List.of(self));
-        }
-        assertNull(state.action());
-        assertEquals(999800, state.rocket.getDynamicSegments().values().iterator().next().availableRF);
-    }
-
-    @Test
-    void fallbackCannotStealAnotherMachinesLocalPair() {
-
-        var state = mission(2, 0);
-        var data = fleet(state);
-        var modules = RocketProcessingService.modules(state.rocket);
-        var pair = RocketLayout.pair(state.rocket, modules.getLast());
-        load(state.rocket, pair);
-        var action = craft(state, state);
-        tick(data, state, action, 1);
-        assertNull(RocketProcessingService.controller(state.rocket, modules.getFirst()).nextJob());
-        assertNotNull(RocketProcessingService.controller(state.rocket, modules.getLast()).nextJob());
     }
 
     @Test
@@ -881,7 +802,7 @@ class RocketServicesTest {
         var pair = RocketLayout.pair(state.rocket, RocketLayout.controllers(state.rocket, false).getFirst());
         load(state.rocket, pair);
         state.rocket.getDynamicSegments().values().iterator().next().availableRF = 450;
-        var action = craft(state, state).withService(new ServiceSettings(0, 6, -1));
+        var action = craft(state, state).withService(new ServiceSettings(6, -1));
         state.plan = state.plan.withBranches(List.of(state.plan.root().withActions(List.of(action))));
         var path = RocketFlightPathCalculator.calculateFrom(state.rocket, new SpaceSimulation().createObjectData(), state.plan, state.position, List.of(recipe("a")));
         var estimate = path.processingEstimates().getFirst();

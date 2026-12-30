@@ -6,7 +6,11 @@
   "materials": [
     {
       "block": "oritech_space_age:superdense_quartz_ore",
-      "weight": 70
+      "weight": 55
+    },
+    {
+      "block": "oritech_space_age:superdense_gold_ore",
+      "weight": 15
     },
     {
       "block": "oritech_space_age:lunar_regolith",

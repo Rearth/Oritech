@@ -2,9 +2,15 @@ package rearth.oritech.spaceage.client.rocket;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.transfer.fluid.FluidResource;
+import org.jetbrains.annotations.Nullable;
 import rearth.oritech.spaceage.SpaceAgeConfig;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.RocketEngineBlock;
@@ -13,12 +19,16 @@ import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeCreativeTabs;
+import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
+import rearth.oritech.spaceage.simulation.SpaceUnits;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
+import rearth.oritech.spaceage.simulation.rocket.RocketLayout;
 import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
 import rearth.oritech.util.TooltipHelper;
 
 import java.text.NumberFormat;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -41,6 +51,53 @@ public final class RocketPartTooltips {
             lines.add(Component.translatable("tooltip.oritech.item_extra_info").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             return;
         }
+
+        describe(block, lines);
+        if (block instanceof RocketEngineBlock engine && (engine.getType() == Type.ELITE || engine.getType() == Type.EXOTIC))
+            lines.add(text("corner"));
+        if (block instanceof VacuumCrafterBlock.Industrial) lines.add(text("center"));
+    }
+
+    /**
+     * Everything a mounted block weighs and adds to its craft.
+     *
+     * @param level the world to read storage sizes from at {@code pos}, if there is one.
+     */
+    public static List<Component> mounted(BlockState state, @Nullable Level level, BlockPos pos) {
+
+        var block = state.getBlock();
+        var lines = new ArrayList<Component>();
+        lines.add(block.getName().withStyle(ChatFormatting.BOLD));
+        var cells = block instanceof AssemblyBlock assembly ? assembly.cellCount() : 1;
+        lines.add(stat("mass", SpaceUnits.mass(RocketLayout.mass(state) * cells * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT)));
+        var described = lines.size();
+        describe(block, lines);
+
+        var holder = block.builtInRegistryHolder();
+        var solar = holder.getData(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS);
+        if (solar != null && solar > 0) lines.add(stat("solar", number(solar) + " RF/t"));
+        var explosive = RocketLayout.explosive(state);
+        if (explosive > 0) lines.add(stat("explosive", SpaceUnits.energy(explosive)));
+        var aperture = holder.getData(SpaceAgeDataMaps.BEAM_APERTURE_MATERIALS);
+        if (aperture != null && aperture > 0)
+            lines.add(stat("aperture", TooltipHelper.getEnergyText((long) (aperture * SpaceBalance.BEAM_RF_PER_GLASS)) + " RF/t"));
+
+        // Capacities only exist on the placed block. Launch ramps preview a design which is not built anywhere.
+        if (level != null && level.getBlockState(pos) == state) {
+            var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
+            if (energy != null && energy.getCapacityAsLong() > 0)
+                lines.add(stat("rf_storage", TooltipHelper.getEnergyText(energy.getCapacityAsLong()) + " RF"));
+            var fluid = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
+            var volume = 0L;
+            for (int slot = 0; fluid != null && slot < fluid.size(); slot++)
+                volume += fluid.getCapacityAsLong(slot, FluidResource.EMPTY);
+            if (volume > 0) lines.add(stat("fluid_storage", number(volume) + " mB"));
+        }
+        if (lines.size() == described && !state.is(SpaceAgeBlocks.CUBE_SAT)) lines.add(text("structural"));
+        return lines;
+    }
+
+    private static void describe(Block block, List<Component> lines) {
 
         if (block instanceof RocketEngineBlock engine) {
             engine(lines, engine);
@@ -69,7 +126,6 @@ public final class RocketPartTooltips {
             crafter(lines, crafter);
         } else if (block == SpaceAgeBlocks.ANTENNA.get()) {
             lines.add(text("antenna"));
-            lines.add(stat("range", number(SpaceBalance.ANTENNA_RANGE / 1000) + " km"));
             lines.add(stat("power", SpaceBalance.ANTENNA_RF + " RF/t"));
         } else if (block == SpaceAgeBlocks.SPACE_SCANNER.get()) {
             lines.add(text("scanner"));
@@ -111,12 +167,11 @@ public final class RocketPartTooltips {
             }
         }
         if (type == Type.ION) {
-            lines.add(stat("vacuum_thrust", number(thrust) + " N"));
-            lines.add(stat("air_thrust", number(thrust * SpaceBalance.ION_ATMOSPHERE) + " N"));
+            lines.add(stat("vacuum_thrust", SpaceUnits.force(thrust)));
+            lines.add(stat("air_thrust", SpaceUnits.force(thrust * SpaceBalance.ION_ATMOSPHERE)));
         } else {
-            lines.add(stat("thrust", number(thrust) + " N"));
+            lines.add(stat("thrust", SpaceUnits.force(thrust)));
         }
-        if (type == Type.ELITE || type == Type.EXOTIC) lines.add(text("corner"));
     }
 
     private static void crafter(List<Component> lines, VacuumCrafterBlock crafter) {
@@ -129,7 +184,6 @@ public final class RocketPartTooltips {
         if (industrial) {
             lines.add(stat("speed", "2.5×"));
             lines.add(stat("power", number(PhysicalCrafting.INDUSTRIAL_RF) + " RF/t"));
-            lines.add(text("center"));
         } else {
             var rates = SpaceAgeClientRecipes.vacuum().stream().mapToInt(recipe -> recipe.value().rfPerTick()).summaryStatistics();
             if (rates.getCount() == 0) lines.add(stat("power", text("per_recipe")));

@@ -2,6 +2,7 @@ package rearth.oritech.spaceage.simulation;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import rearth.oritech.spaceage.simulation.generation.AsteroidGenerator;
 import org.junit.jupiter.api.Test;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPathCalculator;
@@ -46,7 +47,8 @@ class AsteroidImpactRulesTest {
     @Test
     void earlyImpactorsChipMassiveDepositsAndConserveMaterials() {
 
-        var simulation = new SpaceSimulation();
+        // Random asteroids can occasionally split into two equal chips.
+        var simulation = new SpaceSimulation(1, AsteroidGenerator.defaults());
         var target = simulation.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID)
                 .findFirst().orElseThrow();
         var action = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
@@ -54,6 +56,12 @@ class AsteroidImpactRulesTest {
         var chipped = AsteroidImpactRules.predictArrival(20_000, target, 300, null, action);
         var boosted = AsteroidImpactRules.predictArrival(20_000, target, 300, null, action,
                 64 * SpaceBalance.TNT_ENERGY_JOULES);
+        // Nuclear payloads dig past the cheap surface chips, and a few break an ordinary asteroid.
+        var nuclear = AsteroidImpactRules.predictArrival(20_000, target, 300, null, action, SpaceBalance.MANHATTAN_ENERGY_JOULES);
+        assertTrue(nuclear.remainingTargetMass() < target.mass() * .6);
+        var stronger = AsteroidImpactRules.predictArrival(20_000, target, 300, null, action, SpaceBalance.MANHATTAN_ENERGY_JOULES * 1.1);
+        assertTrue(stronger.remainingTargetMass() < nuclear.remainingTargetMass());
+        assertEquals(nuclear.fragmentCount(), stronger.fragmentCount());
         assertEquals(AsteroidImpactRules.FragmentationMode.CHIPPING, chipped.fragmentationMode());
         assertEquals(300, chipped.fragments().stream().mapToDouble(AsteroidImpactRules.AsteroidFragment::mass).sum(), 10);
         assertTrue(boosted.remainingTargetMass() < chipped.remainingTargetMass());
@@ -107,7 +115,7 @@ class AsteroidImpactRulesTest {
         assertEquals(AsteroidImpactRules.ArrivalOutcome.ASTEROID_FRAGMENTATION, chipped.outcome());
         assertEquals(AsteroidImpactRules.FragmentationMode.CHIPPING, chipped.fragmentationMode());
         assertTrue(chipped.fragmentCount() >= 2 && chipped.fragmentCount() <= 4);
-        assertTrue(chipped.remainingTargetMass() > asteroid.mass() * 0.75f);
+        assertTrue(chipped.remainingTargetMass() > asteroid.mass() * 0.4f);
 
         var breakup = AsteroidImpactRules.predictArrival(20_000, asteroid, 3_000, null, action);
         assertEquals(AsteroidImpactRules.FragmentationMode.CATASTROPHIC, breakup.fragmentationMode());

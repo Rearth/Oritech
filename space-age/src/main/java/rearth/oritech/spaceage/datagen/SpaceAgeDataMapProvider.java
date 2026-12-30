@@ -45,7 +45,7 @@ public final class SpaceAgeDataMapProvider extends DataMapProvider {
         melting.add(Blocks.RED_SAND.builtInRegistryHolder(), Blocks.GLASS.defaultBlockState(), false);
         var explosives = builder(SpaceAgeDataMaps.ROCKET_EXPLOSIVES);
         explosives.add(Blocks.TNT.builtInRegistryHolder(), SpaceBalance.TNT_ENERGY_JOULES, false);
-        explosives.add(BlockContent.LOW_YIELD_NUCLEAR_EXPLOSION_DEVICE.getId(), SpaceBalance.TNT_ENERGY_JOULES * 100, false);
-        explosives.add(BlockContent.MANHATTAN_MODULE.getId(), SpaceBalance.TNT_ENERGY_JOULES * 1000, false);
+        explosives.add(BlockContent.LOW_YIELD_NUCLEAR_EXPLOSION_DEVICE.getId(), SpaceBalance.LOW_YIELD_NUKE_ENERGY_JOULES, false);
+        explosives.add(BlockContent.MANHATTAN_MODULE.getId(), SpaceBalance.MANHATTAN_ENERGY_JOULES, false);
     }
 }

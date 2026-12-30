@@ -28,7 +28,7 @@ public final class RocketTransferRoute {
     static Route solve(Craft craft, Context context, SpaceSimulation.FlightPlanAction action,
                        SpaceSimulation.SpaceObjectData target, double endX, double endY) {
 
-        return solve(craft, context, action, target, endX, endY, craft.burnProfile(context));
+        return solve(craft, context, action, target, endX, endY, craft.burnProfile(context), context.explainFailures);
     }
 
     private static double steeringEfficiency(FlightCurve curve) {
@@ -37,7 +37,8 @@ public final class RocketTransferRoute {
     }
 
     private static Route solve(Craft craft, Context context, SpaceSimulation.FlightPlanAction action,
-                               SpaceSimulation.SpaceObjectData target, double endX, double endY, RocketBurnProfile burnProfile) {
+                               SpaceSimulation.SpaceObjectData target, double endX, double endY, RocketBurnProfile burnProfile,
+                               boolean explain) {
 
         craft.navigationFailure = null;
         var dx = endX - craft.x;
@@ -130,22 +131,29 @@ public final class RocketTransferRoute {
         var localArrival = gravityAlong(context, curve, curve.length(), craft.time);
         var curveEfficiency = efficiency;
         if (departure != null && speed < .001 && acceleration * efficiency + localDeparture <= 0) {
-            craft.navigationFailure = new NavigationFailure("departure_thrust", acceleration * efficiency, -localDeparture);
+            craft.navigationFailure = new NavigationFailure("departure_thrust", acceleration * efficiency, -localDeparture)
+                    .withThrust(-localDeparture / efficiency * craft.mass(), acceleration * craft.mass());
             return null;
         }
-        var events = new EventTransfer(craft, context, curve, speed, arrival, efficiency, brakingCredit).solve(cap, freeArrival);
+        var transfer = new EventTransfer(craft, context, curve, speed, arrival, efficiency, brakingCredit);
+        var events = transfer.solve(cap, freeArrival);
         // The vacuum stopping estimate can miss an atmospheric crossing on a long reversal.
         // Grow enough to escape a too-short stopping curve; tiny extensions leave artificial launch-speed gaps.
         for (int approach = 0; events == null && speed > arrival && !freeArrival && approach < 4; approach++) {
             startHandle *= 2;
             curve = FlightCurve.between(craft.x, craft.y, endX, endY, sx, sy, ex, ey, startHandle, stoppedArrival);
             efficiency = steeringEfficiency(curve);
-            events = new EventTransfer(craft, context, curve, speed, arrival, efficiency, brakingCredit).solve(Math.min(cap, speed), false);
+            transfer = new EventTransfer(craft, context, curve, speed, arrival, efficiency, brakingCredit);
+            events = transfer.solve(Math.min(cap, speed), false);
         }
+        var strongest = burnProfile.intervals().stream().mapToDouble(interval -> interval.acceleration() * curveEfficiency).max().orElse(0);
+        var sinking = action.orbit() == SpaceSimulation.OrbitBand.SURFACE && hasSurface(target) && strongest <= localArrival;
+        if (events == null && sinking && !freeArrival && arrival > 0) events = transfer.solveSinking(cap);
         if (events == null) {
-            var strongest = burnProfile.intervals().stream().mapToDouble(interval -> interval.acceleration() * curveEfficiency).max().orElse(0);
-            if (action.orbit() == SpaceSimulation.OrbitBand.SURFACE && hasSurface(target) && strongest <= localArrival) {
+            if (sinking) {
                 craft.navigationFailure = new NavigationFailure("braking_thrust", strongest, localArrival);
+                if (explain && !freeArrival)
+                    suggestBraking(craft, context, action, target, endX, endY, burnProfile, curve, speed, arrival, cap, efficiency, brakingCredit, transfer.lowestArrivalSpeed());
                 return null;
             }
             var climb = Math.sqrt(Math.max(0, -2 * gravity * curve.length()));
@@ -159,12 +167,60 @@ public final class RocketTransferRoute {
                 craft.navigationFailure = new NavigationFailure("braking_budget", burnProfile.deltaV() * efficiency, speed - arrival);
             if (craft.navigationFailure == null)
                 craft.navigationFailure = new NavigationFailure("approach_search", speed, arrival);
+            if (explain && !freeArrival && arrival <= cap)
+                suggestBraking(craft, context, action, target, endX, endY, burnProfile, curve, speed, arrival, cap, efficiency, brakingCredit, transfer.lowestArrivalSpeed());
             return null;
         }
         var factor = events.stream().filter(event -> event.direction() < 0).mapToDouble(EventTransfer.Event::fuelFactor).findFirst().orElse(1);
         craft.navigationFailure = null;
         return new Route(events, EventTransfer.duration(events), curve, efficiency,
                 new ParachuteLanding.Result(parachuteCount, craft.mass(), brakingCredit, factor));
+    }
+
+    /**
+     * Adds the slowest arrival these engines can manage, and the thrust which would reach the requested speed.
+     */
+    private static void suggestBraking(Craft craft, Context context, SpaceSimulation.FlightPlanAction action,
+                                       SpaceSimulation.SpaceObjectData target, double endX, double endY, RocketBurnProfile burnProfile,
+                                       FlightCurve curve, double speed, double arrival, double cap, double efficiency, double brakingCredit,
+                                       double lowest) {
+
+        var failure = craft.navigationFailure;
+        // Cards take whole numbers. Only suggest a speed which the solver accepts for this exact leg.
+        if (Double.isFinite(lowest)) {
+            for (var margin : new double[]{1, 1.02, 1.1, 1.3}) {
+                var candidate = (int) Math.ceil(lowest * margin);
+                if (candidate > cap || candidate > 100_000) break;
+                var slower = action.withVelocity(SpaceSimulation.ArrivalVelocityMode.CUSTOM, candidate);
+                if (solve(craft, context, slower, target, endX, endY, burnProfile, false) == null) continue;
+                failure = failure.withLowestArrival(candidate);
+                break;
+            }
+        }
+
+        var atmosphere = FlightEnvironment.atmosphere(context, endX, endY, craft.time);
+        var available = craft.activeSegments(context).stream().mapToDouble(ref -> craft.segments.get(ref).thrust(atmosphere)).sum();
+        var high = 2d;
+        while (high <= 64 && !lands(craft, context, curve, speed, arrival, cap, efficiency, brakingCredit, high)) high *= 2;
+        if (available > 0 && high <= 64) {
+            var low = high / 2;
+            for (int iteration = 0; iteration < 6; iteration++) {
+                var middle = Math.sqrt(low * high);
+                if (lands(craft, context, curve, speed, arrival, cap, efficiency, brakingCredit, middle)) high = middle;
+                else low = middle;
+            }
+            // Averaged gravity lets marginal engines pass. Stopping needs enough to hover at the target.
+            var hover = arrival > 0 ? 0 : gravityAlong(context, curve, curve.length(), craft.time) / efficiency * craft.mass();
+            failure = failure.withThrust(Math.max(available * high, hover), available);
+        }
+        craft.navigationFailure = failure;
+    }
+
+    private static boolean lands(Craft craft, Context context, FlightCurve curve, double speed, double arrival, double cap,
+                                 double efficiency, double brakingCredit, double engineScale) {
+
+        var transfer = new EventTransfer(craft, context, curve, speed, arrival, efficiency, brakingCredit, engineScale);
+        return transfer.solve(cap, false) != null || arrival > 0 && transfer.solveSinking(cap) != null;
     }
 
     /**

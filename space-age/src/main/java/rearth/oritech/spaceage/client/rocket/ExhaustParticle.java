@@ -31,6 +31,7 @@ public final class ExhaustParticle extends SingleQuadParticle {
                     .build());
     private final Kind kind;
     private final float size;
+
     ExhaustParticle(ClientLevel level, Vec3 position, Vec3 velocity, float size, Kind kind) {
 
         super(level, position.x, position.y, position.z, sprite(kind));

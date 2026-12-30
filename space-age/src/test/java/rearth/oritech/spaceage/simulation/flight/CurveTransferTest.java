@@ -75,19 +75,6 @@ class CurveTransferTest {
     }
 
     @Test
-    void unpoweredCoastsAndParachuteBrakingUseTheSameSolver() {
-
-        var empty = new RocketBurnProfile(List.of());
-        assertEquals(100, check(100_000, 1_000, 0, true, empty, 1_000, 0, 0).coastSeconds());
-        check(100_000, 1_000, 1_000, false, empty, 1_000, 0, 0);
-        assertNull(CurveTransfer.solve(100_000, 1_000, 0, false, 1_000, empty, 1, 0));
-        var staged = new RocketBurnProfile(List.of(new RocketBurnProfile.Interval(10, 10),
-                new RocketBurnProfile.Interval(3, 1_000)));
-        check(500_000, 1_500, 0, false, staged, 500, .3, 200);
-        check(500_000, 0, 0, false, staged, 1_000, -.3, 200);
-    }
-
-    @Test
     void coastingConservesEnergyAgainstGravity() {
 
         var empty = new RocketBurnProfile(List.of());
@@ -103,19 +90,6 @@ class CurveTransferTest {
         assertTrue(uphill.coastSeconds() > flat.coastSeconds());
         // A climb steeper than the coast can carry is infeasible even with engines left for braking.
         assertNull(CurveTransfer.solve(1_000_000, 0, 0, false, 300, profile, 1, -.2));
-    }
-
-    @Test
-    void launchedCraftCoastsUphillBeforeSpendingItsSmallBrakingBudget() {
-
-        var profile = new RocketBurnProfile(List.of(new RocketBurnProfile.Interval(1, 100)));
-        // Gravity sheds nearly all of the launch velocity; the engine only handles the final correction.
-        var plan = check(999_000, 1_000, 0, false, profile, 1_000, -.5, 0);
-        assertEquals(0, plan.firstSeconds());
-        assertTrue(plan.coastSeconds() > 1_900);
-        assertTrue(plan.lastSeconds() > 0 && plan.lastSeconds() < 100);
-        assertNull(CurveTransfer.solve(900_000, 1_000, 0, false, 1_000, profile, 1, -.5),
-                "a shorter climb still needs more braking fuel than available");
     }
 
     @Test

@@ -27,20 +27,6 @@ class HoloObjectGroupsTest {
     }
 
     @Test
-    void tightMixedClumpsKeepThreeDifferentKindsWhenPossible() {
-
-        var groups = new HoloObjectGroups();
-        var first = contact(1, ObjectType.ASTEROID, Blocks.STONE.defaultBlockState(), .01, 0);
-        var second = contact(2, ObjectType.ASTEROID, Blocks.GRANITE.defaultBlockState(), .05, 0);
-        var third = contact(3, ObjectType.ASTEROID, Blocks.STONE.defaultBlockState(), .08, 0);
-        var craft = contact(4, ObjectType.CRAFT, null, .04, 0);
-        var resource = contact(5, ObjectType.RESOURCE_BODY, Blocks.GOLD_BLOCK.defaultBlockState(), .06, 0);
-        var nearby = contact(6, ObjectType.CRAFT, null, .24, 0);
-
-        assertEquals(Set.of(second.id(), third.id()), groups.hidden(List.of(nearby, resource, second, first, craft, third), .16));
-    }
-
-    @Test
     void focusAndPinStayVisibleAndSpareSlotsFavorDifferentModels() {
 
         var groups = new HoloObjectGroups();

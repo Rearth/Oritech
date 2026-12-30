@@ -62,18 +62,18 @@ public class SpaceObjects {
                 Codec.FLOAT.fieldOf("radius").forGetter(object -> object.radius),
                 Codec.FLOAT.fieldOf("gravity").forGetter(object -> object.surfaceGravity),
                 DetectionState.CODEC.fieldOf("detection").forGetter(object -> object.currentState),
-                Codec.STRING.optionalFieldOf("name", "").forGetter(object -> object.name),
-                Codec.FLOAT.optionalFieldOf("weight", 0F)
+                Codec.STRING.fieldOf("name").forGetter(object -> object.name),
+                Codec.FLOAT.fieldOf("weight")
                         .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.weight : 0F),
                 ExtraCodecs.VECTOR2F.fieldOf("velocity")
                         .forGetter(object -> object instanceof MovableSimulatedObject movable ? movable.velocity : new Vector2f()),
-                Codec.BOOL.optionalFieldOf("strange", false).forGetter(object -> object instanceof Asteroid asteroid && asteroid.strange),
-                AsteroidMaterial.CODEC.listOf().optionalFieldOf("materials", List.of())
+                Codec.BOOL.fieldOf("strange").forGetter(object -> object instanceof Asteroid asteroid && asteroid.strange),
+                AsteroidMaterial.CODEC.listOf().fieldOf("materials")
                         .forGetter(object -> object instanceof Asteroid asteroid ? asteroid.materials : List.of()),
                 SpaceSimulation.FlightPlanAction.CODEC.optionalFieldOf("landing").forGetter(object -> Optional.ofNullable(object instanceof Asteroid asteroid ? asteroid.landing : null)),
-                Codec.FLOAT.optionalFieldOf("survey_half_angle", 0F).forGetter(object -> object.surveyHalfAngle),
+                Codec.FLOAT.fieldOf("survey_half_angle").forGetter(object -> object.surveyHalfAngle),
                 Identifier.CODEC.optionalFieldOf("source_field").forGetter(object -> Optional.ofNullable(object.sourceField)),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("tug", SpaceSimulation.FlightPlanAction.NO_TARGET)
+                UUIDUtil.STRING_CODEC.fieldOf("tug")
                         .forGetter(object -> object instanceof Asteroid asteroid ? asteroid.tugId : SpaceSimulation.FlightPlanAction.NO_TARGET)
         ).apply(instance, (id, type, x, y, radius, gravity, detection, name, weight, velocity, strange, materials, landing, surveyHalfAngle, sourceField, tug) -> {
             var object = type == ObjectType.ASTEROID ? new Asteroid(id) : new SimulatedObject(id, type);
@@ -108,11 +108,6 @@ public class SpaceObjects {
         public String name = "";
         public DetectionState currentState = DetectionState.HIDDEN;
 
-        public SimulatedObject(ObjectType type) {
-
-            this(UUID.randomUUID(), type);
-        }
-
         public SimulatedObject(UUID id, ObjectType type) {
 
             this.id = id;
@@ -121,7 +116,7 @@ public class SpaceObjects {
 
     }
 
-    // Untouched asteroids stay stationary; tugs move attached bodies and free drift is integrated each simulation tick.
+    // Tugs move attached bodies. Free drift uses elapsed simulation time.
     public static class MovableSimulatedObject extends SimulatedObject {
 
         public float weight;

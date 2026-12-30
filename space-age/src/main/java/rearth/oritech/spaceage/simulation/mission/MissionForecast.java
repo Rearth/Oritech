@@ -17,17 +17,16 @@ public final class MissionForecast {
     /**
      * Adjust the preview, keeping the actual editable instructions and their IDs unchanged.
      */
-    public static SpaceSimulation.FlightPlan remainingServices(SpaceSimulation.FlightPlan plan, long actionTicks, int transferredItems) {
+    public static SpaceSimulation.FlightPlan remainingServices(SpaceSimulation.FlightPlan plan, long actionTicks) {
 
         var current = plan.currentAction();
-        if (current == null || actionTicks == 0 && transferredItems == 0) return plan;
+        if (current == null || actionTicks == 0) return plan;
         var settings = current.service();
         var adjusted = current;
         if ((current.type() == SpaceSimulation.ActionType.TRANSMIT_INFORMATION
                 || current.type() == SpaceSimulation.ActionType.PROCESS)
                 && settings.timeoutTicks() > 0) {
-            adjusted = adjusted.withService(new SpaceSimulation.ServiceSettings(settings.durationTicks(),
-                    (int) Math.max(1, settings.timeoutTicks() - actionTicks), settings.slot()));
+            adjusted = adjusted.withService(new SpaceSimulation.ServiceSettings((int) Math.max(1, settings.timeoutTicks() - actionTicks), settings.slot()));
         }
         if (current.type().stationKeeping())
             adjusted = adjusted.withAddons(adjusted.addons().stream().map(addon -> addon.type() == SpaceSimulation.ActionAddonType.DURATION

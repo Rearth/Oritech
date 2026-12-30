@@ -20,8 +20,8 @@ public final class RocketControllerState {
 
     public static final Codec<RocketControllerState> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.STRING.fieldOf("name").forGetter(c -> c.name),
-            Job.CODEC.listOf().optionalFieldOf("jobs", List.of()).forGetter(RocketControllerState::currentJobs),
-            Codec.DOUBLE.optionalFieldOf("work_fraction", 0d).forGetter(RocketControllerState::currentWorkFraction)
+            Job.CODEC.listOf().fieldOf("jobs").forGetter(RocketControllerState::currentJobs),
+            Codec.DOUBLE.fieldOf("work_fraction").forGetter(RocketControllerState::currentWorkFraction)
     ).apply(i, (name, jobs, fraction) -> {
         var state = new RocketControllerState(name);
         state.jobs.addAll(jobs);

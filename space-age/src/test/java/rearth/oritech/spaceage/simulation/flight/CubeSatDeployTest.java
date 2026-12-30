@@ -38,7 +38,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CubeSatDeployTest {
@@ -99,14 +98,22 @@ class CubeSatDeployTest {
     }
 
     @Test
-    void deployNeedsACarriedCube() {
+    void repeatedLaunchesOfOnePlanKeepBothSatellites() {
 
-        var deploy = FlightPlanAction.create(ActionType.DEPLOY_CUBESAT).withSegments(List.of(new SegmentRef(new BlockPos(5, 5, 5))));
-        var plan = FlightPlan.empty();
-        plan = plan.withBranches(List.of(plan.root().withActions(List.of(deploy))));
-        var host = ionRocket(true);
-        assertFalse(RocketFlightPlanRules.inspect(plan, host, OBJECTS, true, null).valid(), "unknown payload cells are rejected");
-        assertNotNull(RocketPayloads.owner(host, RocketPayloads.segments(host).iterator().next()));
+        var deploy = FlightPlanAction.create(ActionType.DEPLOY_CUBESAT).withSegments(List.of(new SegmentRef(PAYLOAD)));
+        var root = FlightPlanBranch.root().withActions(List.of(deploy));
+        var child = new FlightPlanBranch(UUID.randomUUID(), deploy.id(), List.of(FlightPlanAction.create(ActionType.MAINTAIN_POSITION)));
+        var plan = new FlightPlan(List.of(root, child), List.of());
+        var system = new SpaceSimulation();
+        var data = new MissionSavedData();
+        var owner = UUID.randomUUID();
+        for (int launch = 0; launch < 2; launch++) {
+            var host = new MissionState(owner, ionRocket(true), plan, MissionState.Position.surface(), system.earthKnowledge.copy(), BlockPos.ZERO);
+            data.add(host);
+            MissionController.step(null, data, host, system, launch);
+        }
+        assertEquals(4, data.craft.size());
+        assertEquals(2, data.craft.values().stream().filter(c -> c.plan.root().id().equals(child.id())).count());
     }
 
     @Test

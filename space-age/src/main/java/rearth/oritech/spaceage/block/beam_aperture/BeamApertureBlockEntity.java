@@ -32,6 +32,7 @@ public class BeamApertureBlockEntity extends BlockEntity implements MenuProvider
 
     public final DynamicEnergyStorage energy = new DynamicEnergyStorage(CAPACITY, 0, MAX_OUTPUT, 0, this::setChanged, false);
     private BeamAperture.Array array;
+    private SurfaceBeamData registered;
     private long received;
     private boolean receivingPower;
     private long exported;
@@ -67,7 +68,10 @@ public class BeamApertureBlockEntity extends BlockEntity implements MenuProvider
         receivingPower = false;
         if (!(level instanceof ServerLevel server) || level.dimension() != Level.OVERWORLD) return;
         if (level.getGameTime() % 20 == 0 || array == null) refresh();
-        SurfaceBeamData.get(server).receivers.put(worldPosition, this);
+        if (registered == null) {
+            registered = SurfaceBeamData.get(server);
+            registered.register(this);
+        }
         if (++rateTicks == 20) {
             receiveRate = received / 20d;
             receptionRate = intervalReception.scaled(1 / 20d);
@@ -79,6 +83,7 @@ public class BeamApertureBlockEntity extends BlockEntity implements MenuProvider
         }
         var remaining = (int) Math.min(energy.energy, energy.maxExtract);
         for (var direction : Direction.values()) {
+            if (remaining <= 0) break;
             var pos = worldPosition.relative(direction);
             if (!level.hasChunkAt(pos)) continue;
             var target = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
@@ -91,6 +96,26 @@ public class BeamApertureBlockEntity extends BlockEntity implements MenuProvider
                 exported += inserted;
             }
         }
+    }
+
+    private void unregister() {
+
+        if (registered != null) registered.unregister(this);
+        registered = null;
+    }
+
+    @Override
+    public void setRemoved() {
+
+        unregister();
+        super.setRemoved();
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+
+        unregister();
+        super.onChunkUnloaded();
     }
 
     public void recordBeam(BeamReception reception) {

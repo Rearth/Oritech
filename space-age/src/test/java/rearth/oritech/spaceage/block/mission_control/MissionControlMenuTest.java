@@ -13,6 +13,8 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation.ActionType;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlan;
 import rearth.oritech.spaceage.simulation.SpaceSimulation.FlightPlanAction;
 import rearth.oritech.spaceage.simulation.mission.MissionState;
+import rearth.oritech.spaceage.simulation.mission.MissionForecast;
+import rearth.oritech.spaceage.simulation.survey.SpaceCommunications;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 
 import java.util.List;
@@ -57,6 +59,25 @@ class MissionControlMenuTest {
         menu.receiveFleet(new MissionNetworking.FleetPayload(List.of(), UUID.randomUUID(), List.of(earth),
                 0, 1, payload.network(), List.of(), List.of()), 40);
         assertEquals(2, menu.fleetRevision, "A different world/simulation also rebuilds the map");
+    }
+
+    @Test
+    void incrementalPollKeepsSleepingEntriesAndFullSnapshotRemovesThem() {
+
+        var system = UUID.randomUUID();
+        var telemetry = new MissionState.Telemetry(rocket, plan, MissionState.Position.surface(), 0, MissionState.STATUS_READY);
+        var link = new SpaceCommunications.Connection(false, 0, 0, "");
+        var sleeper = new MissionNetworking.FleetEntry(UUID.randomUUID(), telemetry, false, true, link, MissionForecast.Navigation.EMPTY);
+        var active = new MissionNetworking.FleetEntry(UUID.randomUUID(), telemetry, false, false, link, MissionForecast.Navigation.EMPTY);
+        menu.receiveFleet(new MissionNetworking.FleetPayload(List.of(sleeper, active), system, List.of(),
+                0, 1, menu.network, List.of(), List.of()), 0);
+        var update = new MissionNetworking.FleetEntry(active.id(), telemetry, false, true, link, MissionForecast.Navigation.EMPTY);
+        menu.receiveFleet(new MissionNetworking.FleetPayload(List.of(update), system, List.of(),
+                20, 1, menu.network, List.of(), List.of(), true), 20);
+        assertEquals(List.of(sleeper, update), menu.fleet);
+        menu.receiveFleet(new MissionNetworking.FleetPayload(List.of(update), system, List.of(),
+                40, 1, menu.network, List.of(), List.of()), 40);
+        assertEquals(List.of(update), menu.fleet);
     }
 
     @Test

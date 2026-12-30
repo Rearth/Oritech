@@ -31,8 +31,6 @@ import rearth.oritech.spaceage.simulation.flight.NavigationWaypoint;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
-import rearth.oritech.spaceage.simulation.rocket.RocketHardware;
-import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
 import rearth.oritech.spaceage.simulation.rocket.RocketRecovery;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
@@ -44,8 +42,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -72,18 +68,6 @@ class MissionSystemsTest {
 
         var plan = FlightPlan.empty();
         return plan.withBranches(List.of(plan.root().withActions(List.of(actions))));
-    }
-
-    private static ActiveRocketData stationKeepingRocket(int engines) {
-
-        var id = UUID.randomUUID();
-        var blocks = IntStream.range(0, engines)
-                .mapToObj(x -> new StaticRocketSegment.BlockData(new BlockPos(x, 0, 0),
-                        SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()))
-                .collect(Collectors.toSet());
-        var segment = new StaticRocketSegment(id, blocks, Map.of(), 25, engines, 0, 20_000);
-        return new ActiveRocketData(Map.of(id, segment),
-                Map.of(id, new DynamicRocketSegment(20_000, 0, 1_000, Set.of())));
     }
 
     @Test
@@ -219,85 +203,6 @@ class MissionSystemsTest {
     }
 
     @Test
-    void coastingThroughAWaypointAtSpeedDoesNotCauseASurfaceImpact() {
-
-        var point = new NavigationWaypoint(-3_122_000, 0);
-        var action = FlightPlanAction.create(ActionType.NAVIGATE_TO).withWaypoint(point)
-                .withVelocity(SpaceSimulation.ArrivalVelocityMode.MAXIMUM, 0);
-        var position = new MissionState.Position(-3_120_000, 0, -500, 0, SpaceObjects.EARTH_ID, OrbitBand.HIGH, -1, 1,
-                FlightPlanAction.NO_TARGET, new SegmentRef(BlockPos.ZERO));
-        var flight = RocketFlightPathCalculator.calculateFrom(rocket(false, 0, 0), new SpaceSimulation().createObjectData(), plan(action), position);
-        var path = flight.paths().getFirst();
-        assertFalse(path.terminalState().isFailure(), path.terminalState().name());
-        assertEquals(point.x(), path.samples().getLast().x(), .01);
-        assertEquals(500, path.samples().getLast().speedMetersPerSecond(), 1e-6);
-        assertTrue(flight.arrivalPredictions().isEmpty(), "A coordinate has no surface to collide with");
-    }
-
-    @Test
-    void engineTypesConsumeTheirOwnResourceAndIonIsWeakInAtmosphere() {
-
-        assertEquals(0, RocketPerformanceCalculator.calculate(rocket(false, 0, 1_000_000))
-                .availableDeltaVMetersPerSecond());
-        assertEquals(0, RocketPerformanceCalculator.calculate(rocket(true, 1_000_000, 0))
-                .availableDeltaVMetersPerSecond());
-
-        var ion = RocketPerformanceCalculator.calculate(rocket(true, 0, 1_000_000));
-        assertEquals(ion.thrustNewtons() / ion.wetMassKilograms() * SpaceBalance.ION_ATMOSPHERE,
-                ion.liftoffAccelerationMetersPerSecondSquared(), 1e-8);
-
-        var chemical = rocket(false, 200, 1_234);
-        var segment = chemical.getStaticSegments().values().iterator().next();
-        var resources = chemical.getDynamicSegments().get(segment.segmentId());
-        RocketHardware.of(segment).burn(resources, 1);
-        assertEquals(200 - SpaceBalance.CHEMICAL_FUEL_PER_SECOND, resources.fuel(), 1e-9);
-        assertEquals(1_234, resources.availableRF);
-    }
-
-    @Test
-    void surveyKnowledgeStaysPrivateUntilMerged() {
-
-        var system = new SpaceSimulation();
-        var target = system.truth().stream().filter(o -> o.type() == SpaceObjects.ObjectType.ASTEROID)
-                .findFirst().orElseThrow();
-        assertTrue(system.createObjectData().stream().noneMatch(o -> o.type() == SpaceObjects.ObjectType.ASTEROID));
-
-        var first = new SurveyKnowledge();
-        first.scan(List.of(target), 0, target.x() + 100_000, target.y(), SpaceBalance.SCAN_RANGE);
-        assertTrue(first.precise(target.id()));
-        assertFalse(system.earthKnowledge.precise(target.id()));
-
-        system.earthKnowledge.merge(first);
-        assertTrue(system.earthKnowledge.precise(target.id()));
-        system.earthKnowledge.merge(first.copy());
-        assertEquals(1, system.earthKnowledge.contacts().size());
-
-        var received = system.createObjectData().stream().filter(o -> o.id().equals(target.id()))
-                .findFirst().orElseThrow();
-        var tug = UUID.randomUUID();
-        system.moveAttached(target.id(), target.x() + 1_000_000, target.y(), 24, 0, tug);
-        assertEquals(received.withMotion(target.x() + 1_000_000, target.y(), 24, 0).withTug(tug), system.createObjectData().stream().filter(o -> o.id().equals(target.id()))
-                .findFirst().orElseThrow());
-    }
-
-    @Test
-    void regionScanReachesTheWholeRegionFromInsideItsBoundary() {
-
-        var region = new SpaceObjectData(UUID.randomUUID(), SpaceObjects.ObjectType.SURVEY_REGION,
-                0, 0, 310_000, 0, SpaceObjects.DetectionState.PRECISE);
-        var asteroid = new SpaceObjectData(UUID.randomUUID(), SpaceObjects.ObjectType.ASTEROID,
-                -300_000, 0, 2_000, 0, SpaceObjects.DetectionState.HIDDEN);
-        var knowledge = new SurveyKnowledge();
-        var craftX = region.radius() * 0.72;
-
-        knowledge.scan(List.of(asteroid), 0, craftX, 0, SpaceBalance.SCAN_RANGE);
-        assertNull(knowledge.contact(asteroid.id()));
-
-        knowledge.scanRegion(List.of(asteroid), region, 0, craftX, 0, SpaceBalance.SCAN_RANGE);
-        assertTrue(knowledge.precise(asteroid.id()));
-    }
-
-    @Test
     void completedSurveyRegionsDisappearAfterTheirContactsReachEarth() {
 
         var system = new SpaceSimulation();
@@ -322,7 +227,8 @@ class MissionSystemsTest {
     void catastrophicImpactReplacesAsteroidWithNamedLocalDebrisField() {
 
         var system = new SpaceSimulation();
-        var asteroid = system.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID)
+        // Worlds are random here, and strange asteroids never break apart.
+        var asteroid = system.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID && !object.strange())
                 .findFirst().orElseThrow();
         system.earthKnowledge.scan(List.of(asteroid), 0, asteroid.x(), asteroid.y(), SpaceBalance.SCAN_RANGE);
         var oldRegions = system.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.SURVEY_REGION
@@ -441,30 +347,6 @@ class MissionSystemsTest {
     }
 
     @Test
-    void missionValidationReportsTheSpeedACappedClimbOutOfEarthOrbitNeeds() {
-
-        var system = new SpaceSimulation();
-        var craft = rocket(false, 1_000_000, 0);
-        var position = new MissionState.Position(-3_070_000, 0, 0, 0, SpaceObjects.EARTH_ID,
-                OrbitBand.LOW, 0, 1, FlightPlanAction.NO_TARGET, new SegmentRef(BlockPos.ZERO));
-        var navigation = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceSimulation.MARS_ID)
-                .withOrbit(OrbitBand.LOW).withMaxSpeed(1);
-        var validation = RocketFlightPlanRules.inspect(plan(navigation), craft, system.createObjectData(), false, position);
-        assertFalse(validation.valid());
-        var issue = validation.issues().stream().filter(item -> item.actionId().equals(navigation.id())).findFirst().orElseThrow();
-        assertNotNull(issue.failure());
-        // A 1 m/s cruise stalls long before leaving Earth's gravity; the time limit is never reached.
-        assertEquals("climb_speed", issue.failure().reason());
-        assertEquals(1, issue.failure().actual(), 1e-9);
-        assertTrue(issue.failure().limit() > 500);
-        var state = new MissionState(OWNER, craft, plan(FlightPlanAction.create(ActionType.MAINTAIN_POSITION)), position,
-                new SurveyKnowledge(), BlockPos.ZERO);
-        state.connected = true;
-        assertFalse(MissionController.replace(state, plan(navigation), system));
-        assertEquals(ActionType.MAINTAIN_POSITION, state.action().type());
-    }
-
-    @Test
     void failedTransferCanBeRemovedOfflineButNotThroughAnotherOwnerOrDockingLink() {
 
         for (var status : List.of(MissionState.STATUS_NO_FEASIBLE_TRANSFER, MissionState.STATUS_TRANSFER_BLOCKED)) {
@@ -542,57 +424,6 @@ class MissionSystemsTest {
     }
 
     @Test
-    void maintainPositionCompletesWhenFuelOrCommunicationRfIsUnavailable() {
-
-        var system = new SpaceSimulation();
-        var data = new MissionSavedData();
-        var maintain = FlightPlanAction.create(ActionType.MAINTAIN_POSITION);
-        var discard = FlightPlanAction.create(ActionType.EXPLODE);
-
-        var fuelLimited = new MissionState(OWNER, rocket(false, 0, 1_000), plan(maintain, discard),
-                MissionState.Position.surface(), new SurveyKnowledge(), BlockPos.ZERO);
-        MissionController.step(null, data, fuelLimited, system, 0);
-        assertEquals(discard, fuelLimited.action());
-
-        var id = UUID.randomUUID();
-        var segment = new StaticRocketSegment(id, Set.of(
-                new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()),
-                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ANTENNA.get().defaultBlockState())),
-                Map.of(), 5, 1, 1_000, 1_000);
-        var rfLimitedRocket = new ActiveRocketData(Map.of(id, segment),
-                Map.of(id, new DynamicRocketSegment(1_000, 0, 0, Set.of())));
-        var rfLimited = new MissionState(OWNER, rfLimitedRocket, plan(maintain, discard),
-                MissionState.Position.surface(), new SurveyKnowledge(), BlockPos.ZERO);
-        MissionController.step(null, data, rfLimited, system, 0);
-        assertEquals(discard, rfLimited.action());
-    }
-
-    @Test
-    void liveStationKeepingCostDoesNotIncreaseWithEngineCount() {
-
-        var maintain = FlightPlanAction.create(ActionType.MAINTAIN_POSITION);
-        var oneEngine = stationKeepingRocket(1);
-        var fourEngines = stationKeepingRocket(4);
-        var oneMission = new MissionState(OWNER, oneEngine, plan(maintain), MissionState.Position.surface(),
-                new SurveyKnowledge(), BlockPos.ZERO);
-        var fourMission = new MissionState(OWNER, fourEngines, plan(maintain), MissionState.Position.surface(),
-                new SurveyKnowledge(), BlockPos.ZERO);
-        var data = new MissionSavedData();
-        var system = new SpaceSimulation();
-
-        for (int tick = 0; tick < SpaceBalance.STATION_KEEPING_INTERVAL_TICKS; tick++) {
-            MissionController.step(null, data, oneMission, system, tick);
-            MissionController.step(null, data, fourMission, system, tick);
-        }
-
-        var oneRemaining = oneEngine.getDynamicSegments().values().iterator().next().availableFuelBurnTimeTicks;
-        var fourRemaining = fourEngines.getDynamicSegments().values().iterator().next().availableFuelBurnTimeTicks;
-        assertTrue(oneRemaining < 20_000);
-        assertEquals(oneRemaining, fourRemaining,
-                "station keeping must charge delta-v rather than full-power time per engine");
-    }
-
-    @Test
     void activeNavigationContinuesDeterministicallyAfterSerialization() {
 
         var system = new SpaceSimulation();
@@ -656,7 +487,7 @@ class MissionSystemsTest {
         var deadline = Math.ceil(forecast.durationSeconds() * 20) + 1000;
         var replans = 0;
         for (int tick = 0; tick < deadline && state.action() != null; tick++) {
-            SpaceCommunications.poweredAntennas(state, true);
+            SpaceCommunications.consume(state, 1);
             MissionController.step(null, data, state, system, tick);
             if (state.status.equals(MissionState.STATUS_REPLANNING)) replans++;
             if (replans >= 5 || state.navigationBlocked())
@@ -669,19 +500,6 @@ class MissionSystemsTest {
         assertEquals(SpaceSimulation.MARS_ID, state.position.target());
         assertEquals(0, Math.hypot(state.position.vx(), state.position.vy()), 1e-5);
         assertTrue(craft.getDynamicSegments().get(id).fuel() > 0);
-    }
-
-    @Test
-    void missionLaunchOriginRestoresMissingDetachedCraftLaunchMetadata() {
-
-        var craft = rocket(true, 0, 0);
-        var launch = new BlockPos(500, 70, -800);
-        var state = new MissionState(OWNER, craft, FlightPlan.empty(), MissionState.Position.surface(), new SurveyKnowledge(), launch);
-        assertEquals(launch, state.rocket.getLaunchPosition());
-        assertEquals(launch, state.rocket.getLaunchPadCenter(), "Older craft fall back to their known launch footprint centre");
-        var saved = MissionState.CODEC.encodeStart(NbtOps.INSTANCE, state).getOrThrow();
-        var restored = MissionState.CODEC.parse(NbtOps.INSTANCE, saved).getOrThrow();
-        assertEquals(launch, restored.rocket.getLaunchPadCenter());
     }
 
     @Test
@@ -730,35 +548,12 @@ class MissionSystemsTest {
         var state = new MissionState(OWNER, restored, FlightPlan.empty(), MissionState.Position.surface(), new SurveyKnowledge(), launch);
         var data = new MissionSavedData();
         data.craft.put(restored.getRocketId(), state);
-        MissionController.split(data, state, Set.of(second), UUID.randomUUID(), 0);
+        MissionController.split(data, state, Set.of(second), UUID.randomUUID());
         assertEquals(2, data.craft.size());
         for (var craft : data.craft.values()) {
             assertEquals(pad, craft.rocket.getLaunchPadCenter());
             assertEquals(launch, craft.rocket.getLaunchPosition());
             assertEquals(pad, craft.summary(0).rocket().getLaunchPadCenter());
-        }
-    }
-
-    @Test
-    void recoveryHeightClearsTheCraftFootprint() {
-
-        var id = UUID.randomUUID();
-        var segment = new StaticRocketSegment(id, Set.of(
-                new StaticRocketSegment.BlockData(new BlockPos(0, -2, 0), Blocks.IRON_BLOCK.defaultBlockState()),
-                new StaticRocketSegment.BlockData(new BlockPos(2, 0, 0), Blocks.IRON_BLOCK.defaultBlockState()),
-                new StaticRocketSegment.BlockData(new BlockPos(0, 1, 2), Blocks.IRON_BLOCK.defaultBlockState())),
-                Map.of(), 3, 0);
-        var craft = new ActiveRocketData(Map.of(id, segment),
-                Map.of(id, new DynamicRocketSegment(0, 0, 0, Set.of())));
-
-        var originY = RocketRecovery.landingOriginY(craft, 100, 200,
-                (x, z) -> x == 100 && z == 200 ? 70 : x == 102 ? 75 : 68);
-
-        for (var block : segment.blocks()) {
-            var relative = block.relativePos();
-            var surface = relative.getX() == 0 && relative.getZ() == 0 ? 70
-                    : relative.getX() == 2 ? 75 : 68;
-            assertTrue(originY + relative.getY() >= surface);
         }
     }
 

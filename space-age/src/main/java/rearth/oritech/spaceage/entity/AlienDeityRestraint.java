@@ -19,6 +19,7 @@ public final class AlienDeityRestraint {
     private static final double[] PLATE_TOPS = {67.5, 66.5, 64.5, 65.5, 64.5, 64.5};
     private final Map<Integer, Grip> grips = new HashMap<>();
     private final AlienDeityEntity deity;
+
     AlienDeityRestraint(AlienDeityEntity deity) {
 
         this.deity = deity;

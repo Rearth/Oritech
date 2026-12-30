@@ -36,7 +36,8 @@ public final class AstralArmorRenderer<R extends HumanoidRenderState & GeoRender
         withRenderLayer(new AutoGlowingGeoLayer<>(this));
     }
 
-    private record Trim(Identifier sprite, boolean decal) {}
+    private record Trim(Identifier sprite, boolean decal) {
+    }
 
     private final class TrimLayer extends GeoRenderLayer<AstralArmorItem, RenderData, R> {
 

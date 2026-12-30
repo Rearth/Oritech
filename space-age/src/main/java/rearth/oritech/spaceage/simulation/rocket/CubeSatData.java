@@ -152,7 +152,7 @@ public record CubeSatData(String name, long fingerprint, List<Part> parts) {
                 Codec.LONG.fieldOf("fuel_capacity").forGetter(Part::fuelCapacity),
                 Codec.LONG.fieldOf("rf_capacity").forGetter(Part::rfCapacity),
                 NamedCell.CODEC.listOf().optionalFieldOf("names", List.of()).forGetter(Part::names),
-                Codec.LONG.optionalFieldOf("strange_matter", 0L).forGetter(Part::strangeMatter)
+                Codec.LONG.fieldOf("strange_matter").forGetter(Part::strangeMatter)
         ).apply(i, Part::new));
 
         public Part {

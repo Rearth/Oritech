@@ -4,11 +4,8 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
-import rearth.oritech.spaceage.SpaceAgeConfig;
 import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
-import rearth.oritech.spaceage.init.SpaceAgeDataMaps;
 import rearth.oritech.spaceage.simulation.mission.RocketDocking;
 import rearth.oritech.spaceage.simulation.power.SpacePowerHardware;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
@@ -33,10 +30,10 @@ public class ActiveRocketData {
             UUIDUtil.STRING_CODEC.fieldOf("rocket_id").forGetter(ActiveRocketData::getRocketId),
             STATIC_SEGMENTS_CODEC.fieldOf("static_segments").forGetter(ActiveRocketData::getOriginalSegments),
             DYNAMIC_SEGMENTS_CODEC.fieldOf("dynamic_segments").forGetter(ActiveRocketData::getDynamicSegments),
-            BlockPos.CODEC.optionalFieldOf("launch_position", BlockPos.ZERO).forGetter(ActiveRocketData::getLaunchPosition),
+            BlockPos.CODEC.fieldOf("launch_position").forGetter(ActiveRocketData::getLaunchPosition),
             RocketFlight.CODEC.optionalFieldOf("flight").forGetter(rocket -> Optional.ofNullable(rocket.flight)),
             BlockPos.CODEC.optionalFieldOf("launch_pad_center").forGetter(rocket -> Optional.ofNullable(rocket.launchPadCenter)),
-            SpacecraftModel.CODEC.optionalFieldOf("spacecraft_model", SpacecraftModel.AUTO).forGetter(ActiveRocketData::modelChoice)
+            SpacecraftModel.CODEC.fieldOf("spacecraft_model").forGetter(ActiveRocketData::modelChoice)
     ).apply(instance, (rocketId, staticSegments, dynamicSegments, launch, flight, pad, model) -> {
         var rocket = new ActiveRocketData(rocketId, staticSegments, dynamicSegments, flight.orElse(null));
         rocket.setLaunchPosition(launch);
@@ -52,9 +49,6 @@ public class ActiveRocketData {
     private SpacecraftModel modelChoice = SpacecraftModel.AUTO;
     private SpacePowerHardware powerHardware;
     private Map<UUID, Map<BlockPos, BlockState>> powerLayouts = Map.of();
-    private int apertureArmLimit;
-    private Object solarData;
-    private Object apertureData;
     private Map<UUID, RocketHardware> hardware = Map.of();
     private List<HardwareRef> processingModules = List.of();
     private List<HardwareRef> couplingPorts = List.of();
@@ -81,11 +75,8 @@ public class ActiveRocketData {
 
     public SpacePowerHardware powerHardware() {
 
-        var registry = BuiltInRegistries.BLOCK;
-        var solar = registry.getDataMap(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS);
-        var apertures = registry.getDataMap(SpaceAgeDataMaps.BEAM_APERTURE_MATERIALS);
-        if (powerHardware == null || apertureArmLimit != SpaceAgeConfig.apertureArmLimit() || solarData != solar || apertureData != apertures
-                || dynamicSegments.entrySet().stream().anyMatch(e -> !e.getValue().layout.equals(powerLayouts.get(e.getKey())))) {
+        // Block layouts are the only input which changes during a flight.
+        if (powerHardware == null || dynamicSegments.entrySet().stream().anyMatch(e -> !e.getValue().layout.equals(powerLayouts.get(e.getKey())))) {
             var structures = getStaticSegments();
             powerHardware = SpacePowerHardware.scan(structures.values().stream().toList());
             var hardware = new HashMap<UUID, RocketHardware>();
@@ -96,9 +87,6 @@ public class ActiveRocketData {
             var layouts = new HashMap<UUID, Map<BlockPos, BlockState>>();
             dynamicSegments.forEach((id, segment) -> layouts.put(id, Map.copyOf(segment.layout)));
             powerLayouts = layouts;
-            solarData = solar;
-            apertureData = apertures;
-            apertureArmLimit = SpaceAgeConfig.apertureArmLimit();
         }
         return powerHardware;
     }

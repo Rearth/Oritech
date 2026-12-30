@@ -30,8 +30,7 @@ final class SunOrbitRules {
             if (state.ended || !state.position.target().equals(SpaceSimulation.SUN_ID)
                     || state.action() != null && state.action().type() == ActionType.NAVIGATE_TO) continue;
             if (SolarPower.output(state) <= 0) {
-                release(state, MissionState.STATUS_SOLAR_LOST);
-                data.dockingLinks.removeIf(link -> link.host().equals(state.rocket.getRocketId()) || link.visitor().equals(state.rocket.getRocketId()));
+                release(data, state, MissionState.STATUS_SOLAR_LOST);
                 continue;
             }
             // Solar power is still required for pass-through craft, but they never enter the slot roster.
@@ -41,7 +40,7 @@ final class SunOrbitRules {
             var slot = SpaceBalance.freeSlot(state.position.slot(), used);
             if (slot != state.position.slot()) {
                 if (slot >= SpaceBalance.slots(SpaceSimulation.SUN_ID, OrbitBand.SOLAR)) {
-                    release(state, MissionState.STATUS_ORBIT_FULL);
+                    release(data, state, MissionState.STATUS_ORBIT_FULL);
                     continue;
                 }
                 var angle = Math.PI + slot * Math.PI * 2 / SpaceBalance.slots(SpaceSimulation.SUN_ID, OrbitBand.SOLAR);
@@ -52,11 +51,14 @@ final class SunOrbitRules {
         }
     }
 
-    private static void release(MissionState state, String reason) {
+    private static void release(MissionSavedData data, MissionState state, String reason) {
 
         var p = state.position;
         state.position = p.placed(p.x(), p.y(), 0, 0, FlightPlanAction.NO_TARGET, OrbitBand.TIGHT, -1);
         if (state.action() != null) state.complete();
         state.status = reason;
+
+        data.schedule.wake(state.rocket.getRocketId());
+        RocketDocking.disconnect(data, state.rocket.getRocketId());
     }
 }

@@ -9,12 +9,16 @@
       "weight": 15
     },
     {
+      "block": "oritech_space_age:superdense_gold_ore",
+      "weight": 10
+    },
+    {
       "block": "minecraft:crying_obsidian",
-      "weight": 25
+      "weight": 20
     },
     {
       "block": "minecraft:glowstone",
-      "weight": 30
+      "weight": 25
     },
     {
       "block": "oritech_space_age:void_regolith",

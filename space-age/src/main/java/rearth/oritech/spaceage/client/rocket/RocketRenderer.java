@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.context.ContextKey;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -28,6 +29,7 @@ import rearth.oritech.client.init.OritechClientConfig;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
+import rearth.oritech.spaceage.simulation.rocket.CarriedAsteroid;
 import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 
 import java.util.ArrayList;
@@ -42,10 +44,12 @@ public final class RocketRenderer {
     private static final ContextKey<RocketRenderData> ROCKET_DATA = new ContextKey<>(OritechSpaceAge.id("rockets"));
     private static final BlockDisplayContext DISPLAY_CONTEXT = BlockDisplayContext.create();
     private static final Map<UUID, Map<BlockPos, BlockEntity>> VISUAL_ENTITIES = new HashMap<>();
+    private static final Map<UUID, AsteroidVisual> ASTEROIDS = new HashMap<>();
 
     static void clearVisualEntities() {
 
         VISUAL_ENTITIES.clear();
+        ASTEROIDS.clear();
     }
 
     public static void onExtractRenderState(ExtractLevelRenderStateEvent event) {
@@ -69,8 +73,9 @@ public final class RocketRenderer {
             var position = RocketSimulationController.getRocketPosition(flight, gameTime);
             visibleRockets.add(rocket.getRocketId());
             var visualEntities = VISUAL_ENTITIES.computeIfAbsent(rocket.getRocketId(), ignored -> new HashMap<>());
+            var heat = RocketThrusters.reentryHeat(flight, gameTime);
             var blocks = collectBlocks(rocket, position, partialTick, level, modelResolver, blockEntityDispatcher, modelCache, visualEntities);
-            if (flight.impactSpeedMetersPerSecond() <= 12 && flight.reentryTick() >= 0 && gameTime >= flight.reentryTick()) {
+            if (RocketThrusters.parachuteOpen(flight, gameTime)) {
                 // Placeholder folded hardware opens into a broad white canopy with four ropes.
                 var seen = new HashSet<BlockPos>();
                 for (var segment : rocket.getStaticSegments().values())
@@ -94,13 +99,17 @@ public final class RocketRenderer {
             var effects = OritechClientConfig.renderBeams() ? RocketEffects.nozzles(rocket).stream()
                     .filter(nozzle -> RocketThrusters.firing(nozzle, flight, gameTime))
                     .map(nozzle -> RocketThrusters.effect(nozzle, gameTime)).toList() : List.<PreviewEffect>of();
+            var asteroid = flight.asteroid().map(carried -> asteroid(rocket.getRocketId(), carried, modelResolver)).orElse(null);
             var tumble = RocketThrusters.crashing(flight, gameTime) ? (float) (Math.sin(gameTime * .22) * 7) : 0;
-            rockets.add(new RenderedRocket(position, light, blocks, effects, tumble));
+            rockets.add(new RenderedRocket(position, light, blocks, effects, asteroid, tumble,
+                    heat > 0 && OritechClientConfig.renderBeams() ? ReentryStreak.of(rocket, asteroid, position, heat, gameTime) : null));
         }
 
         VISUAL_ENTITIES.keySet().retainAll(visibleRockets);
+        ASTEROIDS.keySet().retainAll(visibleRockets);
         if (!rockets.isEmpty()) {
-            event.getRenderState().setRenderData(ROCKET_DATA, new RocketRenderData(rockets, event.getCamera().position()));
+            event.getRenderState().setRenderData(ROCKET_DATA, new RocketRenderData(rockets, event.getCamera().position(),
+                    minecraft.options.getEffectiveRenderDistance() * 16));
         }
     }
 
@@ -131,10 +140,12 @@ public final class RocketRenderer {
                 }
                 poseStack.popPose();
             }
+            if (rocket.asteroid() != null) rocket.asteroid().submit(poseStack, collector, rocket.light());
 
             poseStack.translate(.5, .5, .5);
             for (var effect : rocket.effects()) effect.submit(poseStack, collector);
             poseStack.popPose();
+            if (rocket.streak() != null) rocket.streak().submit(poseStack, collector, data.cameraPosition(), data.viewDistance());
         }
     }
 
@@ -167,12 +178,7 @@ public final class RocketRenderer {
 
         if (state.isAir() || !renderedPositions.add(position)) return;
 
-        var model = modelCache.computeIfAbsent(state, ignored -> {
-            var result = new BlockModelRenderState();
-            if (state.getRenderShape() != RenderShape.INVISIBLE)
-                modelResolver.update(result, state, DISPLAY_CONTEXT);
-            return result;
-        });
+        var model = modelCache.computeIfAbsent(state, ignored -> model(state, modelResolver));
 
         var blockEntity = visualEntities.get(position);
         if (blockEntity == null || blockEntity.getLevel() != level || blockEntity.getBlockState() != state) {
@@ -186,9 +192,29 @@ public final class RocketRenderer {
         blocks.add(new RenderedBlock(position, model, blockEntityState));
     }
 
-    private static @Nullable BlockEntityRenderState extractBlockEntity(@Nullable BlockEntity entity, BlockPos position,
-                                                                       float partialTick, ClientLevel level,
-                                                                       BlockEntityRenderDispatcher dispatcher) {
+    private static BlockModelRenderState model(BlockState state, BlockModelResolver resolver) {
+
+        var result = new BlockModelRenderState();
+        if (state.getRenderShape() != RenderShape.INVISIBLE) resolver.update(result, state, DISPLAY_CONTEXT);
+        return result;
+    }
+
+    private static AsteroidVisual asteroid(UUID rocketId, CarriedAsteroid carried, BlockModelResolver resolver) {
+
+        var visual = ASTEROIDS.get(rocketId);
+        if (visual == null || visual.source() != carried) {
+            var models = new HashMap<BlockState, BlockModelRenderState>();
+            visual = AsteroidVisual.of(carried, state -> models.computeIfAbsent(state, ignored -> model(state, resolver)));
+            ASTEROIDS.put(rocketId, visual);
+        }
+        return visual;
+    }
+
+    /**
+     * Render state of a detached {@link BlockPreviewEntities} instance, lit as if it stood at the given position.
+     */
+    public static @Nullable BlockEntityRenderState extractBlockEntity(@Nullable BlockEntity entity, BlockPos position, float partialTick,
+                                                                      Level level, BlockEntityRenderDispatcher dispatcher) {
 
         if (entity == null) return null;
         var renderer = dispatcher.getRenderer(entity);
@@ -206,12 +232,12 @@ public final class RocketRenderer {
         return state;
     }
 
-    private record RocketRenderData(List<RenderedRocket> rockets, Vec3 cameraPosition) {
+    private record RocketRenderData(List<RenderedRocket> rockets, Vec3 cameraPosition, double viewDistance) {
 
     }
 
     private record RenderedRocket(Vec3 position, int light, List<RenderedBlock> blocks, List<PreviewEffect> effects,
-                                  float tumble) {
+                                  @Nullable AsteroidVisual asteroid, float tumble, @Nullable ReentryStreak streak) {
 
     }
 

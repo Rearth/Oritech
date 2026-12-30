@@ -50,7 +50,7 @@ class RocketExtensionRulesTest {
         var empty = new RocketFlightPathCalculator.FlightPath(List.of(), List.of(), 0);
         assertEquals("capacity", NavigationComputerRules.issues(plan, rocket(0), empty).getFirst().code());
         assertTrue(NavigationComputerRules.issues(plan, rocket(1), empty).isEmpty());
-        var conditional = actions.getFirst().withService(new ServiceSettings(20, 100, -1));
+        var conditional = actions.getFirst().withService(new ServiceSettings(100, -1));
         var shortPlan = plan.withBranches(List.of(plan.root().withActions(List.of(conditional))));
         assertEquals("computer_required", NavigationComputerRules.issues(shortPlan, rocket(0), empty).getFirst().code());
         assertTrue(NavigationComputerRules.issues(shortPlan, rocket(2), empty).isEmpty());
@@ -67,22 +67,6 @@ class RocketExtensionRulesTest {
         assertEquals(4, NavigationComputerRules.unfinished(plan, root, 0));
         assertEquals(0, NavigationComputerRules.unfinished(plan, root, 1));
         assertEquals(3, NavigationComputerRules.unfinished(plan, child, 0));
-    }
-
-    @Test
-    void fuelMassAndBlastDecreaseProportionallyWithoutRoundingEachTick() {
-
-        var rocket = rocket(0);
-        var resources = rocket.getDynamicSegments().values().iterator().next();
-        resources.availableFuelBurnTimeTicks = 100;
-        resources.currentFuelWeight = 1;
-        var blast = RocketExplosives.remaining(rocket);
-        for (int i = 0; i < 50; i++) resources.consumeFuel(1);
-        assertEquals(.5, resources.currentFuelWeight, 1e-12);
-        assertEquals(blast / 2, RocketExplosives.remaining(rocket), 1e-12);
-        resources.consumeFuel(100);
-        assertEquals(0, resources.currentFuelWeight);
-        assertEquals(0, RocketExplosives.remaining(rocket));
     }
 
     @Test

@@ -46,13 +46,13 @@ public class SpaceSimulation {
     public static final Codec<SpaceSimulation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(simulation -> simulation.simulationId),
             SpaceObjects.SimulatedObject.CODEC.listOf().fieldOf("objects")
-                    .forGetter(simulation -> simulation.nonCelestialObjects.stream()
+                    .forGetter(simulation -> simulation.nonCelestialObjects.values().stream()
                             .sorted(Comparator.comparing(object -> object.id)).toList()),
-            StoredFlightPlan.CODEC.listOf().optionalFieldOf("flight_plans", List.of())
+            StoredFlightPlan.CODEC.listOf().fieldOf("flight_plans")
                     .forGetter(simulation -> simulation.flightPlans.entrySet().stream()
                             .map(entry -> new StoredFlightPlan(entry.getKey(), entry.getValue())).toList()),
-            SurveyKnowledge.CODEC.optionalFieldOf("earth_knowledge").forGetter(simulation -> Optional.of(simulation.earthKnowledge)),
-            FleetCategories.Saved.CODEC.optionalFieldOf("fleet_categories", FleetCategories.Saved.EMPTY).forGetter(simulation -> simulation.fleetCategories.saved()),
+            SurveyKnowledge.CODEC.fieldOf("earth_knowledge").forGetter(simulation -> simulation.earthKnowledge),
+            FleetCategories.Saved.CODEC.fieldOf("fleet_categories").forGetter(simulation -> simulation.fleetCategories.saved()),
             OrbitBand.CODEC.optionalFieldOf("completed_orbit").forGetter(simulation -> simulation.completedOrbit)
     ).apply(instance, SpaceSimulation::new));
 
@@ -63,23 +63,27 @@ public class SpaceSimulation {
             EARTH,
             celestial(MARS_ID, SpaceObjects.ObjectType.MARS, 5_000_000, 1_500_000, 45_000, 3.71f));
 
+    public static final List<SpaceObjectData> GRAVITY_BODIES = CELESTIAL_OBJECTS.stream().map(SpaceSimulation::toData).toList();
+
     public final SurveyKnowledge earthKnowledge;
     public final FleetCategories fleetCategories;
-    private final Set<SpaceObjects.SimulatedObject> nonCelestialObjects = new HashSet<>();
+    private final Map<UUID, SpaceObjects.SimulatedObject> nonCelestialObjects = new HashMap<>();
+    // Only drifting and tethered asteroids need motion or tug checks.
+    private final Set<SpaceObjects.Asteroid> activeAsteroids = new HashSet<>();
     private final UUID simulationId;
     private final Map<GlobalPos, FlightPlan> flightPlans = new HashMap<>();
     public Optional<OrbitBand> completedOrbit = Optional.empty();
     private List<SpaceObjectData> resourceBodies = List.of();
 
     private SpaceSimulation(UUID loadedSimulationId, List<SpaceObjects.SimulatedObject> loadedObjects,
-                            List<StoredFlightPlan> loadedPlans, Optional<SurveyKnowledge> knowledge, FleetCategories.Saved categories, Optional<OrbitBand> completedOrbit) {
+                            List<StoredFlightPlan> loadedPlans, SurveyKnowledge knowledge, FleetCategories.Saved categories,
+                            Optional<OrbitBand> completedOrbit) {
 
         this.completedOrbit = completedOrbit;
-        earthKnowledge = knowledge.orElseGet(SurveyKnowledge::new);
+        earthKnowledge = knowledge;
         fleetCategories = new FleetCategories(categories);
         simulationId = loadedSimulationId;
-        nonCelestialObjects.addAll(loadedObjects);
-        assignMissingAsteroidNames();
+        loadedObjects.forEach(this::addObject);
         loadedPlans.forEach(entry -> flightPlans.put(entry.assembler(), entry.plan()));
     }
 
@@ -93,8 +97,8 @@ public class SpaceSimulation {
         simulationId = UUID.randomUUID();
         earthKnowledge = new SurveyKnowledge();
         fleetCategories = new FleetCategories();
-        nonCelestialObjects.addAll(AsteroidGenerator.generate(seed, definitions));
-        assignMissingAsteroidNames();
+        AsteroidGenerator.generate(seed, definitions).forEach(this::addObject);
+        nameAsteroids();
     }
 
     private static SpaceObjects.SimulatedObject celestial(UUID id, SpaceObjects.ObjectType type, float x, float y,
@@ -132,24 +136,27 @@ public class SpaceSimulation {
         return destroyed ? "Fragment " + number + " of destroyed " + parent : parent + " impact fragment " + number;
     }
 
+    private void addObject(SpaceObjects.SimulatedObject object) {
+
+        nonCelestialObjects.put(object.id, object);
+        if (object instanceof SpaceObjects.Asteroid asteroid && (asteroid.velocity.lengthSquared() > 0
+                || !asteroid.tugId.equals(FlightPlanAction.NO_TARGET))) activeAsteroids.add(asteroid);
+    }
+
     public UUID id() {
 
         return simulationId;
     }
 
-    private void assignMissingAsteroidNames() {
+    private void nameAsteroids() {
 
-        var asteroids = nonCelestialObjects.stream()
+        // Sort by ID so the same seed always produces the same names.
+        var asteroids = nonCelestialObjects.values().stream()
                 .filter(object -> object.type == SpaceObjects.ObjectType.ASTEROID)
-                .map(object -> (SpaceObjects.Asteroid) object)
                 .sorted(Comparator.comparing(object -> object.id)).toList();
         for (int index = 0; index < asteroids.size(); index++) {
             var asteroid = asteroids.get(index);
             if (asteroid.name.isBlank()) asteroid.name = "Asteroid " + String.format(Locale.ROOT, "%03d", index + 1);
-            if (!asteroid.materials.isEmpty()) {
-                asteroid.weight = DenseOres.mass(asteroid.materials);
-                asteroid.radius = asteroid.strange ? DeityEgg.RADIUS : AsteroidShape.size(asteroid.materials).radius();
-            }
         }
     }
 
@@ -204,7 +211,8 @@ public class SpaceSimulation {
                         break;
                     }
                     if (unsurveyed) visible.add(object);
-                    else if (occupied && includeSurveyedRegions) visible.add(object.withDetectionState(SpaceObjects.DetectionState.SURVEYED));
+                    else if (occupied && includeSurveyedRegions)
+                        visible.add(object.withDetectionState(SpaceObjects.DetectionState.SURVEYED));
                 }
                 default -> visible.add(object);
             }
@@ -216,9 +224,9 @@ public class SpaceSimulation {
     public List<SpaceObjectData> truth() {
 
         var objects = new ArrayList<SpaceObjectData>();
-        CELESTIAL_OBJECTS.stream().map(SpaceSimulation::toData).forEach(objects::add);
+        objects.addAll(GRAVITY_BODIES);
         objects.addAll(resourceBodies);
-        nonCelestialObjects.stream().map(SpaceSimulation::toData).forEach(objects::add);
+        nonCelestialObjects.values().stream().map(SpaceSimulation::toData).forEach(objects::add);
         objects.sort(Comparator.comparing(SpaceObjectData::type).thenComparing(SpaceObjectData::id));
         return objects;
     }
@@ -230,24 +238,35 @@ public class SpaceSimulation {
 
     public void tickAsteroids(ServerLevel level, Set<UUID> attached) {
 
-        var removed = new ArrayList<SpaceObjects.SimulatedObject>();
-        for (var object : nonCelestialObjects) {
-            if (!(object instanceof SpaceObjects.Asteroid asteroid) || attached.contains(asteroid.id)) continue;
+        tickAsteroids(level, attached, 1);
+    }
+
+    void tickAsteroids(ServerLevel level, Set<UUID> attached, long ticks) {
+
+        if (activeAsteroids.isEmpty()) return;
+        var seconds = (double) ticks / SpaceBalance.TICKS_PER_SECOND;
+        var iterator = activeAsteroids.iterator();
+        while (iterator.hasNext()) {
+            var asteroid = iterator.next();
+            if (attached.contains(asteroid.id)) continue;
             asteroid.tugId = FlightPlanAction.NO_TARGET;
-            if (asteroid.velocity.lengthSquared() == 0) continue;
+            if (asteroid.velocity.lengthSquared() == 0) {
+                iterator.remove();
+                continue;
+            }
             var previousX = asteroid.currentPosition.x;
             var previousY = asteroid.currentPosition.y;
             var previousVx = asteroid.velocity.x;
             var previousVy = asteroid.velocity.y;
             var speed = asteroid.velocity.length();
-            var distance = AsteroidMotion.distanceFactor(speed, 1d / SpaceBalance.TICKS_PER_SECOND);
+            var distance = AsteroidMotion.distanceFactor(speed, seconds);
             // Retain sub-float movement at large map coordinates, especially as the asteroid slows down.
             var dx = asteroid.velocity.x * distance + asteroid.driftRemainderX;
             var dy = asteroid.velocity.y * distance + asteroid.driftRemainderY;
             asteroid.currentPosition.add((float) dx, (float) dy);
             asteroid.driftRemainderX = dx - (asteroid.currentPosition.x - previousX);
             asteroid.driftRemainderY = dy - (asteroid.currentPosition.y - previousY);
-            var drag = AsteroidMotion.velocityFactor(speed, 1d / SpaceBalance.TICKS_PER_SECOND);
+            var drag = AsteroidMotion.velocityFactor(speed, seconds);
             asteroid.velocity.mul((float) drag);
             if (SpaceObjects.earthAltitude(asteroid.currentPosition.x, asteroid.currentPosition.y) > 0) continue;
             var action = asteroid.landing == null ? FlightPlanAction.create(ActionType.NAVIGATE_TO) : asteroid.landing;
@@ -261,41 +280,33 @@ public class SpaceSimulation {
             }
             var impact = AsteroidImpactRules.predictArrival(0, toData(EARTH), asteroid.velocity.length(), toData(asteroid), action);
             AsteroidDeliveries.get(level).enqueue(level, impact, true, null);
-            removed.add(asteroid);
+            iterator.remove();
+            nonCelestialObjects.remove(asteroid.id);
+            earthKnowledge.forget(asteroid.id);
         }
-        nonCelestialObjects.removeAll(removed);
     }
 
     public Optional<SpaceObjectData> asteroidData(UUID id) {
 
-        return nonCelestialObjects.stream().filter(o -> o.id.equals(id)).findFirst().map(SpaceSimulation::toData);
+        return nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid
+                ? Optional.of(toData(asteroid)) : Optional.empty();
     }
 
     public void moveAttached(UUID id, double x, double y, double vx, double vy, UUID tug) {
 
-        nonCelestialObjects.stream().filter(o -> o.id.equals(id)).findFirst().ifPresent(o -> {
-            o.currentPosition.set((float) x, (float) y);
-            if (o instanceof SpaceObjects.Asteroid asteroid) {
-                asteroid.velocity.set((float) vx, (float) vy);
-                asteroid.tugId = tug;
-                asteroid.driftRemainderX = 0;
-                asteroid.driftRemainderY = 0;
-            }
-        });
+        if (!(nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid)) return;
+        asteroid.currentPosition.set((float) x, (float) y);
+        asteroid.velocity.set((float) vx, (float) vy);
+        asteroid.tugId = tug;
+        asteroid.driftRemainderX = 0;
+        asteroid.driftRemainderY = 0;
+        activeAsteroids.add(asteroid);
     }
 
     public void releaseAsteroid(UUID id, double x, double y, double vx, double vy, FlightPlanAction landing) {
 
-        nonCelestialObjects.stream().filter(o -> o.id.equals(id)).findFirst().ifPresent(o -> {
-            o.currentPosition.set((float) x, (float) y);
-            if (o instanceof SpaceObjects.Asteroid asteroid) {
-                asteroid.velocity.set((float) vx, (float) vy);
-                asteroid.landing = landing;
-                asteroid.tugId = FlightPlanAction.NO_TARGET;
-                asteroid.driftRemainderX = 0;
-                asteroid.driftRemainderY = 0;
-            }
-        });
+        moveAttached(id, x, y, vx, vy, FlightPlanAction.NO_TARGET);
+        if (nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid) asteroid.landing = landing;
     }
 
     public UUID applyAsteroidImpact(UUID targetId, AsteroidImpactRules.ImpactPrediction impact) {
@@ -309,7 +320,7 @@ public class SpaceSimulation {
         var targetPosition = new Vector2f(target.x(), target.y());
         var targetName = target.name().isBlank() ? "Unnamed asteroid" : target.name();
         // The old region was already surveyed to reveal this target. Replace it with the new debris field.
-        nonCelestialObjects.removeIf(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION
+        nonCelestialObjects.values().removeIf(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION
                 && SurveyRules.contains(toData(object), targetPosition.x, targetPosition.y));
         float debrisRadius = 8_000;
         var largest = impact.fragments().stream().mapToDouble(fragment -> Math.max(fragment.radius(), AsteroidShape.size(fragment.materials()).radius())).max().orElse(0);
@@ -321,7 +332,7 @@ public class SpaceSimulation {
                         + largest * SpaceBalance.ASTEROID_FRAGMENT_RADIUS_SPACING);
         if (impact.fragments().size() > 1)
             offset = Math.max(offset, clearance / (2 * Math.sin(Math.PI / impact.fragments().size())));
-        var names = nonCelestialObjects.stream().map(object -> object.name).collect(Collectors.toSet());
+        var names = nonCelestialObjects.values().stream().map(object -> object.name).collect(Collectors.toSet());
         for (int index = 0; index < impact.fragments().size(); index++) {
             var fragment = impact.fragments().get(index);
             var child = new SpaceObjects.Asteroid();
@@ -330,7 +341,7 @@ public class SpaceSimulation {
             var childOffset = offset;
             while (true) {
                 child.currentPosition = new Vector2f(targetPosition).add((float) (Math.cos(angle) * childOffset), (float) (Math.sin(angle) * childOffset));
-                var blocking = nonCelestialObjects.stream().filter(object -> object instanceof SpaceObjects.Asteroid)
+                var blocking = nonCelestialObjects.values().stream().filter(object -> object instanceof SpaceObjects.Asteroid)
                         .filter(object -> child.currentPosition.distance(object.currentPosition) < fragmentClearance(childRadius, object.radius) - 1)
                         .findFirst().orElse(null);
                 if (blocking == null) break;
@@ -345,13 +356,11 @@ public class SpaceSimulation {
             while (names.contains(child.name)) child.name = fragmentName(targetName, destroyed, ++number);
             names.add(child.name);
             debrisRadius = (float) Math.max(debrisRadius, childOffset + childRadius * 1.5f);
-            nonCelestialObjects.add(child);
+            addObject(child);
         }
-        var asteroid = nonCelestialObjects.stream().filter(object -> object.id.equals(targetId))
-                .filter(object -> object instanceof SpaceObjects.Asteroid).map(object -> (SpaceObjects.Asteroid) object)
-                .findFirst().orElse(null);
-        if (destroyed) nonCelestialObjects.remove(asteroid);
-        else if (!infinite) {
+        if (destroyed) {
+            activeAsteroids.remove(nonCelestialObjects.remove(targetId));
+        } else if (nonCelestialObjects.get(targetId) instanceof SpaceObjects.Asteroid asteroid) {
             double fraction = impact.remainingTargetMass() / asteroid.weight;
             asteroid.weight = impact.remainingTargetMass();
             asteroid.surfaceGravity *= (float) Math.cbrt(fraction);
@@ -368,22 +377,21 @@ public class SpaceSimulation {
         debris.radius = debrisRadius;
         debris.name = destroyed ? "Debris field of destroyed " + targetName : "Impact debris near " + targetName;
         debris.currentState = SpaceObjects.DetectionState.PRECISE;
-        nonCelestialObjects.add(debris);
+        addObject(debris);
         return debris.id;
     }
 
     /**
      * A carried asteroid lands with its craft, whose own impact already handled the explosion.
      */
-    public void recoverAsteroid(ServerLevel level, UUID id, AsteroidImpactRules.ImpactPrediction impact) {
-
-        recoverAsteroid(level, id, impact, null);
-    }
-
     public void recoverAsteroid(ServerLevel level, UUID id, AsteroidImpactRules.ImpactPrediction impact, BlockPos rocketTop) {
 
-        if (nonCelestialObjects.removeIf(o -> o.id.equals(id)))
+        if (nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid) {
+            nonCelestialObjects.remove(id);
+            activeAsteroids.remove(asteroid);
+            earthKnowledge.forget(id);
             AsteroidDeliveries.get(level).enqueue(level, impact, false, rocketTop);
+        }
     }
 
     public boolean updateFlightPlan(GlobalPos assemblerPosition, FlightPlan plan, ActiveRocketData rocket) {
@@ -533,7 +541,8 @@ public class SpaceSimulation {
                                   float velocityX, float velocityY, float radius,
                                   float surfaceGravity, float mass,
                                   SpaceObjects.DetectionState detectionState, String name,
-                                  List<SpaceObjects.AsteroidMaterial> materials, float surveyHalfAngle, UUID tugId, boolean strange) {
+                                  List<SpaceObjects.AsteroidMaterial> materials, float surveyHalfAngle, UUID tugId,
+                                  boolean strange) {
 
         public static final Codec<SpaceObjectData> CODEC = RecordCodecBuilder.create(i -> i.group(
                 UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(SpaceObjectData::id),
@@ -545,9 +554,9 @@ public class SpaceSimulation {
                 SpaceObjects.DetectionState.CODEC.fieldOf("detection").forGetter(SpaceObjectData::detectionState),
                 Codec.STRING.fieldOf("name").forGetter(SpaceObjectData::name),
                 SpaceObjects.AsteroidMaterial.CODEC.listOf().fieldOf("materials").forGetter(SpaceObjectData::materials),
-                Codec.FLOAT.optionalFieldOf("survey_half_angle", 0F).forGetter(SpaceObjectData::surveyHalfAngle),
-                UUIDUtil.STRING_CODEC.optionalFieldOf("tug", FlightPlanAction.NO_TARGET).forGetter(SpaceObjectData::tugId),
-                Codec.BOOL.optionalFieldOf("strange", false).forGetter(SpaceObjectData::strange)
+                Codec.FLOAT.fieldOf("survey_half_angle").forGetter(SpaceObjectData::surveyHalfAngle),
+                UUIDUtil.STRING_CODEC.fieldOf("tug").forGetter(SpaceObjectData::tugId),
+                Codec.BOOL.fieldOf("strange").forGetter(SpaceObjectData::strange)
         ).apply(i, SpaceObjectData::new));
 
         public SpaceObjectData(UUID id, SpaceObjects.ObjectType type, float x, float y,
@@ -730,8 +739,8 @@ public class SpaceSimulation {
 
         public static final Codec<SegmentConfiguration> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 SegmentRef.CODEC.fieldOf("segment").forGetter(SegmentConfiguration::segment),
-                Codec.STRING.optionalFieldOf("name", "").forGetter(SegmentConfiguration::name),
-                Codec.BOOL.optionalFieldOf("booster", false).forGetter(SegmentConfiguration::booster),
+                Codec.STRING.fieldOf("name").forGetter(SegmentConfiguration::name),
+                Codec.BOOL.fieldOf("booster").forGetter(SegmentConfiguration::booster),
                 Codec.INT.listOf().fieldOf("engine_stages").forGetter(SegmentConfiguration::engineStages)
         ).apply(instance, SegmentConfiguration::new));
 
@@ -771,18 +780,16 @@ public class SpaceSimulation {
 
         public static final Codec<FlightPlan> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 FlightPlanBranch.CODEC.listOf().fieldOf("branches").forGetter(FlightPlan::branches),
-                SegmentConfiguration.CODEC.listOf().optionalFieldOf("segments", List.of())
+                SegmentConfiguration.CODEC.listOf().fieldOf("segments")
                         .forGetter(FlightPlan::segmentConfigurations),
-                Codec.STRING.optionalFieldOf("name", "").forGetter(FlightPlan::name),
-                Codec.STRING.optionalFieldOf("category", "").forGetter(FlightPlan::category)
+                Codec.STRING.fieldOf("name").forGetter(FlightPlan::name),
+                Codec.STRING.fieldOf("category").forGetter(FlightPlan::category)
         ).apply(instance, FlightPlan::new));
 
         public FlightPlan {
 
             branches = List.copyOf(branches);
             segmentConfigurations = List.copyOf(segmentConfigurations);
-            name = name == null ? "" : name;
-            category = category == null ? "" : category;
         }
 
         public FlightPlan(List<FlightPlanBranch> branches, List<SegmentConfiguration> segmentConfigurations, String name) {
@@ -1033,29 +1040,28 @@ public class SpaceSimulation {
         }
     }
 
-    public record ServiceSettings(int durationTicks, int timeoutTicks, int slot, boolean mainOccupant) {
+    public record ServiceSettings(int timeoutTicks, int slot, boolean mainOccupant) {
 
-        public static final ServiceSettings DEFAULT = new ServiceSettings(SpaceBalance.DAY, 0, -1);
+        public static final ServiceSettings DEFAULT = new ServiceSettings(0, -1);
         public static final Codec<ServiceSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.INT.fieldOf("duration").forGetter(ServiceSettings::durationTicks),
                 Codec.INT.fieldOf("timeout").forGetter(ServiceSettings::timeoutTicks),
                 Codec.INT.fieldOf("slot").forGetter(ServiceSettings::slot),
-                Codec.BOOL.optionalFieldOf("main_occupant", true).forGetter(ServiceSettings::mainOccupant)
+                Codec.BOOL.fieldOf("main_occupant").forGetter(ServiceSettings::mainOccupant)
         ).apply(i, ServiceSettings::new));
 
-        public ServiceSettings(int durationTicks, int timeoutTicks, int slot) {
+        public ServiceSettings(int timeoutTicks, int slot) {
 
-            this(durationTicks, timeoutTicks, slot, true);
+            this(timeoutTicks, slot, true);
         }
 
         public ServiceSettings withSlot(int value) {
 
-            return new ServiceSettings(durationTicks, timeoutTicks, value, mainOccupant);
+            return new ServiceSettings(timeoutTicks, value, mainOccupant);
         }
 
         public ServiceSettings withMainOccupant(boolean value) {
 
-            return new ServiceSettings(durationTicks, timeoutTicks, value ? slot : -1, value);
+            return new ServiceSettings(timeoutTicks, value ? slot : -1, value);
         }
     }
 

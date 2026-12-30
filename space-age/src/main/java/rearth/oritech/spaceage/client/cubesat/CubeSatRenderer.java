@@ -13,10 +13,17 @@ import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
+import rearth.oritech.block.entity.generators.BigSolarPanelEntity;
+import rearth.oritech.client.ui.render.BlockPreviewEntities;
 import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
+import rearth.oritech.spaceage.client.rocket.RocketRenderer;
 import rearth.oritech.spaceage.simulation.rocket.CubeSatData;
 
 import java.util.HashMap;
@@ -25,7 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Draws a miniature of the contained rocket inside the cube-sat's glass frame.
+ * Draws a miniature of the contained rocket inside the cube-sat's frame.
  */
 public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, CubeSatRenderer.State> {
 
@@ -38,21 +45,37 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
     public CubeSatRenderer(BlockEntityRendererProvider.Context context) {
     }
 
-    private static Miniature miniature(CubeSatData data) {
+    private static Miniature miniature(CubeSatData data, Level level) {
 
-        var size = data.size();
-        var scale = INNER_SIZE / Math.max(1, Math.max(size.getX(), Math.max(size.getY(), size.getZ())));
-        var offset = new Vec3((1 - size.getX() * scale) / 2, (1 - size.getY() * scale) / 2, (1 - size.getZ() * scale) / 2);
         var resolver = Minecraft.getInstance().getBlockModelResolver();
         var models = new HashMap<BlockState, BlockModelRenderState>();
         var cells = new LinkedHashMap<BlockPos, Cell>();
         for (var part : data.parts()) {
             for (var block : part.structure().blocks())
-                cells.put(block.relativePos(), new Cell(block.relativePos(), model(models, resolver, block.state())));
+                cells.put(block.relativePos(), cell(block.relativePos(), block.state(), level, models, resolver));
             part.structure().originalCouplings().values().forEach(couplings -> couplings.forEach(coupling ->
-                    cells.put(coupling.relativePos(), new Cell(coupling.relativePos(), model(models, resolver, coupling.state())))));
+                    cells.put(coupling.relativePos(), cell(coupling.relativePos(), coupling.state(), level, models, resolver))));
         }
-        return new Miniature(List.copyOf(cells.values()), scale, offset);
+
+        BoundingBox bounds = null;
+        for (var cell : cells.values()) {
+            // Solar sheets unfold beyond their own cells.
+            var reach = cell.entity() instanceof BigSolarPanelEntity ? 2 : 0;
+            var box = new BoundingBox(cell.pos().getX() - reach, cell.pos().getY(), cell.pos().getZ() - reach,
+                    cell.pos().getX() + reach, cell.pos().getY() + reach, cell.pos().getZ() + reach);
+            bounds = bounds == null ? box : BoundingBox.encapsulating(bounds, box);
+        }
+        if (bounds == null) return new Miniature(level, List.of(), 1, Vec3.ZERO);
+        var scale = INNER_SIZE / Math.max(bounds.getXSpan(), Math.max(bounds.getYSpan(), bounds.getZSpan()));
+        var offset = new Vec3(.5 - (bounds.minX() + bounds.getXSpan() / 2d) * scale, .5 - (bounds.minY() + bounds.getYSpan() / 2d) * scale,
+                .5 - (bounds.minZ() + bounds.getZSpan() / 2d) * scale);
+        return new Miniature(level, List.copyOf(cells.values()), scale, offset);
+    }
+
+    private static Cell cell(BlockPos pos, BlockState state, Level level, HashMap<BlockState, BlockModelRenderState> models, BlockModelResolver resolver) {
+
+        // Animated parts and oversized thrusters only have a renderer. Machine cores inside them stay hidden.
+        return new Cell(pos, model(models, resolver, state), BlockPreviewEntities.create(pos, state, level));
     }
 
     private static BlockModelRenderState model(HashMap<BlockState, BlockModelRenderState> models,
@@ -60,7 +83,7 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
 
         return models.computeIfAbsent(state, ignored -> {
             var result = new BlockModelRenderState();
-            resolver.update(result, state, DISPLAY_CONTEXT);
+            if (state.getRenderShape() != RenderShape.INVISIBLE) resolver.update(result, state, DISPLAY_CONTEXT);
             return result;
         });
     }
@@ -77,19 +100,24 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
 
         BlockEntityRenderer.super.extractRenderState(entity, state, partialTick, cameraPosition, breakProgress);
         var data = entity.data();
+        state.entities = List.of();
         if (data == null) {
             state.cells = List.of();
             return;
         }
         var miniature = miniatures.get(data.fingerprint());
-        if (miniature == null) {
-            miniature = miniature(data);
+        if (miniature == null || miniature.level() != entity.getLevel()) {
+            miniature = miniature(data, entity.getLevel());
             if (miniatures.size() >= 64) miniatures.remove(miniatures.keySet().iterator().next());
             miniatures.put(data.fingerprint(), miniature);
         }
         state.cells = miniature.cells();
         state.scale = miniature.scale();
         state.offset = miniature.offset();
+        // The miniature is shared by equal cubes, but its lighting follows each one.
+        state.entities = miniature.cells().stream().filter(cell -> cell.entity() != null)
+                .map(cell -> new EntityState(cell.pos(), RocketRenderer.extractBlockEntity(cell.entity(), entity.getBlockPos(), partialTick, entity.getLevel(),
+                        Minecraft.getInstance().getBlockEntityRenderDispatcher()))).filter(cell -> cell.state() != null).toList();
     }
 
     @Override
@@ -105,20 +133,31 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
             cell.model().submitMultiLayer(poseStack, collector, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
             poseStack.popPose();
         }
+        for (var entity : state.entities) {
+            poseStack.pushPose();
+            poseStack.translate(entity.pos().getX(), entity.pos().getY(), entity.pos().getZ());
+            Minecraft.getInstance().getBlockEntityRenderDispatcher().submit(entity.state(), poseStack, collector, camera);
+            poseStack.popPose();
+        }
         poseStack.popPose();
     }
 
-    private record Miniature(List<Cell> cells, float scale, Vec3 offset) {
+    private record Miniature(Level level, List<Cell> cells, float scale, Vec3 offset) {
 
     }
 
-    private record Cell(BlockPos pos, BlockModelRenderState model) {
+    private record EntityState(BlockPos pos, @Nullable BlockEntityRenderState state) {
+
+    }
+
+    private record Cell(BlockPos pos, BlockModelRenderState model, @Nullable BlockEntity entity) {
 
     }
 
     public static class State extends BlockEntityRenderState {
 
         private List<Cell> cells = List.of();
+        private List<EntityState> entities = List.of();
         private float scale;
         private Vec3 offset = Vec3.ZERO;
     }

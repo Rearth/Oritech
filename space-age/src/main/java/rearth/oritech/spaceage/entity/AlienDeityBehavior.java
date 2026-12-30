@@ -62,6 +62,7 @@ final class AlienDeityBehavior {
     private Vec3 impulse = Vec3.ZERO;
     private double strugglePhase;
     private float stunDepth;
+
     AlienDeityBehavior(AlienDeityEntity mob) {
 
         this.mob = mob;
@@ -229,7 +230,8 @@ final class AlienDeityBehavior {
             return;
         }
         if (fighting() || state == State.HELD || state == State.STUN) enter(State.WANDER);
-        if (anger == 0 && (state == State.TEMPTED || mob.tickCount % 10 == 1) && followPrometheum(world.players())) return;
+        if (anger == 0 && (state == State.TEMPTED || mob.tickCount % 10 == 1) && followPrometheum(world.players()))
+            return;
         if (state == State.TEMPTED) enter(State.WANDER);
         if ((state == State.WANDER && trapped == 0 || state == State.TRANSFORM) && transform(world, false)) return;
         if (state == State.WANDER) wander(world);
@@ -253,7 +255,8 @@ final class AlienDeityBehavior {
         for (var candidate : players) {
             var distance = mob.distanceToSqr(candidate);
             if (distance > nearest || !candidate.isAlive() || candidate.isSpectator()
-                    || !candidate.isHolding(ItemContent.PROMETHEUM_INGOT.get()) || !mob.hasLineOfSight(candidate)) continue;
+                    || !candidate.isHolding(ItemContent.PROMETHEUM_INGOT.get()) || !mob.hasLineOfSight(candidate))
+                continue;
             nearest = distance;
             player = candidate;
         }

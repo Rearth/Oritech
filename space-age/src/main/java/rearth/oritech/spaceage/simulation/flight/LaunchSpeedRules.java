@@ -88,7 +88,7 @@ public final class LaunchSpeedRules {
         var first = plan.root().actions().isEmpty() ? null : plan.root().actions().getFirst();
         if (first == null || first.type() != SpaceSimulation.ActionType.NAVIGATE_TO) return false;
         var position = position(objects, rocket.getLaunchPosition(), particleSpeed);
-        var predicted = RocketFlightPathCalculator.calculateFrom(rocket, objects, firstLeg(plan), position, recipes, stations);
+        var predicted = RocketFlightPathCalculator.calculateFrom(rocket, objects, firstLeg(plan), position, recipes, stations, false);
         return !predicted.paths().isEmpty() && !predicted.paths().getFirst().terminalState().preventsLaunch();
     }
 

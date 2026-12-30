@@ -85,21 +85,14 @@ public final class SurveyRules {
         return new Point(target.x() + dx * scale, target.y() + dy * scale);
     }
 
+    /**
+     * Distance to the edge of a survey region, or to the center of any other object.
+     */
     public static double surveyDistance(SpaceSimulation.SpaceObjectData target, double x, double y) {
 
-        if (beltSegment(target)) {
-            var middle = Math.atan2(target.y(), target.x());
-            var delta = Math.atan2(Math.sin(Math.atan2(y, x) - middle), Math.cos(Math.atan2(y, x) - middle));
-            var angle = middle + Math.clamp(delta, -target.surveyHalfAngle(), target.surveyHalfAngle());
-            var radius = Math.hypot(target.x(), target.y());
-            var projected = Math.clamp(x * Math.cos(angle) + y * Math.sin(angle), radius - target.radius(), radius + target.radius());
-            return Math.hypot(x - Math.cos(angle) * projected, y - Math.sin(angle) * projected);
-        }
-        var centerDistance = Math.hypot(target.x() - x, target.y() - y);
-        if (target.type() == SpaceObjects.ObjectType.SURVEY_REGION) {
-            return Math.max(0, centerDistance - target.radius());
-        }
-        return centerDistance;
+        if (target.type() != SpaceObjects.ObjectType.SURVEY_REGION) return Math.hypot(target.x() - x, target.y() - y);
+        var closest = clampToRegion(target, x, y);
+        return Math.hypot(x - closest.x(), y - closest.y());
     }
 
     public record Point(double x, double y) {

@@ -378,7 +378,8 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     private float nextYaw() {
 
         // Held and stunned override both explicit gaze and navigation.
-        if (behavior.state == State.RESTING || behavior.state == State.HELD || behavior.state == State.STUN) return current.yaw;
+        if (behavior.state == State.RESTING || behavior.state == State.HELD || behavior.state == State.STUN)
+            return current.yaw;
         if (!Float.isNaN(requestedYaw)) return requestedYaw;
         if (tickCount == 1) return getYRot();
         return Mth.approachDegrees(current.yaw, getYRot(), behavior.fighting() ? 4 : .55f);
@@ -452,7 +453,8 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
         var desired = Math.min(meanHeight + correction, maxLift - .25);
         supportHeight += (Mth.clamp(desired, -5, 4) - supportHeight) * .15;
 
-        if (behavior.state == State.RESTING) return behavior.crouch + .085f * (float) Math.sin(tickCount * Math.PI / 140);
+        if (behavior.state == State.RESTING)
+            return behavior.crouch + .085f * (float) Math.sin(tickCount * Math.PI / 140);
         var breathing = .16 * Math.sin(tickCount * Math.PI / 80);
         var base = behavior.state == State.STUN ? 0 : supportHeight;
         return (float) Math.max(-10, Math.min(maxLift, base + breathing + behavior.crouch));

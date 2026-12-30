@@ -1,22 +1,31 @@
 package rearth.oritech.spaceage.simulation;
 
+import com.mojang.serialization.JsonOps;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+import java.util.UUID;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AsteroidMotionTest {
 
     @Test
-    void dragHalvesSpeedOverTwoMinutesAndSettlesAtFiniteDistance() {
+    void driftKeepsPartialBatchesAcrossReloadAndStartsAtRelease() {
 
-        assertEquals(.5, AsteroidMotion.velocityFactor(1_000, 120), 1e-12);
-        var stop = AsteroidMotion.stopTime(1_000);
-        assertTrue(stop > 120);
-        assertEquals(0, AsteroidMotion.velocityFactor(1_000, stop));
-        assertEquals(AsteroidMotion.distanceFactor(1_000, stop), AsteroidMotion.distanceFactor(1_000, stop + 1_000));
-        assertEquals(0, AsteroidMotion.distanceFactor(SpaceBalance.ASTEROID_STOP_SPEED, 100));
-        assertEquals(0, AsteroidMotion.velocityFactor(SpaceBalance.ASTEROID_STOP_SPEED, 100));
+        var systems = new SpaceSimulationSavedData();
+        var owner = UUID.randomUUID();
+        var system = systems.getOrCreate(owner);
+        var asteroid = system.truth().stream().filter(o -> o.type() == SpaceObjects.ObjectType.ASTEROID).findFirst().orElseThrow();
+        for (int i = 0; i < 3; i++) systems.tickAsteroids(null, List.of(), 5);
+        systems.flushAsteroids(null, List.of());
+        system.releaseAsteroid(asteroid.id(), 0, 1_000_000, 1000, 0, null);
+        for (int i = 0; i < 2; i++) systems.tickAsteroids(null, List.of(), 5);
+        var saved = SpaceSimulationSavedData.CODEC.encodeStart(JsonOps.INSTANCE, systems).getOrThrow();
+        var restored = SpaceSimulationSavedData.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        for (int i = 0; i < 3; i++) restored.tickAsteroids(null, List.of(), 5);
+        var moved = restored.getOrCreate(owner).asteroidData(asteroid.id()).orElseThrow();
+        assertEquals(1000 * AsteroidMotion.distanceFactor(1000, .25), moved.x(), .001);
     }
 
     @Test

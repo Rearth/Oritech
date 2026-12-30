@@ -153,7 +153,7 @@ final class FlightPlannerServices {
 
         var computer = NavigationComputerRules.computers(editors.hardwareFor(action), NavigationComputerRules.allSegments(editors.hardwareFor(action))) > 0;
         var button = SpaceAgeButtons.panel(x, y - 4, width, 18, text("timeout", action.service().timeoutTicks() / 20), ignored ->
-                editors.changeService(action, new ServiceSettings(action.service().durationTicks(), action.service().timeoutTicks() == 0 ? 1200 : 0, action.service().slot())));
+                editors.changeService(action, new ServiceSettings(action.service().timeoutTicks() == 0 ? 1200 : 0, action.service().slot())));
         button.setActive(computer);
         button.withTooltip(computer ? text("timeout_help") : Component.translatable("screen.oritech_space_age.validation.computer_required"));
         editors.addPopupComponent(button.withZIndex(FlightPlannerPopups.CONTROL_Z));

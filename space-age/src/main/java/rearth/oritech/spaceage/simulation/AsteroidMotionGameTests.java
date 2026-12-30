@@ -18,7 +18,7 @@ public final class AsteroidMotionGameTests {
         var system = systems.getOrCreate(UUID.randomUUID());
         var original = system.truth().stream().filter(body -> body.type() == SpaceObjects.ObjectType.ASTEROID).findFirst().orElseThrow();
         system.earthKnowledge.scan(List.of(original), 0, original.x(), original.y(), 1);
-        systems.tickAsteroids(test.getLevel(), List.of());
+        systems.tickAsteroids(test.getLevel(), List.of(), 5);
         test.assertTrue(system.asteroidData(original.id()).orElseThrow().equals(original), "Untouched asteroids stay stationary");
         system.moveAttached(original.id(), -3_000_000, 1_000_000, 1_000, 0, UUID.randomUUID());
         var attached = system.asteroidData(original.id()).orElseThrow();
@@ -31,7 +31,7 @@ public final class AsteroidMotionGameTests {
         system.tickAsteroids(test.getLevel(), Set.of(original.id()));
         test.assertTrue(attached.equals(system.asteroidData(original.id()).orElseThrow()), "A tethered asteroid is not integrated as a free drifting body");
         system.releaseAsteroid(original.id(), attached.x(), attached.y(), attached.velocityX(), attached.velocityY(), null);
-        for (int tick = 0; tick < 2_400; tick++) systems.tickAsteroids(test.getLevel(), List.of());
+        for (int tick = 0; tick < 2_400; tick++) systems.tickAsteroids(test.getLevel(), List.of(), 5);
         var drifted = system.asteroidData(original.id()).orElseThrow();
         var reported = system.createObjectData().stream().filter(body -> body.id().equals(original.id())).findFirst().orElseThrow();
         test.assertTrue(reported.x() == drifted.x() && reported.velocityX() == drifted.velocityX()
@@ -40,10 +40,10 @@ public final class AsteroidMotionGameTests {
         test.assertTrue(Math.abs(drifted.x() - attached.withTug(SpaceSimulation.FlightPlanAction.NO_TARGET).xAt(120)) < 2,
                 "Live drift agrees with the predicted motion");
         system.releaseAsteroid(original.id(), drifted.x(), drifted.y(), .051, 0, null);
-        for (int tick = 0; tick < 100; tick++) systems.tickAsteroids(test.getLevel(), List.of());
+        for (int tick = 0; tick < 100; tick++) systems.tickAsteroids(test.getLevel(), List.of(), 5);
         var stopped = system.asteroidData(original.id()).orElseThrow();
         test.assertTrue(stopped.velocityX() == 0 && stopped.velocityY() == 0, "Slow drifting asteroids settle completely");
-        for (int tick = 0; tick < 100; tick++) systems.tickAsteroids(test.getLevel(), List.of());
+        for (int tick = 0; tick < 100; tick++) systems.tickAsteroids(test.getLevel(), List.of(), 5);
         test.assertTrue(stopped.equals(system.asteroidData(original.id()).orElseThrow()), "Settled asteroids remain stationary");
         test.succeed();
     }

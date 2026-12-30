@@ -26,23 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class StarMapObjectsTest {
 
     @Test
-    void asteroidMapEnlargementDoesNotChangePhysicalRadiusOrSizeTooltip() {
-
-        var asteroid = new SpaceObjectData(UUID.randomUUID(), SpaceObjects.ObjectType.ASTEROID,
-                0, 0, 0, 0, 4_000, 0, 1, SpaceObjects.DetectionState.PRECISE, "Asteroid", List.of(
-                new SpaceObjects.AsteroidMaterial(DenseOres.Family.IRON.id(), 50_000)));
-        var physicalRadius = asteroid.radius();
-        assertTrue(StarMapObjects.displayRadius(asteroid) > physicalRadius * 10);
-        assertEquals(physicalRadius, asteroid.radius());
-        var lines = StarMapTooltip.build(null, asteroid, null, null, SpaceSimulation.FlightPlan.empty(),
-                Map.of(), Map.of(), ignored -> null, Map.of());
-        var keys = lines.stream().map(line -> line.getContents()).filter(TranslatableContents.class::isInstance)
-                .map(TranslatableContents.class::cast).map(TranslatableContents::getKey).toList();
-        assertTrue(keys.contains("screen.oritech_space_age.object.physical_size"));
-        assertFalse(keys.contains("screen.oritech_space_age.object.radius"));
-    }
-
-    @Test
     void physicalAsteroidHasVisibleSelectableTightOrbitOutsideItsIcon() {
 
         var asteroid = new SpaceObjectData(UUID.randomUUID(), SpaceObjects.ObjectType.ASTEROID,
@@ -66,34 +49,6 @@ class StarMapObjectsTest {
         assertFalse(lines.isEmpty());
         var ring = camera.project(radius, 0, 0, 0, viewport.width(), viewport.height());
         assertEquals(selection, objects.findHoveredOrbit(ring.x(), ring.y(), camera, viewport, null));
-    }
-
-    @Test
-    void offscreenSunStillHasVisibleAndSelectableCollectorOrbit() {
-
-        var sun = new SpaceObjectData(SpaceSimulation.SUN_ID, SpaceObjects.ObjectType.SUN,
-                0, 0, 250_000, 274, SpaceObjects.DetectionState.PRECISE);
-        // Unit-test registries do not bind the map icons' default item components.
-        Items.FIREWORK_ROCKET.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
-        Items.ENDER_EYE.builtInRegistryHolder().bindComponents(DataComponentMap.EMPTY);
-        var objects = new StarMapObjects();
-        objects.setSnapshot(new SpaceSimulation.FlightPlannerSnapshot(UUID.randomUUID(),
-                UUID.randomUUID(), List.of(sun), SpaceSimulation.FlightPlan.empty()));
-        var viewport = new StarMapObjects.Viewport(0, 0, 320, 200);
-        var camera = new StarMapCamera();
-        camera.fit(List.of(new StarMapCamera.Point(0, 0), new StarMapCamera.Point(1_000_000, 0)),
-                0, 0, viewport.width(), viewport.height());
-        var orbitX = sun.radius() + OrbitBand.SOLAR.altitude();
-        camera.focus(List.of(new StarMapCamera.Point(orbitX - 1_000, -1_000),
-                new StarMapCamera.Point(orbitX + 1_000, 1_000)), 0, 0, viewport.width(), viewport.height());
-        var visible = objects.visibleIcons(camera, viewport, Set.of());
-        assertTrue(visible.isEmpty(), "The Sun's model is fully offscreen");
-        var lines = new ArrayList<StarMapLineRenderer.Line>();
-        objects.addReferenceLines(lines, camera, viewport, null, visible);
-        var clipped = StarMapLineSimplifier.simplify(lines, 0, 0, viewport.width(), viewport.height());
-        assertFalse(clipped.isEmpty(), "The collector ring still crosses the viewport");
-        assertEquals(new RocketStarMapWidget.NavigationSelection(sun.id(), OrbitBand.SOLAR),
-                objects.findHoveredOrbit(160, 100, camera, viewport, null));
     }
 
     @Test
