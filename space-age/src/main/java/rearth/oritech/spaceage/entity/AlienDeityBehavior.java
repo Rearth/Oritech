@@ -19,6 +19,7 @@ import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 
 final class AlienDeityBehavior {
 
@@ -26,6 +27,7 @@ final class AlienDeityBehavior {
     private static final int ANGER_TICKS = 600;
     private static final int PROD_TICKS = 140;
     private static final int REACH_TICKS = 55;
+    private static final int STRAIN_TICKS = 60; // between creaks while held
 
     final AlienDeityCombat combat;
     final AlienDeityTerrain terrain;
@@ -74,6 +76,7 @@ final class AlienDeityBehavior {
     // Countdowns until it looks for something new.
     private int curiosity;
     private int glance;
+    private int call;
 
     private int aligned;
     private int digestion;
@@ -89,6 +92,7 @@ final class AlienDeityBehavior {
         combat = new AlienDeityCombat(mob);
         terrain = new AlienDeityTerrain(mob);
         curiosity = 300 + mob.getRandom().nextInt(900);
+        resetCall();
     }
 
     private static boolean edible(LivingEntity target) {
@@ -112,6 +116,33 @@ final class AlienDeityBehavior {
 
         if (next == State.BEAM) combat.beginBeam();
         else mob.beam(null, false);
+        announce();
+    }
+
+    private void announce() {
+
+        var sound = switch (state) {
+            case APPROACH, TEMPTED -> SpaceAgeSounds.DEITY_NOTICE;
+            // Mobs were already noticed on approach.
+            case WATCH -> subject instanceof Player ? SpaceAgeSounds.DEITY_NOTICE : null;
+            case PROD -> SpaceAgeSounds.DEITY_PROD;
+            case STUN -> SpaceAgeSounds.DEITY_STUNNED;
+            default -> null;
+        };
+        if (sound != null) mob.playSound(sound.value());
+    }
+
+    private void resetCall() {
+
+        call = mob.getRandom().nextIntBetweenInclusive(1800, 4800);
+    }
+
+    // Long, distant calls are the first hint of a deity nearby.
+    private void callOut() {
+
+        if (--call > 0) return;
+        resetCall();
+        if (!fighting()) mob.playSound(SpaceAgeSounds.DEITY_CALL.value(), 1, .85f + mob.getRandom().nextFloat() * .3f);
     }
 
     private void logState() {
@@ -147,6 +178,7 @@ final class AlienDeityBehavior {
         mob.heal(100);
         restTicks = mob.getRandom().nextIntBetweenInclusive(1200, 2400);
         enter(State.RESTING);
+        mob.playSound(SpaceAgeSounds.DEITY_FEED.value());
 
         var from = player.getEyePosition();
         var eye = mob.eye();
@@ -200,6 +232,7 @@ final class AlienDeityBehavior {
         age++;
         gaze = null;
         if (mob.tickCount == 1 || age % 200 == 0) logState();
+        callOut();
 
         if (restTicks > 0) {
             if (state != State.RESTING) enter(State.RESTING);
@@ -217,6 +250,7 @@ final class AlienDeityBehavior {
 
         if (held) {
             if (state != State.HELD && state != State.TRANSFORM) enter(State.HELD);
+            if (state == State.HELD && age % STRAIN_TICKS == 1) mob.playSound(SpaceAgeSounds.DEITY_HELD.value());
             transform(world, true);
         } else if (state != State.STUN || age >= 80) {
             chooseActivity(world);
@@ -501,6 +535,7 @@ final class AlienDeityBehavior {
 
         if (age >= CONSUME_TICKS) {
             subject.discard();
+            mob.playSound(SpaceAgeSounds.DEITY_ABSORB.value());
             digestion = mob.tickCount + 2400;
             enter(State.WANDER);
         }

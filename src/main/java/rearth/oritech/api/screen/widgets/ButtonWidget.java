@@ -2,7 +2,10 @@ package rearth.oritech.api.screen.widgets;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import rearth.oritech.api.screen.Insets;
 import rearth.oritech.api.screen.OritechSurface;
 import rearth.oritech.api.screen.UIComponent;
@@ -32,6 +35,7 @@ public class ButtonWidget extends UIComponent {
     private boolean active = true;
     private boolean hovered;
     private boolean pressed;
+    private Holder<SoundEvent> clickSound = SoundEvents.UI_BUTTON_CLICK;
 
     public ButtonWidget(int x, int y, int width, int height, Component label, Consumer<ButtonWidget> onPress) {
         super(x, y, width, height);
@@ -88,6 +92,11 @@ public class ButtonWidget extends UIComponent {
         return this;
     }
 
+    public ButtonWidget withClickSound(Holder<SoundEvent> clickSound) {
+        this.clickSound = clickSound;
+        return this;
+    }
+
     public void setLabel(Component label) {
         this.label = label;
     }
@@ -108,6 +117,7 @@ public class ButtonWidget extends UIComponent {
     public boolean handleClick(double mouseX, double mouseY, int button) {
         if (!active || button != 0) return false;
         pressed = true;
+        playClickSound(clickSound);
         onPress.accept(this);
         return true;
     }

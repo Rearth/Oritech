@@ -224,3 +224,4 @@ Both files are unchanged. Space Age adds a warm yellow-white tint when rendering
  * Lava Generator: Heavy Bubbles by casiba842 -- https://freesound.org/s/577880/ -- License: Creative Commons 0
  * Furnace: burning-fire-steam.wav by laribum -- https://freesound.org/s/213802/ -- License: Creative Commons 0
  * Drone takeoff: Mini Quadcopter Flying Loop by simeonradivoev -- https://freesound.org/s/383852/ -- License: Creative Commons 0
+ * Rocket engines (Space Age): Rocket Engine by theMinesAreShakin -- https://opengameart.org/content/rocket-engine -- License: Creative Commons 0

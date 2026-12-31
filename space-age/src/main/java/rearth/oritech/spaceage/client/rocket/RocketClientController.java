@@ -21,6 +21,14 @@ public final class RocketClientController {
         return ACTIVE_ROCKETS.values();
     }
 
+    /**
+     * The active rocket with this ID, or null.
+     */
+    public static ActiveRocketData getRocket(UUID rocketId) {
+
+        return ACTIVE_ROCKETS.get(rocketId);
+    }
+
     public static void receiveRocket(ActiveRocketData rocket, List<UUID> engineSegments) {
 
         RocketEffects.checkWorld();

@@ -14,6 +14,7 @@ import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -32,10 +34,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
+import rearth.oritech.spaceage.client.alien_deity.AlienDeitySound;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Leg;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Tilt;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -152,6 +156,43 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
         builder.define(ROLL, 0f);
         for (var data : CURL) builder.define(data, 0f);
         for (var limb : Limb.values()) builder.define(FEET.get(limb.ordinal()), limb.rest.toVector3f());
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> accessor) {
+
+        super.onSyncedDataUpdated(accessor);
+        if (MOOD.equals(accessor) && level().isClientSide()) AlienDeitySound.moodChanged(this);
+    }
+
+    @Override
+    protected SoundEvent getAmbientSound() {
+
+        return behavior.fighting() || behavior.state == State.CONSUME ? null : SpaceAgeSounds.DEITY_IDLE.value();
+    }
+
+    @Override
+    public int getAmbientSoundInterval() {
+
+        return 200;
+    }
+
+    @Override
+    protected SoundEvent getHurtSound(DamageSource source) {
+
+        return SpaceAgeSounds.DEITY_HURT.value();
+    }
+
+    @Override
+    protected SoundEvent getDeathSound() {
+
+        return SpaceAgeSounds.DEITY_DEATH.value();
+    }
+
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+
+        // The feet play their own steps when they land.
     }
 
     @Override
@@ -404,7 +445,10 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
             var planted = foot.advance(home, canStep, search, swingTicks);
             if (reach == i) planted = behavior.reach(planted);
             if (foot.lifting()) movingPair = i / 2;
-            if (foot.stepSurface != null) kickUpDust(server, foot.stepSurface, foot.lifting() ? 4 : 7);
+            if (foot.stepSurface != null) {
+                kickUpDust(server, foot.stepSurface, foot.lifting() ? 4 : 7);
+                if (!foot.lifting()) stepSound(server, foot.stepSurface.getLocation());
+            }
 
             entityData.set(FEET.get(i), planted.subtract(position()).yRot(-angle).toVector3f());
             entityData.set(CURL.get(i), foot.curl);
@@ -418,6 +462,12 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
             firstPair = 1 - movingPair;
         }
         return supports;
+    }
+
+    private void stepSound(ServerLevel server, Vec3 point) {
+
+        if (isSilent()) return;
+        server.playSound(null, point.x, point.y, point.z, SpaceAgeSounds.DEITY_STEP, getSoundSource(), 1, .9f + random.nextFloat() * .2f);
     }
 
     private Vec3[] neighbors(int index) {

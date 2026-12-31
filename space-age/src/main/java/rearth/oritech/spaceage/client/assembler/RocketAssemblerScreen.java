@@ -37,6 +37,7 @@ import rearth.oritech.spaceage.client.planner.RocketFlightPlannerScreen;
 import rearth.oritech.spaceage.client.rocket.RocketPartTooltips;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 import rearth.oritech.spaceage.network.RocketNetworking;
 import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.SpaceUnits;
@@ -255,7 +256,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             var launchButton = SpaceAgeButtons.orangePanel(statsX + 16, contentTop + contentHeight - 55,
                     statsWidth - 32, 40,
                     Component.translatable("screen.oritech_space_age.launch").withStyle(ChatFormatting.BOLD),
-                    ignored -> launch());
+                    ignored -> launch()).withClickSound(SpaceAgeSounds.UI_ROCKET_LAUNCH);
 
             var snapshot = menu.getFlightPlannerSnapshot();
             if (snapshot != null) {

@@ -4,5 +4,223 @@
     "sounds": [
       "oritech_space_age:particle_space_launch"
     ]
+  },
+  "rocket_ignition": {
+    "subtitle": "subtitles.oritech_space_age.rocket_ignition",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_ignition", "attenuation_distance": 256 }
+    ]
+  },
+  "rocket_engine": {
+    "subtitle": "subtitles.oritech_space_age.rocket_engine",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_engine", "attenuation_distance": 256 }
+    ]
+  },
+  "rocket_exotic": {
+    "subtitle": "subtitles.oritech_space_age.rocket_exotic",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_exotic", "attenuation_distance": 256 }
+    ]
+  },
+  "rocket_ion": {
+    "subtitle": "subtitles.oritech_space_age.rocket_ion",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_ion", "attenuation_distance": 96, "volume": 0.6 }
+    ]
+  },
+  "rocket_reentry": {
+    "subtitle": "subtitles.oritech_space_age.rocket_reentry",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_reentry", "attenuation_distance": 256 }
+    ]
+  },
+  "rocket_parachute": {
+    "subtitle": "subtitles.oritech_space_age.rocket_parachute",
+    "sounds": [
+      { "name": "minecraft:item/armor/equip_leather1", "attenuation_distance": 192, "pitch": 0.5 },
+      { "name": "minecraft:item/armor/equip_leather2", "attenuation_distance": 192, "pitch": 0.5 },
+      { "name": "minecraft:item/armor/equip_leather3", "attenuation_distance": 192, "pitch": 0.5 },
+      { "name": "minecraft:item/armor/equip_leather4", "attenuation_distance": 192, "pitch": 0.5 },
+      { "name": "minecraft:item/armor/equip_leather5", "attenuation_distance": 192, "pitch": 0.5 },
+      { "name": "minecraft:item/armor/equip_leather6", "attenuation_distance": 192, "pitch": 0.5 }
+    ]
+  },
+  "rocket_touchdown": {
+    "subtitle": "subtitles.oritech_space_age.rocket_touchdown",
+    "sounds": [
+      { "name": "oritech_space_age:rocket_touchdown", "attenuation_distance": 96 }
+    ]
+  },
+  "alien_deity_idle": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_idle",
+    "sounds": [
+      { "name": "minecraft:mob/warden/ambient_1", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_2", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_3", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_4", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_5", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_6", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_7", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_8", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_9", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_10", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_11", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/ambient_12", "attenuation_distance": 48, "volume": 0.6, "pitch": 0.6 }
+    ]
+  },
+  "alien_deity_call": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_call",
+    "sounds": [
+      { "name": "minecraft:ambient/cave/cave1", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave2", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave3", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave4", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave5", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave6", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave7", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave8", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave9", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave10", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave11", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave12", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave13", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave14", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave15", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave16", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave17", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave18", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave19", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave20", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave21", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave22", "attenuation_distance": 128, "pitch": 0.8 },
+      { "name": "minecraft:ambient/cave/cave23", "attenuation_distance": 128, "pitch": 0.8 }
+    ]
+  },
+  "alien_deity_notice": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_notice",
+    "sounds": [
+      { "name": "minecraft:mob/warden/tendril_clicks_1", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/tendril_clicks_2", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/tendril_clicks_3", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/tendril_clicks_4", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/tendril_clicks_5", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/tendril_clicks_6", "attenuation_distance": 48, "pitch": 0.7 }
+    ]
+  },
+  "alien_deity_prod": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_prod",
+    "sounds": [
+      { "name": "minecraft:block/sculk/charge1", "attenuation_distance": 48, "pitch": 0.6 },
+      { "name": "minecraft:block/sculk/charge2", "attenuation_distance": 48, "pitch": 0.6 },
+      { "name": "minecraft:block/sculk/charge3", "attenuation_distance": 48, "pitch": 0.6 },
+      { "name": "minecraft:block/sculk/charge4", "attenuation_distance": 48, "pitch": 0.6 },
+      { "name": "minecraft:block/sculk/charge5", "attenuation_distance": 48, "pitch": 0.6 }
+    ]
+  },
+  "alien_deity_transform": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_transform",
+    "sounds": [
+      { "name": "minecraft:block/amethyst/resonate1", "attenuation_distance": 48, "pitch": 0.8 },
+      { "name": "minecraft:block/amethyst/resonate2", "attenuation_distance": 48, "pitch": 0.8 },
+      { "name": "minecraft:block/amethyst/resonate3", "attenuation_distance": 48, "pitch": 0.8 },
+      { "name": "minecraft:block/amethyst/resonate4", "attenuation_distance": 48, "pitch": 0.8 }
+    ]
+  },
+  "alien_deity_consume": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_consume",
+    "sounds": [
+      { "name": "oritech_space_age:alien_deity_consume", "attenuation_distance": 48 }
+    ]
+  },
+  "alien_deity_absorb": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_absorb",
+    "sounds": [
+      { "name": "minecraft:enchant/soulspeed/soulspeed1", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed2", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed3", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed4", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed5", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed6", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed7", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed8", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed9", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed10", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed11", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed12", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:enchant/soulspeed/soulspeed13", "attenuation_distance": 48, "pitch": 0.7 }
+    ]
+  },
+  "alien_deity_feed": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_feed",
+    "sounds": [
+      { "name": "minecraft:block/respawn_anchor/charge1", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:block/respawn_anchor/charge2", "attenuation_distance": 48, "pitch": 0.7 },
+      { "name": "minecraft:block/respawn_anchor/charge3", "attenuation_distance": 48, "pitch": 0.7 }
+    ]
+  },
+  "alien_deity_hurt": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_hurt",
+    "sounds": [
+      { "name": "minecraft:mob/warden/hurt_1", "attenuation_distance": 64, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/hurt_2", "attenuation_distance": 64, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/hurt_3", "attenuation_distance": 64, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/hurt_4", "attenuation_distance": 64, "pitch": 0.7 }
+    ]
+  },
+  "alien_deity_stunned": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_stunned",
+    "sounds": [
+      { "name": "minecraft:mob/ravager/stun1", "attenuation_distance": 64, "pitch": 0.6 },
+      { "name": "minecraft:mob/ravager/stun2", "attenuation_distance": 64, "pitch": 0.6 },
+      { "name": "minecraft:mob/ravager/stun3", "attenuation_distance": 64, "pitch": 0.6 }
+    ]
+  },
+  "alien_deity_held": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_held",
+    "sounds": [
+      { "name": "minecraft:mob/creaking/creaking_sway1", "attenuation_distance": 48, "pitch": 0.5 },
+      { "name": "minecraft:mob/creaking/creaking_sway2", "attenuation_distance": 48, "pitch": 0.5 },
+      { "name": "minecraft:mob/creaking/creaking_sway3", "attenuation_distance": 48, "pitch": 0.5 },
+      { "name": "minecraft:mob/creaking/creaking_sway4", "attenuation_distance": 48, "pitch": 0.5 }
+    ]
+  },
+  "alien_deity_death": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_death",
+    "sounds": [
+      { "name": "minecraft:mob/warden/death_1", "attenuation_distance": 96, "pitch": 0.6 },
+      { "name": "minecraft:mob/warden/death_2", "attenuation_distance": 96, "pitch": 0.6 }
+    ]
+  },
+  "alien_deity_step": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_step",
+    "sounds": [
+      { "name": "minecraft:mob/warden/step_1", "attenuation_distance": 48, "volume": 0.5, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/step_2", "attenuation_distance": 48, "volume": 0.5, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/step_3", "attenuation_distance": 48, "volume": 0.5, "pitch": 0.7 },
+      { "name": "minecraft:mob/warden/step_4", "attenuation_distance": 48, "volume": 0.5, "pitch": 0.7 }
+    ]
+  },
+  "alien_deity_slam": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_slam",
+    "sounds": [
+      { "name": "minecraft:item/mace/smash_ground_heavy", "attenuation_distance": 64, "pitch": 0.8 }
+    ]
+  },
+  "alien_deity_beam": {
+    "subtitle": "subtitles.oritech_space_age.alien_deity_beam",
+    "sounds": [
+      { "name": "oritech_space_age:alien_deity_beam", "attenuation_distance": 64 }
+    ]
+  },
+  "ui_rocket_launch": {
+    "sounds": [
+      "minecraft:random/click_stereo"
+    ]
+  },
+  "ui_send_plan": {
+    "sounds": [
+      "minecraft:random/click_stereo"
+    ]
   }
 }

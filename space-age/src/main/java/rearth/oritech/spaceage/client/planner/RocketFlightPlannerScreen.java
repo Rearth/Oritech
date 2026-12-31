@@ -35,6 +35,7 @@ import rearth.oritech.spaceage.client.mission_control.MissionControlScreen;
 import rearth.oritech.spaceage.client.starmap.RocketStarMapWidget;
 import rearth.oritech.spaceage.client.starmap.SpacecraftIcon;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 import rearth.oritech.spaceage.network.MissionNetworking;
 import rearth.oritech.spaceage.network.RocketNetworking;
 import rearth.oritech.spaceage.simulation.AsteroidTarget;
@@ -626,7 +627,7 @@ public class RocketFlightPlannerScreen extends FlightPlannerEditors {
                     Component.translatable("screen.oritech_space_age.mission.send_changes"), ignored -> {
                         ClientPacketDistributor.sendToServer(
                                 new RocketNetworking.SubmitFlightPlanPayload(menu.blockPos, flightPlanRocket.getRocketId(), draftPlan));
-                    });
+                    }).withClickSound(SpaceAgeSounds.UI_SEND_PLAN);
             addComponent(sendMissionButton);
         }
 

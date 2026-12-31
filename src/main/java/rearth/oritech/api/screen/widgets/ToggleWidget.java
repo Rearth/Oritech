@@ -5,6 +5,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvents;
 import rearth.oritech.Oritech;
 import rearth.oritech.api.screen.UIComponent;
 import rearth.oritech.util.ColorHelper;
@@ -85,6 +86,7 @@ public class ToggleWidget extends UIComponent {
     public boolean handleClick(double mouseX, double mouseY, int button) {
         if (!active || button != 0) return false;
         value = !value;
+        playClickSound(SoundEvents.UI_BUTTON_CLICK);
         onToggle.accept(this, value);
         return true;
     }

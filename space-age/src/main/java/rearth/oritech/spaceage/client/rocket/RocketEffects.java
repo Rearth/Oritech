@@ -4,8 +4,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -61,6 +59,7 @@ public final class RocketEffects {
     public static void clear() {
 
         NOZZLES.clear();
+        RocketSounds.clear();
         shake = 0;
         previousShake = 0;
         impactShake = 0;
@@ -77,12 +76,17 @@ public final class RocketEffects {
     public static void removed(ActiveRocketData rocket) {
 
         NOZZLES.remove(rocket.getRocketId());
+        RocketSounds.removed(rocket.getRocketId());
         var level = Minecraft.getInstance().level;
         var flight = rocket.getFlight();
         if (level == null || flight == null || !flight.dimension().equals(level.dimension()) || flight.impactTick() < 0)
             return;
-        if (Math.abs(level.getGameTime() - flight.impactTick()) <= 5)
-            impact(Vec3.atBottomCenterOf(flight.impactPosition()), flight.impactSpeedMetersPerSecond() > 12 ? 2 : .3f);
+        if (Math.abs(level.getGameTime() - flight.impactTick()) > 5) return;
+
+        // Crashes already make an explosion sound on the server.
+        var crashed = flight.impactSpeedMetersPerSecond() > 12;
+        if (!crashed) RocketSounds.touchdown(level, flight);
+        impact(Vec3.atBottomCenterOf(flight.impactPosition()), crashed ? 2 : .3f);
     }
 
     public static void impact(Vec3 position, float strength) {
@@ -117,6 +121,12 @@ public final class RocketEffects {
         particleBudget = 128;
         var time = level.getGameTime();
         var camera = minecraft.gameRenderer.getMainCamera().position();
+
+        for (var rocket : RocketClientController.getActiveRockets()) {
+            var flight = rocket.getFlight();
+            if (flight != null && flight.dimension().equals(level.dimension())) RocketSounds.tick(level, rocket, time, camera);
+        }
+
         if (OritechClientConfig.renderBeams()) {
             for (var rocket : RocketClientController.getActiveRockets()) {
                 var flight = rocket.getFlight();
@@ -144,9 +154,6 @@ public final class RocketEffects {
                         particle(level, position.add(offset), offset.scale(.2).add(0, .65, 0), .2f, Kind.EMBER);
                     }
                 }
-                if (active >= 1 && time % 18 == Math.floorMod(rocket.getRocketId().hashCode(), 18))
-                    level.playLocalSound(position.x, position.y, position.z, SoundEvents.FIRE_AMBIENT, SoundSource.BLOCKS,
-                            Math.min(3, 1 + active * .2f), .55f, false);
             }
         }
         shake += (targetShake - shake) * .4f;

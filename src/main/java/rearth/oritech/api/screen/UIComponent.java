@@ -1,7 +1,11 @@
 package rearth.oritech.api.screen;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -231,6 +235,10 @@ public abstract class UIComponent {
 
     public boolean hasTooltip() {
         return tooltip != null && !tooltip.isEmpty();
+    }
+
+    protected static void playClickSound(Holder<SoundEvent> sound) {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, 1));
     }
 
     // mouse events (override in interactive widgets)

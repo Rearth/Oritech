@@ -13,6 +13,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 
 final class AlienDeityCombat {
 
@@ -118,7 +119,7 @@ final class AlienDeityCombat {
     private void impact(ServerLevel world, BlockHitResult hit) {
 
         mob.kickUpDust(world, hit, 100);
-        mob.playSound(SoundEvents.GENERIC_EXPLODE.value(), 3, .65f);
+        mob.playSound(SpaceAgeSounds.DEITY_SLAM.value(), 1, 1);
         for (int i = 0; i < 32; i++) {
             var out = new Vec3(0, .15, 1).yRot(i * Mth.TWO_PI / 32);
             var p = landing.add(out);

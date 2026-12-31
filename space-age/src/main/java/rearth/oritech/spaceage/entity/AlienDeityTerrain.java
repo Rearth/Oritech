@@ -13,6 +13,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeRecipes;
+import rearth.oritech.spaceage.init.SpaceAgeSounds;
 import rearth.oritech.spaceage.recipe.AlienTransformationRecipe.Input;
 import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 
@@ -31,10 +32,11 @@ final class AlienDeityTerrain {
         resetGemTimer();
     }
 
-    private static void sparkle(ServerLevel world, Vec3 point) {
+    private void sparkle(ServerLevel world, Vec3 point) {
 
         world.sendParticles(new DustParticleOptions(0x71FFF4, 1.1f), point.x, point.y, point.z, 22, .3, .3, .3, .03);
         world.sendParticles(ParticleTypes.END_ROD, point.x, point.y, point.z, 12, .2, .2, .2, .045);
+        world.playSound(null, point.x, point.y, point.z, SpaceAgeSounds.DEITY_TRANSFORM, mob.getSoundSource(), 1, 1);
     }
 
     private void resetGemTimer() {
