@@ -238,11 +238,8 @@ public final class RocketNetworking {
         }
 
         var assembler = serverPlayer.level().getBlockEntity(payload.position(), SpaceAgeBlockEntities.ROCKET_ASSEMBLER.get());
-        if (assembler.isPresent() && assembler.get().assemble(serverPlayer, payload.plan())) {
-            serverPlayer.closeContainer();
-        } else {
-            serverPlayer.sendOverlayMessage(Component.translatable("message.oritech_space_age.rocket_invalid"));
-        }
+        if (assembler.isEmpty()) return;
+        assembler.get().assemble(serverPlayer, payload.plan()).ifPresentOrElse(serverPlayer::sendOverlayMessage, serverPlayer::closeContainer);
     }
 
     public record SelectSpacecraftModel(BlockPos position, UUID rocketId,

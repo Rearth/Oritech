@@ -7,7 +7,8 @@ import rearth.oritech.spaceage.simulation.SpaceSimulation;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 
 /**
- * Mass-scaled braking credit for parachutes deployed along the normal landing curve.
+ * Mass-scaled braking credit for parachutes deployed along the normal landing curve. If the engines can't stop the
+ * craft, parachutes with enough credit do it alone.
  */
 public final class ParachuteLanding {
 
@@ -23,7 +24,7 @@ public final class ParachuteLanding {
 
         return action.targetId().equals(SpaceObjects.EARTH_ID) && action.orbit() == SpaceSimulation.OrbitBand.SURFACE
                 && (action.velocityMode() == SpaceSimulation.ArrivalVelocityMode.ZERO
-                || action.velocityMode() == SpaceSimulation.ArrivalVelocityMode.CUSTOM && action.targetVelocity() == 0);
+                || action.velocityMode() == SpaceSimulation.ArrivalVelocityMode.CUSTOM && action.targetVelocity() <= SpaceBalance.MAX_ASTEROID_CONNECTION_SPEED);
     }
 
     public static double deltaVReduction(double mass, int count) {

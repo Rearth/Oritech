@@ -39,8 +39,10 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
 
     private static final int WIDTH = LaunchRampMenu.PANEL_WIDTH;
     private static final int HEIGHT = 213;
+
     private static final int SIDE_WIDTH = 96;
     private static final int PLAN_WIDTH = 112;
+
     private static final int PLAN_TOP = -20;
     private static final int PLAN_BOTTOM = 106;
     private static final int PANEL_CENTER = (PLAN_TOP + PLAN_BOTTOM) / 2;
@@ -48,20 +50,27 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
     private static final int DESIGN_BOTTOM = 2 * PANEL_CENTER - DESIGN_TOP;
     private static final int LAUNCH_TOP = PANEL_CENTER - 42;
     private static final int LAUNCH_BOTTOM = PANEL_CENTER + 42;
+
     private static final int DESIGN_X = 0;
     private static final int PLAN_X = 104;
     private static final int LAUNCH_X = 224;
+
     private static final int PANEL_PADDING = 6;
     private static final int TEXT_PADDING = 9;
     private static final int SIDE_TEXT_WIDTH = SIDE_WIDTH - TEXT_PADDING * 2;
+
     private static final int INVENTORY_WIDTH = 176;
     private static final int INVENTORY_X = (WIDTH - INVENTORY_WIDTH) / 2;
     private static final int INVENTORY_TOP = 110;
+
     private static final int DETAIL_TEXT = 0xFF5E6064;
     private static final int ROUTE_COLOR = 0xFF466A7D;
     private static final int MATCH_BACKGROUND = 0xFFB6CAB8;
     private static final int MATCH_TEXT = 0xFF335541;
+
     private final Inventory screenInventory;
+
+    // Last menu state shown.
     private int statusRevision;
     private int previewRevision;
     private int planRevision;
@@ -188,6 +197,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
         var snapshot = menu.getFlightPlannerSnapshot();
         var x = PLAN_X + TEXT_PADDING;
         var contentWidth = PLAN_WIDTH - TEXT_PADDING * 2;
+
         if (hasSavedPlan) {
             var name = status.planName().isBlank() ? text("unnamed_plan") : Component.literal(status.planName());
             var nameLabel = addLine(x, 31 + offset, contentWidth, name, LabelWidget.DARK_TEXT);
@@ -206,6 +216,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
             if (status.hasPlan()) label.withTooltip(text("plan_other"));
             addComponent(label);
         }
+
         addComponent(panelAction(PLAN_X, PLAN_BOTTOM, PLAN_WIDTH, hasSavedPlan ? "open_plan" : "create_plan", canInspect, this::openPlanner));
     }
 
@@ -216,6 +227,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
         addComponent(BoxWidget.filled(x + 2, y + 3, 1, (rows - 1) * rowHeight, ROUTE_COLOR));
         addComponent(BoxWidget.filled(x, y + 1, 5, 5, ROUTE_COLOR));
         addLine(x + 10, y, width - 10, text("route_start"), DETAIL_TEXT);
+
         for (var row = 1; row < rows; row++) {
             var stopY = y + row * rowHeight;
             if (row == rows - 1 && stops.size() >= rows) {
@@ -252,6 +264,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
         var status = menu.status;
         var outcome = Outcome.values()[status.outcome()];
         var x = LAUNCH_X + TEXT_PADDING;
+
         if (outcome == Outcome.NONE) {
             addLine(x, LAUNCH_TOP + 32, SIDE_TEXT_WIDTH, text("last_none"), DETAIL_TEXT);
         } else {
@@ -267,6 +280,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
             } else {
                 addLine(x, LAUNCH_TOP + 33, SIDE_TEXT_WIDTH, result, LabelWidget.DARK_TEXT).withTooltip(detail);
             }
+
             var particle = text("particle_reading", LaunchRampPreviewSpeed.number(status.lastSpeed()));
             if (outcome == Outcome.LOST) {
                 addLine(x, LAUNCH_TOP + 55, SIDE_TEXT_WIDTH, particle, LabelWidget.DARK_TEXT).withTooltip(particle);
@@ -302,6 +316,7 @@ public final class LaunchRampScreen extends OritechWidgetScreen<LaunchRampMenu> 
         var label = text(key);
         var width = panelWidth - PANEL_PADDING * 2;
         var button = SpaceAgeButtons.darkPanel(x + PANEL_PADDING, bottom - 25, width, 17, fit(label, width - 8), ignored -> action.run());
+
         if (font.width(label) > width - 8) button.withTooltip(label);
         button.setActive(active);
         return button;

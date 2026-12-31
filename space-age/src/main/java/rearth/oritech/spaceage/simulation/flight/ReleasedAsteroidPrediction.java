@@ -38,7 +38,7 @@ final class ReleasedAsteroidPrediction {
         samples.add(new MotionSample(time, x, y, Math.hypot(velocityX, velocityY)));
         AsteroidImpactRules.ImpactPrediction impact = null;
         if (earth != null && Math.hypot(x - earth.xAt(time), y - earth.yAt(time)) <= earth.radius()) {
-            impact = impact(craft, earth, velocityX, velocityY);
+            impact = impact(craft, earth, x - earth.xAt(time), y - earth.yAt(time), velocityX, velocityY);
             return new AsteroidPath(asteroid.id(), List.copyOf(samples), impact, uncertainty);
         }
 
@@ -69,7 +69,7 @@ final class ReleasedAsteroidPrediction {
                 velocityX = previousVelocityX * hitDrag;
                 velocityY = previousVelocityY * hitDrag;
                 samples.add(new MotionSample(time, x, y, Math.hypot(velocityX, velocityY)));
-                impact = impact(craft, earth, velocityX, velocityY);
+                impact = impact(craft, earth, x - earth.xAt(time), y - earth.yAt(time), velocityX, velocityY);
                 break;
             }
             samples.add(new MotionSample(time, x, y, Math.hypot(velocityX, velocityY)));
@@ -80,13 +80,11 @@ final class ReleasedAsteroidPrediction {
 
     private static AsteroidImpactRules.ImpactPrediction impact(Craft craft,
                                                                SpaceSimulation.SpaceObjectData earth,
+                                                               double offsetX, double offsetY,
                                                                double velocityX, double velocityY) {
 
         // The landing card defines the impact settings even after the rocket has gone away.
-        var landing = craft.lastEarthSurfaceAction == null
-                ? SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(earth.id()).withOrbit(SpaceSimulation.OrbitBand.SURFACE)
-                : craft.lastEarthSurfaceAction;
+        var landing = craft.lastEarthSurfaceAction == null ? AsteroidImpactRules.landingAt(offsetX, offsetY) : craft.lastEarthSurfaceAction;
         var relativeSpeed = Math.hypot(velocityX - earth.velocityX(), velocityY - earth.velocityY());
         return AsteroidImpactRules.predictArrival(0, earth, relativeSpeed, craft.attachedAsteroid, landing);
     }

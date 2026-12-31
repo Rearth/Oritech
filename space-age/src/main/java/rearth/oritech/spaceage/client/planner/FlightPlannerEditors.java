@@ -52,29 +52,39 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             SpaceSimulation.ActionType.PROCESS, SpaceSimulation.ActionType.DOCK,
             SpaceSimulation.ActionType.UNDOCK, SpaceSimulation.ActionType.TRANSMIT_INFORMATION
     };
+
+    // Buttons of the open target picker.
     protected final List<TargetOption> targetOptions = new ArrayList<>();
+
     // Modal lists receive wheel input before the map and timeline behind them.
     private final List<ScrollWidget> popupScrolls = new ArrayList<>();
+
     // Timeline card currently open in the action configuration popup.
     protected UUID actionEditorAction;
+
     // Shared numeric popup: edited card, edited value, live field and text retained across rebuilds.
     protected UUID numberAction;
     protected NumberKind numberKind = NumberKind.SPEED;
     protected EditBox numberField;
     protected String numberText;
+
     // Card currently choosing a new action type.
     protected UUID actionTypeAction;
+
     // Branch receiving a new card after its action type is chosen.
     protected UUID newActionBranch;
+
     // Target picker: edited card, search text and the currently visible target buttons.
     protected UUID targetAction;
     protected EditBox targetSearchField;
     protected String targetSearch = "";
     protected ScrollWidget targetList;
+
     // Arrival-speed popup: edited card, live field and retained text.
     protected UUID arrivalAction;
     protected EditBox arrivalField;
     protected String arrivalText;
+
     // Destination popup: edited card and optional Earth-surface X/Z fields.
     protected UUID destinationAction;
     protected SpaceSimulation.OrbitBand destinationOrbit;
@@ -82,20 +92,26 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
     protected EditBox landingZField;
     protected String landingXText;
     protected String landingZText;
+
     // Completion-condition popup: edited card, input field and retained value.
     protected UUID addonAction;
     protected SpaceSimulation.ActionAddon addonOriginal;
     protected EditBox addonValueField;
     protected String addonValueText;
+
     // Decouple editor keeps the ordered coupling sides locally until Done is pressed.
     protected UUID decoupleAction;
     protected SpaceSimulation.SegmentRef decoupleRetained;
     protected SpaceSimulation.SegmentRef decoupleDetached;
+
     // Target and click position for the map's right-click menu.
     protected RocketStarMapWidget.NavigationContextRequest mapContextRequest;
+
     // Dropdown origin in panel coordinates after accounting for card scrolling.
     protected int dropdownX;
     protected int dropdownY;
+
+    // Launch category popup.
     boolean categoryEditor;
 
     protected FlightPlannerEditors(RocketAssemblerMenu menu, Inventory inventory, Component title) {
@@ -275,6 +291,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         landingXField = null;
         landingZField = null;
         addonValueField = null;
+
         new FlightPlannerPopups(this, font, leftPos, topPos).build();
     }
 
@@ -306,6 +323,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         numberAction = null;
         var edited = switch (numberKind) {
             case SPEED -> action.withMaxSpeed(value);
@@ -319,6 +337,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             }
             case FUEL_LIMIT, FUEL_RESERVE, RF_LIMIT, RF_RESERVE -> withExchangeAmount(action, value);
         };
+
         replaceAction(branch.id(), action.id(), edited, flightPlanRocket());
         rebuildComponents();
     }
@@ -368,12 +387,15 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             rebuildComponents();
             return;
         }
+
         var action = findAction(actionTypeAction);
         if (action == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         var changed = configureAction(action.withType(type), type, branch, action.id());
         if (changed == null) return;
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), changed, flightPlanRocket());
         rebuildComponents();
@@ -385,6 +407,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
                                                                UUID beforeAction) {
 
         var hardware = hardwareBefore(branch, beforeAction);
+
         if (type == SpaceSimulation.ActionType.BEAM_POWER) {
             changed = changed.withTarget(SpaceObjects.EARTH_ID).withOrbit(SpaceSimulation.OrbitBand.SURFACE);
         } else if (type == SpaceSimulation.ActionType.DOCK) {
@@ -395,9 +418,11 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         } else if (type == SpaceSimulation.ActionType.NAVIGATE_TO) {
             changed = changed.withTarget(selectedTarget().objectId()).withOrbit(selectedTarget().orbit());
             if (selectedTarget().waypoint() != null) changed = changed.withWaypoint(selectedTarget().waypoint());
+
             changed = freezeNavigationTarget(changed);
             if (changed.settings().waypoint().isPresent())
                 setSelectedTarget(new RocketStarMapWidget.NavigationSelection(changed.targetId(), changed.orbit()));
+
             if (FlightPlannerLabels.isEarthSurface(changed)) {
                 var offset = landingOffset(changed);
                 changed = changed.withLanding(0, 0, offset[0], offset[1]);
@@ -411,18 +436,24 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             var arrival = asteroidArrivalBefore(branch, beforeAction);
             var asteroid = arrival == null ? selectedObject() : currentDraftSnapshot().objects().stream()
                     .filter(object -> object.id().equals(arrival.targetId())).findFirst().orElse(null);
+
             if (anchors.isEmpty()) return null;
+
             if (asteroid == null || asteroid.type() != SpaceObjects.ObjectType.ASTEROID) {
                 asteroid = currentDraftSnapshot().objects().stream()
                         .filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID).findFirst().orElse(null);
             }
+
+            // The closest asteroid is only known on arrival.
             if (arrival != null && arrival.asteroidTarget().closest()) {
                 return changed.withTarget(SpaceSimulation.FlightPlanAction.CLOSEST_ASTEROID).withOrbit(arrival.orbit())
                         .withSegments(List.of(anchors.getFirst()));
             }
+
             if (asteroid == null) return null;
             var orbit = arrival == null ? RocketFlightPlanRules.compatibleOrbit(asteroid.type(), selectedTarget().orbit())
                     : arrival.orbit();
+
             changed = changed.withTarget(asteroid.id()).withOrbit(orbit).withSegments(List.of(anchors.getFirst()));
         } else if (type == SpaceSimulation.ActionType.DEPLOY_CUBESAT) {
             var payloads = RocketPayloads.all(hardware);
@@ -438,27 +469,40 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
                 if (!pairs.isEmpty()) changed = changed.withSegments(pairs.getFirst());
             }
         }
+
         return changed;
     }
 
+    /**
+     * Stores a waypoint or the rendezvous with a station in the card itself.
+     */
     private SpaceSimulation.FlightPlanAction freezeNavigationTarget(SpaceSimulation.FlightPlanAction action) {
 
         var point = currentDraftSnapshot().mapObjects().stream().filter(target -> target.id().equals(action.targetId())
                 && target.type() == SpaceObjects.ObjectType.WAYPOINT).findFirst().orElse(null);
         var navigation = point == null ? action : action.withWaypoint(new NavigationWaypoint(point.x(), point.y()));
+
         var station = currentDraftSnapshot().stations().stream().filter(target -> target.id().equals(action.targetId())).findFirst().orElse(null);
         var docking = station == null ? Docking.DEFAULT : station.rendezvous(HardwareRef.NONE, HardwareRef.NONE);
+
         var changed = navigation.withSettings(navigation.settings().withDocking(docking));
+
         return station == null ? changed : changed.withOrbit(SpaceSimulation.OrbitBand.SURFACE)
                 .withVelocity(SpaceSimulation.ArrivalVelocityMode.ZERO, 0);
     }
 
+    /**
+     * The craft next to which this card is executed, or null if there is none to dock to.
+     */
     DockingTarget dockingTargetBefore(SpaceSimulation.FlightPlanBranch branch, UUID beforeAction) {
 
         if (branch == null) return null;
+
+        // Without earlier cards, this is the craft it currently rests next to.
         var targetId = menu instanceof MissionControlMenu control && control.knownPosition != null
                 && Math.hypot(control.knownPosition.vx(), control.knownPosition.vy()) <= .01
                 ? control.knownPosition.target() : SpaceSimulation.FlightPlanAction.NO_TARGET;
+
         for (var action : branch.actions()) {
             if (action.id().equals(beforeAction)) break;
             if (action.type() == SpaceSimulation.ActionType.NAVIGATE_TO) {
@@ -469,9 +513,11 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
                         .flatMap(path -> path.actionMoments().stream()).anyMatch(moment -> moment.actionId().equals(action.id()) && moment.completed());
                 var aborted = calculatedFlight().navigationAborts().stream().anyMatch(moment -> moment.actionId().equals(action.id()));
                 targetId = stopped && arrived && !aborted ? action.targetId() : SpaceSimulation.FlightPlanAction.NO_TARGET;
-            } else if (action.type() == SpaceSimulation.ActionType.DOCK)
+            } else if (action.type() == SpaceSimulation.ActionType.DOCK) {
                 targetId = SpaceSimulation.FlightPlanAction.NO_TARGET;
+            }
         }
+
         var id = targetId;
         return currentDraftSnapshot().stations().stream().filter(target -> target.id().equals(id)
                 && !target.id().equals(flightPlanRocket().getRocketId())).findFirst().orElse(null);
@@ -499,10 +545,12 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         var changed = action.withTarget(SpaceSimulation.FlightPlanAction.CLOSEST_ASTEROID)
                 .withAsteroidTarget(new AsteroidTarget(true, action.asteroidTarget().minRadius(), action.asteroidTarget().maxRadius()))
                 .withOrbit(RocketFlightPlanRules.compatibleOrbit(SpaceObjects.ObjectType.ASTEROID, action.orbit()));
         changed = freezeNavigationTarget(changed);
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), changed, flightPlanRocket());
         rebuildComponents();
@@ -517,14 +565,18 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         var changed = action.withAsteroidTarget(AsteroidTarget.DEFAULT).withTarget(target.id()).withOrbit(
                 RocketFlightPlanRules.compatibleOrbit(target.type(), action.orbit()));
+
         if (action.type() == SpaceSimulation.ActionType.NAVIGATE_TO) changed = freezeNavigationTarget(changed);
         if (FlightPlannerLabels.isEarthSurface(changed)) {
             var offset = landingOffset(changed);
             changed = changed.withLanding(changed.landingX(), changed.landingZ(), offset[0], offset[1]);
         }
+
         setSelectedTarget(new RocketStarMapWidget.NavigationSelection(changed.targetId(), changed.orbit()));
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), changed, flightPlanRocket());
         rebuildComponents();
@@ -534,6 +586,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(targetAction);
         if (action == null || action.settings().earthScan().isEmpty()) return;
+
         var scan = action.settings().earthScan().get();
         closeNestedEditorState();
         changeServiceSettings(action, action.settings().withEarthScan(Optional.of(new EarthScan(scan.x(), scan.z(), target))));
@@ -543,11 +596,13 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(actionId);
         if (action == null || action.type() != SpaceSimulation.ActionType.NAVIGATE_TO) return;
+
         closeNestedEditorState();
         destinationAction = actionId;
         destinationOrbit = action.orbit();
         landingXText = Integer.toString(action.landingX());
         landingZText = Integer.toString(action.landingZ());
+
         dropdownX = panelX;
         dropdownY = panelY;
         rebuildComponents();
@@ -574,6 +629,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null || destinationOrbit == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         var changed = action.withOrbit(destinationOrbit);
         if (FlightPlannerLabels.isEarthSurface(changed)) {
             var x = FlightPlannerLabels.parseInteger(landingXField == null ? "" : landingXField.getValue());
@@ -583,7 +639,9 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             var offset = landingOffset(changed);
             changed = changed.withLanding(x, z, offset[0], offset[1]);
         }
+
         setSelectedTarget(new RocketStarMapWidget.NavigationSelection(changed.targetId(), changed.orbit()));
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), changed, flightPlanRocket());
         rebuildComponents();
@@ -593,10 +651,12 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(actionId);
         if (action == null || !action.addons().isEmpty()) return;
+
         var addon = SpaceSimulation.ActionAddon.create(action.type() == SpaceSimulation.ActionType.MAINTAIN_POSITION ? SpaceSimulation.ActionAddonType.DURATION
                 : action.type().stationKeeping() ? SpaceSimulation.ActionAddonType.LOW_RF
                   : SpaceSimulation.ActionAddonType.DISTANCE_FROM_TARGET);
         replaceAction(branchId, actionId, action.withAddons(List.of(addon)), rocket);
+
         addonAction = actionId;
         addonOriginal = null;
         addonValueText = Integer.toString(addon.value());
@@ -607,6 +667,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(actionId);
         if (action == null || action.addons().isEmpty()) return;
+
         closeNestedEditorState();
         addonAction = actionId;
         addonOriginal = action.addons().getFirst();
@@ -618,11 +679,13 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(addonAction);
         if (action == null || action.addons().isEmpty()) return;
+
         var changed = action.addons().getFirst().withType(type);
         if (type.isAltitude() && action.addons().getFirst().type().isAltitude())
             changed = changed.withValue(action.addons().getFirst().value());
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         addonValueText = Integer.toString(changed.value());
         replaceAction(branch.id(), action.id(), action.withAddons(List.of(changed)), flightPlanRocket());
         rebuildComponents();
@@ -635,6 +698,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
                 : FlightPlannerLabels.parseAddonValue(action.addons().getFirst().type(), addonValueField.getValue());
         if (action == null || action.addons().isEmpty() || value == null) return;
         if (!updateAddonValue(action, value)) return;
+
         closeNestedEditorState();
         rebuildComponents();
     }
@@ -684,7 +748,10 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             var actionId = action.id();
             closeNestedEditorState();
             replaceAction(branch.id(), actionId, action.withAddons(restored), flightPlanRocket());
-        } else closeNestedEditorState();
+        } else {
+            closeNestedEditorState();
+        }
+
         rebuildComponents();
     }
 
@@ -702,10 +769,13 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         var action = findAction(actionId);
         if (action == null || action.type() != SpaceSimulation.ActionType.DECOUPLE
                 || !action.targetId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET)) return;
+
         var pairs = connectedPairs(hardwareFor(action));
         if (pairs.isEmpty()) return;
+
         closeNestedEditorState();
         decoupleAction = actionId;
+
         if (action.segments().size() == 2) {
             decoupleRetained = action.segments().get(0);
             decoupleDetached = action.segments().get(1);
@@ -713,6 +783,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             decoupleRetained = pairs.getFirst().get(0);
             decoupleDetached = pairs.getFirst().get(1);
         }
+
         rebuildComponents();
     }
 
@@ -752,7 +823,9 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         var branch = findBranchContaining(action);
         if (branch == null || decoupleRetained == null || decoupleDetached == null
                 || !decoupleNeighbors(decoupleRetained).contains(decoupleDetached)) return;
+
         var changed = action.withSegments(List.of(decoupleRetained, decoupleDetached));
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), changed, flightPlanRocket());
         rebuildComponents();
@@ -762,6 +835,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         var action = findAction(actionId);
         if (action == null || action.type() != SpaceSimulation.ActionType.NAVIGATE_TO) return;
+
         closeNestedEditorState();
         arrivalAction = actionId;
         arrivalText = Integer.toString(Math.max(0, action.targetVelocity()));
@@ -780,6 +854,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
         if (action == null) return;
         var branch = findBranchContaining(action);
         if (branch == null) return;
+
         closeNestedEditorState();
         replaceAction(branch.id(), action.id(), action.withVelocity(mode, velocity), flightPlanRocket());
         rebuildComponents();
@@ -788,6 +863,7 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
     protected void addNavigationTargetFromMap() {
 
         if (mapContextRequest == null || activeBranchId() == null) return;
+
         setSelectedTarget(mapContextRequest.selection());
         closeEditorState();
         addAction(activeBranchId(), flightPlanRocket(), SpaceSimulation.ActionType.NAVIGATE_TO);
@@ -822,7 +898,10 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
 
         if (actionEditorAction != null && hasNestedEditor()) {
             closeNestedEditorState();
-        } else closeEditorState();
+        } else {
+            closeEditorState();
+        }
+
         rebuildComponents();
     }
 
@@ -873,17 +952,20 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             else if (numberField != null) numberField.keyPressed(event);
             return true;
         }
+
         if (targetAction != null) {
             if (event.isEscape()) closeEditors();
             else if (targetSearchField != null) targetSearchField.keyPressed(event);
             return true;
         }
+
         if (arrivalAction != null) {
             if (event.isEscape()) closeEditors();
             else if (event.isConfirmation()) applyCustomArrival();
             else if (arrivalField != null) arrivalField.keyPressed(event);
             return true;
         }
+
         if (destinationAction != null) {
             if (event.isEscape()) closeEditors();
             else if (event.isConfirmation()) applyDestination();
@@ -891,27 +973,32 @@ abstract class FlightPlannerEditors extends OritechWidgetScreen<RocketAssemblerM
             else if (landingXField != null) landingXField.keyPressed(event);
             return true;
         }
+
         if (addonAction != null) {
             if (event.isEscape()) cancelAddonEditor();
             else if (event.isConfirmation()) applyAddonValue();
             else if (addonValueField != null) addonValueField.keyPressed(event);
             return true;
         }
+
         if (categoryEditor || actionTypeAction != null || newActionBranch != null || mapContextRequest != null) {
             if (event.isEscape()) closeEditors();
             return true;
         }
+
         if (decoupleAction != null) {
             if (event.isEscape()) closeEditors();
             else if (event.isConfirmation()) applyDecoupleSelection();
             return true;
         }
+
         if (actionEditorAction != null) {
             if (event.isEscape()) closeActionEditor();
             else if (getFocused() == landingXField && landingXField != null) landingXField.keyPressed(event);
             else if (getFocused() == landingZField && landingZField != null) landingZField.keyPressed(event);
             return true;
         }
+
         return super.keyPressed(event);
     }
 

@@ -10,7 +10,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.context.ContextKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.client.event.SubmitCustomGeometryEvent;
 import rearth.oritech.client.init.OritechClientConfig;
@@ -42,7 +41,7 @@ public final class GroundBeamRenderer {
     private GroundBeamRenderer() {
     }
 
-    public static void clear(ClientPlayerNetworkEvent.LoggingOut event) {
+    public static void clear() {
 
         world = null;
         targets = List.of();

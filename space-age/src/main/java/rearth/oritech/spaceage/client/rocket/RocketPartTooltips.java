@@ -68,16 +68,20 @@ public final class RocketPartTooltips {
         var block = state.getBlock();
         var lines = new ArrayList<Component>();
         lines.add(block.getName().withStyle(ChatFormatting.BOLD));
+
         var cells = block instanceof AssemblyBlock assembly ? assembly.cellCount() : 1;
         lines.add(stat("mass", SpaceUnits.mass(RocketLayout.mass(state) * cells * SpaceBalance.KILOGRAMS_PER_WEIGHT_UNIT)));
+
         var described = lines.size();
         describe(block, lines);
 
         var holder = block.builtInRegistryHolder();
         var solar = holder.getData(SpaceAgeDataMaps.SPACE_SOLAR_GENERATORS);
         if (solar != null && solar > 0) lines.add(stat("solar", number(solar) + " RF/t"));
+
         var explosive = RocketLayout.explosive(state);
         if (explosive > 0) lines.add(stat("explosive", SpaceUnits.energy(explosive)));
+
         var aperture = holder.getData(SpaceAgeDataMaps.BEAM_APERTURE_MATERIALS);
         if (aperture != null && aperture > 0)
             lines.add(stat("aperture", TooltipHelper.getEnergyText((long) (aperture * SpaceBalance.BEAM_RF_PER_GLASS)) + " RF/t"));
@@ -87,12 +91,14 @@ public final class RocketPartTooltips {
             var energy = level.getCapability(Capabilities.Energy.BLOCK, pos, null);
             if (energy != null && energy.getCapacityAsLong() > 0)
                 lines.add(stat("rf_storage", TooltipHelper.getEnergyText(energy.getCapacityAsLong()) + " RF"));
+
             var fluid = level.getCapability(Capabilities.Fluid.BLOCK, pos, null);
             var volume = 0L;
             for (int slot = 0; fluid != null && slot < fluid.size(); slot++)
                 volume += fluid.getCapacityAsLong(slot, FluidResource.EMPTY);
             if (volume > 0) lines.add(stat("fluid_storage", number(volume) + " mB"));
         }
+
         if (lines.size() == described && !state.is(SpaceAgeBlocks.CUBE_SAT)) lines.add(text("structural"));
         return lines;
     }

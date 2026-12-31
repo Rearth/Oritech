@@ -16,6 +16,7 @@ import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import rearth.oritech.spaceage.client.SpaceAgeClientConfig;
 import rearth.oritech.spaceage.client.alien_deity.AlienDeityRenderer;
 import rearth.oritech.spaceage.client.beam_aperture.GroundBeamRenderer;
@@ -80,6 +81,13 @@ public final class OritechSpaceAgeClient {
                             String.format(Locale.ROOT, "%.2f", quality), TooltipHelper.getEnergyText((long) (quality * SpaceBalance.BEAM_RF_PER_GLASS))));
             }
         });
+        // Also fires on dimension changes. The integrated server posts it for its own levels too.
+        NeoForge.EVENT_BUS.addListener((LevelEvent.Unload event) -> {
+            if (!event.getLevel().isClientSide()) return;
+            CubeSatRenderer.clear();
+            HoloRenderer.clear();
+            GroundBeamRenderer.clear();
+        });
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> FleetViewPreferences.clearWorld());
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> RocketFlightPlannerScreen.receiveEarthBiomes(List.of()));
         NeoForge.EVENT_BUS.addListener(RocketRenderer::onExtractRenderState);
@@ -94,11 +102,9 @@ public final class OritechSpaceAgeClient {
         NeoForge.EVENT_BUS.addListener(HoloRenderer::extract);
         NeoForge.EVENT_BUS.addListener(HoloRenderer::submit);
         NeoForge.EVENT_BUS.addListener(HoloRenderer::render);
-        NeoForge.EVENT_BUS.addListener(HoloRenderer::clear);
         NeoForge.EVENT_BUS.addListener(HoloRenderer::interact);
         NeoForge.EVENT_BUS.addListener(GroundBeamRenderer::extract);
         NeoForge.EVENT_BUS.addListener(GroundBeamRenderer::submit);
-        NeoForge.EVENT_BUS.addListener(GroundBeamRenderer::clear);
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(SpaceAgeBlockEntities.ROBOT_ARM.get(), RobotArmRenderer::new));
         modEventBus.addListener((EntityRenderersEvent.RegisterRenderers event) -> event.registerBlockEntityRenderer(
                 SpaceAgeBlockEntities.STELLAR_CORE.get(), StellarCoreRenderer::new));

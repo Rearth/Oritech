@@ -145,6 +145,7 @@ public final class RocketStructureScan {
             segment.couplings.stream().filter(c -> !connected.contains(c)).forEach(c ->
                     segment.blocks.add(new FoundBlock(c.pos, level.getBlockState(c.pos))));
         }
+
         // Declared work cells stay owned by this segment, including empty freight destinations.
         var owners = new HashMap<BlockPos, UUID>();
         segments.values().forEach(segment -> segment.blocks.forEach(block -> owners.put(block.pos, segment.id)));
@@ -170,6 +171,7 @@ public final class RocketStructureScan {
                 }
             }
         }
+
         // Cube-sats only contain ordinary rockets, never other cube-sats.
         if (shrink && segments.values().stream().anyMatch(segment -> segment.blocks.stream().anyMatch(block -> block.state.is(SpaceAgeBlocks.CUBE_SAT))))
             return invalid("cube_sat_nested");
@@ -182,9 +184,11 @@ public final class RocketStructureScan {
                 var input = holder.value().fluidInput().get();
                 input.ingredient().fluids().forEach(fluid -> yields.merge(FluidResource.of(fluid), holder.value().time() / (double) input.amount(), Math::max));
             });
+
             var strangeMatter = FluidResource.of(FluidContent.STILL_STRANGE_MATTER.get());
             yields.remove(strangeMatter);
             var storageScan = new RocketStorageScan(yields, strangeMatter);
+
             for (var segment : segments.values())
                 scannedSegments.put(segment.id, scanSegmentContent(segment, transaction, storageScan));
         }
@@ -194,10 +198,12 @@ public final class RocketStructureScan {
             segment.blocks.forEach(block -> positions.add(block.pos));
             segment.couplings.forEach(coupling -> positions.add(coupling.pos));
         }
+
         // The pad fixes local coordinates even when a new block changes the flood-fill start.
         var origin = shrink ? new BlockPos(positions.stream().mapToInt(BlockPos::getX).min().orElse(0), pad.getY() + 1,
                 positions.stream().mapToInt(BlockPos::getZ).min().orElse(0)) : pad.above();
         var rocketData = createRocket(origin, segments, scannedSegments);
+
         OritechSpaceAge.LOGGER.debug("Scanned rocket with {} segments at {}", segments.size(), pad);
         return new Result(rocketData, Set.copyOf(positions), "");
 
@@ -254,12 +260,14 @@ public final class RocketStructureScan {
         var fuelWeight = 0d;
         var detectedEngines = 0;
         long staticWeight = 0;
+
         for (var blockData : segment.blocks) {
             var worldPos = blockData.pos();
             var worldState = blockData.state();
             var budget = segment.freight.contains(worldPos) ? new RocketStorageScan.Budget(0, 0, 0, 0, 0, 0) : storageScan.probe(
                     level.getCapability(Capabilities.Fluid.BLOCK, worldPos, worldState, null, null),
                     level.getCapability(Capabilities.Energy.BLOCK, worldPos, worldState, null, null), transaction);
+
             strangeMatter += budget.strangeMatter();
             detectedFuel += budget.fuel();
             detectedRF += budget.rf();
@@ -275,7 +283,6 @@ public final class RocketStructureScan {
             staticWeight += worldState.is(SpaceAgeBlocks.CUBE_SAT) || DenseOres.family(BuiltInRegistries.BLOCK.getKey(worldState.getBlock())) != null
                     ? (long) RocketLayout.mass(worldState)
                     : (long) Math.max(worldState.getDestroySpeed(level, worldPos), 0);
-
         }
 
         return new ScannedSegmentData(detectedFuel, detectedRF,
@@ -313,6 +320,7 @@ public final class RocketStructureScan {
             staticSegments.put(segment.id, new StaticRocketSegment(segment.id, blocks, couplings, scannedData.staticWeight,
                     scannedData.engineCount, scannedData.availableRF, scannedData.availableFuelBurnTimeTicks,
                     RocketExplosives.installed(blocks), StaticRocketSegment.couplingAnchor(couplings)));
+
             var resources = new DynamicRocketSegment(
                     scannedData.availableFuelBurnTimeTicks,
                     scannedData.availableRF,
@@ -320,10 +328,12 @@ public final class RocketStructureScan {
                     segment.connectedSegments.keySet(), Map.of(), scannedData.fuelCapacity, scannedData.rfCapacity);
             resources.loadStrangeMatter(scannedData.strangeMatter);
             dynamicSegments.put(segment.id, resources);
+
             for (var block : segment.blocks) {
                 var entity = level.getBlockEntity(block.pos);
                 if (entity instanceof VacuumCrafterBlockEntity crafter)
                     resources.crafters.put(block.pos.subtract(origin), new RocketControllerState(crafter.name()));
+
                 // Carried cube-sats keep their contents, unlike other block entities.
                 if (entity instanceof CubeSatBlockEntity cube && cube.data() != null)
                     resources.payloads.put(block.pos.subtract(origin), cube.data());

@@ -59,7 +59,7 @@ public final class RocketDetonation {
             RocketSimulationController.discard(server, List.of(state.rocket.getRocketId()));
         }
         if (!p.asteroid().equals(FlightPlanAction.NO_TARGET)) {
-            system.releaseAsteroid(p.asteroid(), p.x(), p.y(), p.vx(), p.vy(), null);
+            system.releaseAsteroid(p.asteroid(), p.x(), p.y(), p.vx(), p.vy(), state.earthLanding());
             state.position = p.withAttachment(FlightPlanAction.NO_TARGET, p.anchor());
         }
         state.ended = true;

@@ -33,7 +33,6 @@ import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
 import rearth.oritech.spaceage.simulation.service.RocketServiceForecast;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings;
 import rearth.oritech.spaceage.simulation.service.StationServiceRules;
-import rearth.oritech.spaceage.simulation.service.VacuumProcessing;
 import rearth.oritech.spaceage.simulation.survey.SurveyRules;
 
 import java.nio.charset.StandardCharsets;
@@ -97,32 +96,39 @@ public final class RocketFlightPathCalculator {
                                     Collection<RecipeHolder<VacuumRecipe>> recipes,
                                     List<DockingTarget> stations, boolean explainFailures) {
 
+        // Collect everything that can be targeted: known objects, waypoints of this plan and other craft.
         var objectsById = new HashMap<UUID, SpaceSimulation.SpaceObjectData>();
         objects.forEach(object -> objectsById.put(object.id(), object));
         NavigationWaypoint.targets(plan).forEach(object -> objectsById.put(object.id(), object));
         stations.stream().filter(target -> !target.id().equals(rocket.getRocketId()))
                 .forEach(target -> objectsById.put(target.id(), target.point()));
+
         var earth = objectsById.get(SpaceObjects.EARTH_ID);
         if (earth == null) return new FlightPath(List.of(), List.of(), 0);
 
         var branchesByParent = new HashMap<UUID, SpaceSimulation.FlightPlanBranch>();
         plan.branches().stream().filter(branch -> !branch.isRoot())
                 .forEach(branch -> branchesByParent.put(branch.parentSeparationAction(), branch));
+
         var configurations = new HashMap<SpaceSimulation.SegmentRef, SpaceSimulation.SegmentConfiguration>();
         RocketPayloads.planView(rocket).getStaticSegments().values().stream().map(SpaceSimulation.SegmentRef::of)
                 .forEach(ref -> configurations.put(ref, plan.configurationFor(ref)));
 
         var context = new Context(objectsById, branchesByParent, configurations,
                 RocketFlightPlanRules.stageCount(plan, rocket.getStaticSegments().size()));
+
         context.recipes = recipes;
         context.explainFailures = explainFailures;
+
+        // Other craft can be docked with, so they need a simulated copy as well.
         stations.forEach(target -> {
             context.stations.put(target.id(), target);
             var host = createInitialCraft(target.rocket(), earth, SpaceSimulation.FlightPlan.empty().root(), objectsById);
             host.x = target.position().x();
             host.y = target.position().y();
-            host.dockedVisitorMass = Math.max(0,
-                    target.visitorMass() - (target.visitors().contains(rocket.getRocketId()) ? RocketPerformanceCalculator.calculate(rocket).wetMassKilograms() : 0));
+            // The host already carries its visitors, but this craft must not be counted twice.
+            host.dockedVisitorMass = Math.max(0, target.visitorMass() - (target.visitors().contains(rocket.getRocketId())
+                    ? RocketPerformanceCalculator.calculate(rocket).wetMassKilograms() : 0));
             context.stationCraft.put(target.id(), host);
         });
 
@@ -142,26 +148,34 @@ public final class RocketFlightPathCalculator {
             initial.asteroidAnchor = position.anchor();
         }
 
-        stations.stream().filter(t -> t.id().equals(rocket.getRocketId())).findFirst().ifPresent(t -> initial.dockedVisitorMass = t.visitorMass());
-        for (var target : stations)
+        // Restore the current docking connections, both as a host and as a visitor.
+        stations.stream().filter(t -> t.id().equals(rocket.getRocketId())).findFirst()
+                .ifPresent(t -> initial.dockedVisitorMass = t.visitorMass());
+        for (var target : stations) {
             for (var link : target.links()) {
                 if (link.host().equals(rocket.getRocketId()))
                     initial.occupiedPortSegments.add(link.hostPort().segment());
+
                 if (link.visitor().equals(rocket.getRocketId())) {
                     initial.dockedHost = link.host();
                     initial.dockedHostPort = link.hostPort();
                     initial.occupiedPortSegments.add(link.visitorPort().segment());
                 }
             }
-        stations.stream().filter(t -> t.visitors().contains(rocket.getRocketId())).findFirst().ifPresent(t -> initial.dockedHost = t.id());
+        }
+        stations.stream().filter(t -> t.visitors().contains(rocket.getRocketId())).findFirst()
+                .ifPresent(t -> initial.dockedHost = t.id());
+
         simulateBranch(plan.root(), initial, context);
 
+        // List the paths in plan order, followed by craft without a branch of their own in the plan.
         var orderedPaths = new ArrayList<CraftPath>();
         for (var branch : plan.branches()) {
             var path = context.paths.remove(branch.id());
             if (path != null) orderedPaths.add(path);
         }
         orderedPaths.addAll(context.paths.values());
+
         var lastCommand = orderedPaths.stream().flatMap(path -> path.actionMoments().stream())
                 .mapToDouble(ActionMoment::timeSeconds).max().orElse(0);
         return new FlightPath(orderedPaths, List.copyOf(context.boosterEvents), lastCommand,
@@ -170,6 +184,9 @@ public final class RocketFlightPathCalculator {
                 List.copyOf(context.stationKeepingEstimates), List.copyOf(context.processingEstimates), List.copyOf(context.explosions));
     }
 
+    /**
+     * Creates a craft at its launch position, with its current resources and connections.
+     */
     public static Craft createInitialCraft(ActiveRocketData rocket,
                                            SpaceSimulation.SpaceObjectData earth,
                                            SpaceSimulation.FlightPlanBranch root,
@@ -177,6 +194,7 @@ public final class RocketFlightPathCalculator {
 
         var refsById = new HashMap<UUID, SpaceSimulation.SegmentRef>();
         rocket.getStaticSegments().forEach((id, segment) -> refsById.put(id, SpaceSimulation.SegmentRef.of(segment)));
+
         var segments = new LinkedHashMap<SpaceSimulation.SegmentRef, Segment>();
         var connections = new HashMap<SpaceSimulation.SegmentRef, Set<SpaceSimulation.SegmentRef>>();
         for (var entry : rocket.getStaticSegments().entrySet()) {
@@ -190,16 +208,21 @@ public final class RocketFlightPathCalculator {
             connections.put(ref, neighbours);
         }
 
+        // It starts on Earth's surface, at the angle belonging to its launch position.
         var launch = rocket.getLaunchPosition();
         var angle = SpaceBalance.surfaceAngle(launch.getX(), launch.getZ());
         var craft = new Craft(segments, connections, earth.x() + Math.cos(angle) * earth.radius(),
                 earth.y() + Math.sin(angle) * earth.radius(), 0);
+
         craft.craftId = rocket.getRocketId();
         craft.currentTarget = earth.id();
         craft.currentOrbit = SpaceSimulation.OrbitBand.SURFACE;
         return craft;
     }
 
+    /**
+     * Runs all cards of one branch until one fails or ends the craft. Separations run the child branch right away.
+     */
     private static void simulateBranch(SpaceSimulation.FlightPlanBranch branch, Craft state,
                                        Context context) {
 
@@ -209,18 +232,20 @@ public final class RocketFlightPathCalculator {
         var completed = true;
 
         for (int index = 0; index < branch.actions().size(); index++) {
-            var action = AsteroidTarget.resolve(branch.actions().get(index), context.objects.values(),
-                    state.x, state.y, state.time, branch.actions().get(index).type() == SpaceSimulation.ActionType.DECOUPLE
-                            && state.attachedAsteroid != null ? state.attachedAsteroid.id() : state.currentTarget);
+            var action = AsteroidTarget.resolve(branch.actions().get(index), context.objects.values(), state.x, state.y, state.time,
+                    branch.actions().get(index).type() == SpaceSimulation.ActionType.DECOUPLE && state.attachedAsteroid != null
+                            ? state.attachedAsteroid.id() : state.currentTarget);
             if (action.type() == SpaceSimulation.ActionType.DISCONNECT_BOOSTER) continue;
+
             var requiresUndocking = (!state.occupiedPortSegments.isEmpty() || !state.dockedHost.equals(SpaceSimulation.FlightPlanAction.NO_TARGET))
                     && (action.type() == SpaceSimulation.ActionType.NAVIGATE_TO || action.type() == SpaceSimulation.ActionType.DOCK
                     || action.type() == SpaceSimulation.ActionType.EXPLODE);
+
             completed = !requiresUndocking && switch (action.type()) {
                 case SCAN -> scan(action, state, context);
                 case TRANSMIT_INFORMATION -> transmit(action, state);
-                case NAVIGATE_TO ->
-                        state.dockedHost.equals(SpaceSimulation.FlightPlanAction.NO_TARGET) && RocketFlightNavigation.navigate(action, state, context);
+                case NAVIGATE_TO -> state.dockedHost.equals(SpaceSimulation.FlightPlanAction.NO_TARGET)
+                        && RocketFlightNavigation.navigate(action, state, context);
                 case CONNECT_ASTEROID -> connectAsteroid(action, state, context);
                 case DECOUPLE -> separate(action, state, context);
                 case DEPLOY_CUBESAT -> deploy(action, state, context);
@@ -234,29 +259,37 @@ public final class RocketFlightPathCalculator {
                 case DOCK -> RocketServiceForecast.dock(action, state, context);
                 case UNDOCK -> RocketServiceForecast.undock(action, state, context);
                 case EXPLODE -> {
+                    if (state.attachedAsteroid != null)
+                        context.asteroidPaths.add(ReleasedAsteroidPrediction.predict(state, context));
                     state.exploded = true;
                     yield true;
                 }
                 case DISCONNECT_BOOSTER -> true;
             };
+
             state.actionMoments.add(new ActionMoment(branch.id(), index, action.id(), state.time,
                     state.x, state.y, completed, Set.copyOf(state.segments.keySet()),
                     state.attachedAsteroid == null ? SpaceSimulation.FlightPlanAction.NO_TARGET
                             : state.attachedAsteroid.id()));
+
+            // Count the remaining blocks, they decide which payload recipe the explosion triggers.
             if (state.exploded || state.destroyed) {
                 var blocks = new HashMap<Identifier, Integer>();
                 state.segments.values().stream().map(Segment::currentStructure).filter(Objects::nonNull)
                         .flatMap(segment -> segment.blocks().stream()).filter(block -> !block.state().isAir())
                         .forEach(block -> blocks.merge(BuiltInRegistries.BLOCK.getKey(block.state().getBlock()), 1, Integer::sum));
-                context.explosions.add(new ExplosionPrediction(action.id(), branch.id(), SpaceObjects.earthAltitude(state.x, state.y), Map.copyOf(blocks)));
+
+                context.explosions.add(new ExplosionPrediction(action.id(), branch.id(),
+                        SpaceObjects.earthAltitude(state.x, state.y), Map.copyOf(blocks)));
             }
+
             if (!completed || state.maintainingPosition || state.exploded || state.destroyed) break;
         }
 
         var terminal = state.destroyed ? TerminalState.DESTROYED
                 : state.exploded ? TerminalState.EXPLODED
-                  : state.maintainingPosition ? TerminalState.SUSTAINABLE
-                    : completed ? TerminalState.READY : state.blockedState;
+                : state.maintainingPosition ? TerminalState.SUSTAINABLE
+                : completed ? TerminalState.READY : state.blockedState;
         context.paths.put(branch.id(), state.toPath(terminal, context));
     }
 
@@ -264,11 +297,13 @@ public final class RocketFlightPathCalculator {
 
         double remainingTicks = Math.max(1, action.service().timeoutTicks());
         var cost = SpaceBalance.ANTENNA_RF;
+
         var installed = state.segments.values().stream().anyMatch(segment -> segment.hardware.antennas() > 0);
         if (!installed) {
             state.blockedState = TerminalState.NO_ANTENNA;
             return false;
         }
+
         // Spend local RF until the action finishes or the next module bank runs out.
         // Different banks may run for different durations; a short-lived bank still contributes.
         while (remainingTicks > 0.0001) {
@@ -280,20 +315,24 @@ public final class RocketFlightPathCalculator {
                 modules += count;
                 step = Math.min(step, segment.rf() / (count * (double) cost));
             }
+
             if (modules == 0) {
                 state.blockedState = TerminalState.NOT_ENOUGH_SERVICE_RF;
                 return false;
             }
+
             step = Math.min(step, remainingTicks);
             for (var segment : state.segments.values()) {
                 var count = segment.hardware.antennas();
                 if (count > 0 && segment.rf() >= cost) segment.spendRF(count * cost * step);
             }
+
             remainingTicks -= step;
             state.time += step / 20;
             state.x += state.velocityX * step / 20;
             state.y += state.velocityY * step / 20;
         }
+
         state.addSample(PathPhase.COAST, state.currentTarget, action.id());
         return true;
     }
@@ -302,18 +341,23 @@ public final class RocketFlightPathCalculator {
 
         var target = context.objects.get(action.targetId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET)
                 ? state.currentTarget : action.targetId());
+
         var scanners = state.segments.values().stream().mapToInt(segment -> segment.hardware.scanners()).sum();
         var available = state.segments.values().stream().filter(segment -> segment.hardware.scanners() > 0)
                 .mapToDouble(segment -> segment.rf()).sum();
+
         var earthScan = action.settings().earthScan().orElse(null);
         var scanArea = earthScan == null ? null : earthScan.atPosition(state.x, state.y).orElse(null);
         var radius = scanArea == null ? 0 : scanArea.radius();
         var requiredRF = earthScan == null ? SpaceBalance.SCAN_RF : scanArea == null ? 0 : scanArea.energyCost();
+
         context.scanEstimates.add(new ScanEstimate(action.id(), (long) Math.floor(available), scanners, requiredRF, radius));
+
         if (scanners == 0) {
             state.blockedState = TerminalState.NO_SCANNER;
             return false;
         }
+
         // The planner checks flight and power but leaves the world search to the running mission.
         if (earthScan != null) {
             if (scanArea == null) {
@@ -330,16 +374,21 @@ public final class RocketFlightPathCalculator {
                 return false;
             }
         }
+
         if (available < requiredRF) {
             state.blockedState = TerminalState.NOT_ENOUGH_SERVICE_RF;
             return false;
         }
+
+        // Drain the batteries one after another until the scan is paid for.
         double remaining = requiredRF;
         for (var segment : state.segments.values()) {
             if (segment.hardware.scanners() == 0) continue;
+
             var spent = Math.min(remaining, segment.rf());
             segment.spendRF(spent);
             remaining -= spent;
+
             if (remaining <= 0) break;
         }
         return true;
@@ -347,36 +396,53 @@ public final class RocketFlightPathCalculator {
 
     private static boolean beamAvailable(SpaceSimulation.FlightPlanAction action, Craft state, Context context) {
 
-        if (Math.hypot(state.velocityX, state.velocityY) > .001 || !VacuumProcessing.zeroG(state.x, state.y, context.objects.values())) {
+        // Beams need a craft which is standing still in space.
+        var body = context.objects.get(state.currentTarget);
+        var grounded = state.currentOrbit == SpaceSimulation.OrbitBand.SURFACE && body != null && RocketTransferRoute.hasSurface(body);
+        if (grounded || Math.hypot(state.velocityX, state.velocityY) > .001) {
             state.blockedState = TerminalState.BEAM_STATIONARY_REQUIRED;
             return false;
         }
+
         var hardware = SpacePowerHardware.scan(SolarPower.structures(state));
         if (hardware.throughput() <= 0) {
             state.blockedState = TerminalState.BEAM_APERTURE_REQUIRED;
             return false;
         }
-        if (!action.targetId().equals(SpaceObjects.EARTH_ID) && (!context.stations.containsKey(action.targetId()) || action.targetId().equals(state.craftId))) {
+
+        if (!action.targetId().equals(SpaceObjects.EARTH_ID)
+                && (!context.stations.containsKey(action.targetId()) || action.targetId().equals(state.craftId))) {
             state.blockedState = TerminalState.TARGET_UNAVAILABLE;
             return false;
         }
+
         return true;
     }
 
+    /**
+     * Forecasts how long the craft can stay in place, and spends the resources used until then.
+     */
     private static void maintainPosition(SpaceSimulation.FlightPlanAction action, Craft state, Context context) {
 
         var addon = action.addons().stream().filter(a -> a.type().isStationaryCondition()).findFirst().orElse(null);
         var beamOutput = action.type() == SpaceSimulation.ActionType.BEAM_POWER
                 ? SpacePowerHardware.scan(SolarPower.structures(state)).throughput() : 0;
         var reserve = StationServiceRules.beamReserve(state, action.settings().beam().reservePercent());
+
+        // With solar power, only the RF balance decides how long the hold lasts.
         var solar = SolarPower.output(state);
         if (solar > 0) {
-            var services = state.segments.values().stream().mapToDouble(s -> StationServiceRules.antennaRF(s.hardware, 1)).sum();
-            var estimate = beamOutput > 0 ? StationServiceRules.beamEstimate(StationServiceRules.budgets(state), solar, services, beamOutput, reserve, addon)
+            var services = state.segments.values().stream()
+                    .mapToDouble(s -> StationServiceRules.antennaRF(s.hardware, 1)).sum();
+            var estimate = beamOutput > 0
+                    ? StationServiceRules.beamEstimate(StationServiceRules.budgets(state), solar, services, beamOutput, reserve, addon)
                     : StationServiceRules.solarEstimate(StationServiceRules.budgets(state), solar, services, addon);
             var duration = estimate.seconds();
             var sustainable = estimate.end() == StationKeepingEnd.SUSTAINABLE;
-            var endurance = beamOutput > 0 ? StationServiceRules.beamEstimate(StationServiceRules.budgets(state), solar, services, beamOutput, reserve, null)
+
+            // The endurance ignores the condition of the card and only looks at the resources.
+            var endurance = beamOutput > 0
+                    ? StationServiceRules.beamEstimate(StationServiceRules.budgets(state), solar, services, beamOutput, reserve, null)
                     : StationServiceRules.solarEstimate(StationServiceRules.budgets(state), solar, services, null);
             context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, estimate.end(),
                     endurance.seconds(), endurance.end(), solar, services, 0, 0, 0));
@@ -384,14 +450,17 @@ public final class RocketFlightPathCalculator {
             state.velocityX = 0;
             state.velocityY = 0;
             state.addSample(PathPhase.COAST, state.currentTarget, action.id());
+
             if (!sustainable) {
                 var rf = state.segments.values().stream().mapToDouble(segment -> segment.rf()).sum();
                 var remaining = StationServiceRules.beamRemainingRF(rf, reserve, solar - services, beamOutput, duration * 20);
                 StationServiceRules.forecast(state, duration * 20, state.mass(), true);
                 if (beamOutput > 0) StationServiceRules.limitRF(state, remaining);
+
                 state.time += duration;
                 state.addSample(PathPhase.COAST, state.currentTarget, action.id());
             }
+
             state.maintainingPosition = sustainable;
             return;
         }
@@ -402,6 +471,8 @@ public final class RocketFlightPathCalculator {
         var serviceRF = state.segments.values().stream()
                 .mapToDouble(segment -> StationServiceRules.rfPerSecond(segment.hardware, correctionBurnSecondsPerSecond) / 20).sum();
         var estimate = StationServiceRules.estimate(StationServiceRules.budgets(state), correctionBurnSecondsPerSecond, addon);
+
+        // Beaming can empty the battery before the fuel runs out.
         if (beamOutput > 0) {
             var beamEstimate = StationServiceRules.beamEstimate(StationServiceRules.budgets(state), 0, serviceRF, beamOutput, reserve, addon);
             if (beamEstimate.end() != StationKeepingEnd.SUSTAINABLE && beamEstimate.seconds() <= estimate.seconds())
@@ -411,6 +482,8 @@ public final class RocketFlightPathCalculator {
         var duration = estimate.seconds();
         var end = estimate.end();
         var conditionReached = estimate.conditionReached();
+
+        // Again without the condition of the card, to show how long the resources would last.
         var endurance = StationServiceRules.estimate(StationServiceRules.budgets(state), correctionBurnSecondsPerSecond, null);
         if (beamOutput > 0) {
             var beamEndurance = StationServiceRules.beamEstimate(StationServiceRules.budgets(state), 0, serviceRF, beamOutput, reserve, null);
@@ -418,11 +491,14 @@ public final class RocketFlightPathCalculator {
                 endurance = beamEndurance;
         }
 
+        // Split the consumption up for the display.
         var antennaRF = state.segments.values().stream().mapToDouble(s -> StationServiceRules.antennaRF(s.hardware, 1)).sum();
         var exoticRate = state.segments.values().stream().filter(s -> s.exoticSeconds() > 0)
                 .mapToDouble(s -> s.hardware.exoticCost(correctionBurnSecondsPerSecond)).sum();
-        var fuelRate = state.segments.values().stream().mapToDouble(s -> s.hardware.fuelCost(correctionBurnSecondsPerSecond)).sum();
-        var fuelCapacity = state.segments.values().stream().filter(s -> s.hardware.chemical() > 0).mapToDouble(s -> s.physical.fuelCapacity).sum();
+        var fuelRate = state.segments.values().stream()
+                .mapToDouble(s -> s.hardware.fuelCost(correctionBurnSecondsPerSecond)).sum();
+        var fuelCapacity = state.segments.values().stream().filter(s -> s.hardware.chemical() > 0)
+                .mapToDouble(s -> s.physical.fuelCapacity).sum();
         context.stationKeepingEstimates.add(new StationKeepingEstimate(action.id(), duration, end, endurance.seconds(), endurance.end(),
                 0, antennaRF, serviceRF - antennaRF, fuelCapacity > 0 ? fuelRate * 6000 / fuelCapacity : 0, exoticRate * 60));
 
@@ -440,15 +516,21 @@ public final class RocketFlightPathCalculator {
         state.segments.values().forEach(segment -> {
             if (segment.hardware.usesStationKeepingFuel())
                 segment.consumeFuel(duration * correctionBurnSecondsPerSecond);
+
             segment.spendRF(duration * StationServiceRules.rfPerSecond(segment.hardware, correctionBurnSecondsPerSecond));
         });
+
         if (beamOutput > 0) StationServiceRules.limitRF(state, beamRemaining);
+
         if (addon != null && conditionReached) {
             context.navigationAborts.add(new NavigationAbortMoment(action.id(), state.branchId, addon.id(), addon.value(),
                     state.time, state.x, state.y, state.x, state.y));
         }
     }
 
+    /**
+     * Drops the boosters which are used up, and moves on to the next stage. Returns whether anything changed.
+     */
     static boolean finishStage(SpaceSimulation.FlightPlanAction navigation, Craft state,
                                Context context) {
 
@@ -465,28 +547,34 @@ public final class RocketFlightPathCalculator {
         var asteroid = context.objects.get(action.targetId());
         var relativeSpeed = asteroid == null ? Double.POSITIVE_INFINITY
                 : Math.hypot(state.velocityX - asteroid.velocityXAt(state.time), state.velocityY - asteroid.velocityYAt(state.time));
+
         if (asteroid == null || asteroid.type() != SpaceObjects.ObjectType.ASTEROID) {
             state.blockedState = TerminalState.TARGET_UNAVAILABLE;
             return false;
         }
+
         if (asteroid.detectionState() != SpaceObjects.DetectionState.PRECISE) {
             state.blockedState = TerminalState.PRECISE_POSITION_REQUIRED;
             return false;
         }
+
         if (state.attachedAsteroid != null) {
             state.blockedState = TerminalState.ASTEROID_ALREADY_ATTACHED;
             return false;
         }
+
         if (!asteroid.id().equals(state.currentTarget)
-                || state.currentOrbit != SpaceSimulation.OrbitBand.SURFACE && state.currentOrbit != SpaceSimulation.OrbitBand.TIGHT
+                || state.currentOrbit != SpaceSimulation.OrbitBand.SURFACE
                 || !AsteroidImpactRules.canConnectAsteroid(relativeSpeed)) {
             state.blockedState = TerminalState.UNSAFE_ASTEROID_APPROACH;
             return false;
         }
+
         if (action.segments().size() != 1 || !state.segments.containsKey(action.segments().getFirst())) {
             state.blockedState = TerminalState.NO_ASTEROID_ANCHOR;
             return false;
         }
+
         state.attachedAsteroid = asteroid;
         state.asteroidAnchor = action.segments().getFirst();
         state.addSample(PathPhase.COAST, asteroid.id(), action.id());
@@ -498,6 +586,7 @@ public final class RocketFlightPathCalculator {
                                           Context context, int stage) {
 
         if (!state.segments.containsKey(booster)) return;
+
         // Copy before removing: the detached craft inherits velocity, stage and any anchored asteroid.
         var detached = state.copyFor(Set.of(booster));
         state.removeSegment(booster);
@@ -505,8 +594,10 @@ public final class RocketFlightPathCalculator {
         UUID eventId = boosterEventId(navigation.id(), booster);
         var child = context.branchesByParent.get(eventId);
         if (child == null) child = new SpaceSimulation.FlightPlanBranch(eventId, eventId, List.of());
+
         context.boosterEvents.add(new BoosterEvent(eventId, state.branchId, child.id(), navigation.id(), booster,
                 stage, state.time, state.x, state.y));
+
         assignChildJobs(detached, child.id());
         simulateBranch(child, detached, context);
     }
@@ -517,9 +608,13 @@ public final class RocketFlightPathCalculator {
         return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Releases the carried asteroid, or cuts the coupling between two segments.
+     */
     private static boolean separate(SpaceSimulation.FlightPlanAction action, Craft state,
                                     Context context) {
 
+        // Decoupling the anchor lets go of the asteroid.
         if (state.attachedAsteroid != null && action.targetId().equals(state.attachedAsteroid.id())
                 && action.segments().size() == 1 && action.segments().getFirst().equals(state.asteroidAnchor)) {
             context.asteroidPaths.add(ReleasedAsteroidPrediction.predict(state, context));
@@ -527,10 +622,12 @@ public final class RocketFlightPathCalculator {
             state.addSample(PathPhase.COAST, action.targetId(), action.id());
             return true;
         }
+
         if (action.segments().size() != 2) {
             state.blockedState = TerminalState.NO_COUPLING;
             return false;
         }
+
         var retainedRef = action.segments().get(0);
         var detachedRef = action.segments().get(1);
         if (!state.segments.containsKey(retainedRef) || !state.segments.containsKey(detachedRef)
@@ -539,22 +636,29 @@ public final class RocketFlightPathCalculator {
             return false;
         }
 
+        // Docked craft have to stay connected to the retained side.
         if (!RocketDocking.retainedAfterCut(state.connections, retainedRef, detachedRef).containsAll(state.occupiedPortSegments))
             return false;
+
         state.connections.get(retainedRef).remove(detachedRef);
         state.connections.get(detachedRef).remove(retainedRef);
+
+        // Nothing separates while both sides are still connected through other segments.
         var retained = state.connectedComponent(retainedRef);
         if (retained.contains(detachedRef)) return true;
+
         var detached = state.connectedComponent(detachedRef);
         var detachedState = state.copyFor(detached);
         detachedState.dockedHost = SpaceSimulation.FlightPlanAction.NO_TARGET;
         detachedState.dockedHostPort = RocketServiceSettings.HardwareRef.NONE;
         detachedState.occupiedPortSegments.clear();
         detachedState.dockedVisitorMass = 0;
+
         state.retain(retained);
 
         var child = context.branchesByParent.get(action.id());
         if (child == null) child = new SpaceSimulation.FlightPlanBranch(action.id(), action.id(), List.of());
+
         assignChildJobs(detachedState, child.id());
         simulateBranch(child, detachedState, context);
         return true;
@@ -572,6 +676,8 @@ public final class RocketFlightPathCalculator {
             state.blockedState = TerminalState.NO_PAYLOAD;
             return false;
         }
+
+        // Take the cube-sat out of its host, leaving an empty spot behind.
         var cube = holder.physical.payloads.remove(action.payload());
         holder.physical.layout.put(action.payload(), Blocks.AIR.defaultBlockState());
         holder.refreshLayout();
@@ -579,8 +685,11 @@ public final class RocketFlightPathCalculator {
 
         var child = context.branchesByParent.get(action.id());
         if (child == null) child = new SpaceSimulation.FlightPlanBranch(action.id(), action.id(), List.of());
+
         var deployed = createInitialCraft(RocketPayloads.unfold(action.payload(), cube), context.objects.get(SpaceObjects.EARTH_ID),
                 child, context.objects);
+
+        // It continues right where the host is.
         deployed.x = state.x;
         deployed.y = state.y;
         deployed.time = state.time;
@@ -592,11 +701,15 @@ public final class RocketFlightPathCalculator {
         deployed.currentTarget = state.currentTarget;
         deployed.currentOrbit = state.currentOrbit;
         deployed.lastEarthSurfaceAction = state.lastEarthSurfaceAction;
+
         assignChildJobs(deployed, child.id());
         simulateBranch(child, deployed, context);
         return true;
     }
 
+    /**
+     * Moves running recipes to the detached craft, which is identified by its branch.
+     */
     private static void assignChildJobs(Craft craft, UUID childId) {
 
         var previous = craft.craftId;
@@ -851,10 +964,14 @@ public final class RocketFlightPathCalculator {
 
             var lines = new ArrayList<MutableComponent>();
             lines.add(description());
-            if (lowestArrival > 0) lines.add(Component.translatable("screen.oritech_space_age.transfer.lowest_arrival",
-                    String.format(Locale.ROOT, "%,d", lowestArrival)));
-            if (thrustNeeded > 0) lines.add(Component.translatable("screen.oritech_space_age.transfer.thrust",
-                    SpaceUnits.force(thrustNeeded), SpaceUnits.force(thrustAvailable)));
+            if (lowestArrival > 0) {
+                lines.add(Component.translatable("screen.oritech_space_age.transfer.lowest_arrival",
+                        String.format(Locale.ROOT, "%,d", lowestArrival)));
+            }
+            if (thrustNeeded > 0) {
+                lines.add(Component.translatable("screen.oritech_space_age.transfer.thrust",
+                        SpaceUnits.force(thrustNeeded), SpaceUnits.force(thrustAvailable)));
+            }
             return lines;
         }
 

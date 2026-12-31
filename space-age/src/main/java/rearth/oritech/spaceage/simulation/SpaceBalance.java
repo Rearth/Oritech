@@ -73,6 +73,10 @@ public final class SpaceBalance {
      */
     public static final double PARACHUTE_REFERENCE_MASS = 8_000;
     /**
+     * Drag deceleration in m/s² while parachutes alone brake a craft inside the atmosphere.
+     */
+    public static final double PARACHUTE_DECELERATION = 60;
+    /**
      * Editable program cards available without navigation computers; each computer adds one.
      */
     public static final int BASE_NAVIGATION_STEPS = 3;

@@ -65,13 +65,17 @@ public class SpaceSimulation {
 
     public static final List<SpaceObjectData> GRAVITY_BODIES = CELESTIAL_OBJECTS.stream().map(SpaceSimulation::toData).toList();
 
+    // knowledge and organisation shared by all craft of the owner
     public final SurveyKnowledge earthKnowledge;
     public final FleetCategories fleetCategories;
+
+    // asteroids and survey regions
     private final Map<UUID, SpaceObjects.SimulatedObject> nonCelestialObjects = new HashMap<>();
-    // Only drifting and tethered asteroids need motion or tug checks.
-    private final Set<SpaceObjects.Asteroid> activeAsteroids = new HashSet<>();
+    private final Set<SpaceObjects.Asteroid> activeAsteroids = new HashSet<>(); // only drifting and tethered asteroids need motion or tug checks
+
     private final UUID simulationId;
-    private final Map<GlobalPos, FlightPlan> flightPlans = new HashMap<>();
+    private final Map<GlobalPos, FlightPlan> flightPlans = new HashMap<>(); // by assembler or launch ramp
+
     public Optional<OrbitBand> completedOrbit = Optional.empty();
     private List<SpaceObjectData> resourceBodies = List.of();
 
@@ -83,6 +87,7 @@ public class SpaceSimulation {
         earthKnowledge = knowledge;
         fleetCategories = new FleetCategories(categories);
         simulationId = loadedSimulationId;
+
         loadedObjects.forEach(this::addObject);
         loadedPlans.forEach(entry -> flightPlans.put(entry.assembler(), entry.plan()));
     }
@@ -97,6 +102,7 @@ public class SpaceSimulation {
         simulationId = UUID.randomUUID();
         earthKnowledge = new SurveyKnowledge();
         fleetCategories = new FleetCategories();
+
         AsteroidGenerator.generate(seed, definitions).forEach(this::addObject);
         nameAsteroids();
     }
@@ -118,6 +124,7 @@ public class SpaceSimulation {
                 ? movable.velocity : new Vector2f();
         var mass = object instanceof SpaceObjects.MovableSimulatedObject movable ? movable.weight : 0;
         var materials = object instanceof SpaceObjects.Asteroid asteroid ? asteroid.materials : List.<SpaceObjects.AsteroidMaterial>of();
+
         return new SpaceObjectData(object.id, object.type, object.currentPosition.x,
                 object.currentPosition.y, velocity.x, velocity.y, object.radius, object.surfaceGravity,
                 mass, object.currentState, object.name, materials, object.surveyHalfAngle,
@@ -125,6 +132,9 @@ public class SpaceSimulation {
                 object instanceof SpaceObjects.Asteroid asteroid && asteroid.strange);
     }
 
+    /**
+     * Distance to keep between the centers of two fragments.
+     */
     private static double fragmentClearance(double firstRadius, double secondRadius) {
 
         return Math.max(SpaceBalance.ASTEROID_FRAGMENT_MIN_SEPARATION,
@@ -154,6 +164,7 @@ public class SpaceSimulation {
         var asteroids = nonCelestialObjects.values().stream()
                 .filter(object -> object.type == SpaceObjects.ObjectType.ASTEROID)
                 .sorted(Comparator.comparing(object -> object.id)).toList();
+
         for (int index = 0; index < asteroids.size(); index++) {
             var asteroid = asteroids.get(index);
             if (asteroid.name.isBlank()) asteroid.name = "Asteroid " + String.format(Locale.ROOT, "%03d", index + 1);
@@ -175,16 +186,25 @@ public class SpaceSimulation {
         return flightPlans.getOrDefault(position, FlightPlan.empty());
     }
 
+    /**
+     * Everything known on Earth.
+     */
     public List<SpaceObjectData> createObjectData() {
 
         return knownObjects(earthKnowledge);
     }
 
+    /**
+     * What a craft or station with this knowledge can see. Asteroids stay hidden inside their survey region until scanned.
+     */
     public List<SpaceObjectData> knownObjects(SurveyKnowledge knowledge) {
 
         return knownObjects(knowledge, false);
     }
 
+    /**
+     * Everything known on Earth, including the regions that were already surveyed.
+     */
     public List<SpaceObjectData> createMapObjectData() {
 
         return knownObjects(earthKnowledge, true);
@@ -194,6 +214,10 @@ public class SpaceSimulation {
 
         var truth = truth();
         var asteroids = truth.stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID).toList();
+        var debrisFields = nonCelestialObjects.values().stream()
+                .filter(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION && object.sourceField == null)
+                .map(SpaceSimulation::toData).toList();
+
         var visible = new ArrayList<SpaceObjectData>();
         for (var object : truth) {
             switch (object.type()) {
@@ -206,27 +230,42 @@ public class SpaceSimulation {
                     for (var asteroid : asteroids) {
                         if (!SurveyRules.contains(object, asteroid.x(), asteroid.y())) continue;
                         occupied = true;
+
                         if (knowledge.precise(asteroid.id())) continue;
+
+                        // Fragments belong to their debris field, so an impact never hides the surveyed region around it.
+                        if (debrisFields.stream().anyMatch(debris -> debris.radius() < object.radius()
+                                && SurveyRules.contains(debris, asteroid.x(), asteroid.y()))) continue;
+
                         unsurveyed = true;
                         break;
                     }
-                    if (unsurveyed) visible.add(object);
-                    else if (occupied && includeSurveyedRegions)
+
+                    // Empty regions stay hidden, and surveyed ones are only shown on the map.
+                    if (unsurveyed) {
+                        visible.add(object);
+                    } else if (occupied && includeSurveyedRegions) {
                         visible.add(object.withDetectionState(SpaceObjects.DetectionState.SURVEYED));
+                    }
                 }
                 default -> visible.add(object);
             }
         }
+
         visible.sort(Comparator.comparing(SpaceObjectData::type).thenComparing(SpaceObjectData::id));
         return List.copyOf(visible);
     }
 
+    /**
+     * All objects at their real positions, whether they were discovered or not.
+     */
     public List<SpaceObjectData> truth() {
 
         var objects = new ArrayList<SpaceObjectData>();
         objects.addAll(GRAVITY_BODIES);
         objects.addAll(resourceBodies);
         nonCelestialObjects.values().stream().map(SpaceSimulation::toData).forEach(objects::add);
+
         objects.sort(Comparator.comparing(SpaceObjectData::type).thenComparing(SpaceObjectData::id));
         return objects;
     }
@@ -241,36 +280,53 @@ public class SpaceSimulation {
         tickAsteroids(level, attached, 1);
     }
 
+    /**
+     * Moves all drifting asteroids, and drops the ones reaching Earth.
+     */
     void tickAsteroids(ServerLevel level, Set<UUID> attached, long ticks) {
 
         if (activeAsteroids.isEmpty()) return;
+
         var seconds = (double) ticks / SpaceBalance.TICKS_PER_SECOND;
         var iterator = activeAsteroids.iterator();
+
         while (iterator.hasNext()) {
             var asteroid = iterator.next();
             if (attached.contains(asteroid.id)) continue;
+
             asteroid.tugId = FlightPlanAction.NO_TARGET;
+            // Asteroids that came to rest don't need any more updates.
             if (asteroid.velocity.lengthSquared() == 0) {
                 iterator.remove();
                 continue;
             }
+            // Remember the previous state, in case the asteroid has to wait for its landing area.
             var previousX = asteroid.currentPosition.x;
             var previousY = asteroid.currentPosition.y;
             var previousVx = asteroid.velocity.x;
             var previousVy = asteroid.velocity.y;
+
             var speed = asteroid.velocity.length();
             var distance = AsteroidMotion.distanceFactor(speed, seconds);
+
             // Retain sub-float movement at large map coordinates, especially as the asteroid slows down.
             var dx = asteroid.velocity.x * distance + asteroid.driftRemainderX;
             var dy = asteroid.velocity.y * distance + asteroid.driftRemainderY;
             asteroid.currentPosition.add((float) dx, (float) dy);
             asteroid.driftRemainderX = dx - (asteroid.currentPosition.x - previousX);
             asteroid.driftRemainderY = dy - (asteroid.currentPosition.y - previousY);
+
             var drag = AsteroidMotion.velocityFactor(speed, seconds);
             asteroid.velocity.mul((float) drag);
+
             if (SpaceObjects.earthAltitude(asteroid.currentPosition.x, asteroid.currentPosition.y) > 0) continue;
-            var action = asteroid.landing == null ? FlightPlanAction.create(ActionType.NAVIGATE_TO) : asteroid.landing;
+
+            // It hit Earth. Without a landing target, the side it hit decides where it comes down.
+            var action = asteroid.landing != null ? asteroid.landing
+                    : AsteroidImpactRules.landingAt(asteroid.currentPosition.x - SpaceObjects.EARTH_X, asteroid.currentPosition.y);
             var pos = new BlockPos(action.landingX() + action.landingOffsetX(), 0, action.landingZ() + action.landingOffsetZ());
+
+            // Hold it above the surface until the landing area is loaded.
             if (!level.hasChunkAt(pos)) {
                 asteroid.currentPosition.set(previousX, previousY);
                 asteroid.velocity.set(previousVx, previousVy);
@@ -278,6 +334,7 @@ public class SpaceSimulation {
                 asteroid.driftRemainderY = 0;
                 continue;
             }
+
             var impact = AsteroidImpactRules.predictArrival(0, toData(EARTH), asteroid.velocity.length(), toData(asteroid), action);
             AsteroidDeliveries.get(level).enqueue(level, impact, true, null);
             iterator.remove();
@@ -292,9 +349,13 @@ public class SpaceSimulation {
                 ? Optional.of(toData(asteroid)) : Optional.empty();
     }
 
+    /**
+     * Keeps a carried asteroid at the position of its craft.
+     */
     public void moveAttached(UUID id, double x, double y, double vx, double vy, UUID tug) {
 
         if (!(nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid)) return;
+
         asteroid.currentPosition.set((float) x, (float) y);
         asteroid.velocity.set((float) vx, (float) vy);
         asteroid.tugId = tug;
@@ -303,27 +364,49 @@ public class SpaceSimulation {
         activeAsteroids.add(asteroid);
     }
 
+    /**
+     * Lets go of a carried asteroid. The landing settings decide where it comes down if it reaches Earth.
+     */
     public void releaseAsteroid(UUID id, double x, double y, double vx, double vy, FlightPlanAction landing) {
 
         moveAttached(id, x, y, vx, vy, FlightPlanAction.NO_TARGET);
         if (nonCelestialObjects.get(id) instanceof SpaceObjects.Asteroid asteroid) asteroid.landing = landing;
     }
 
+    /**
+     * Splits fragments off an asteroid or resource body, and returns the debris field containing them.
+     */
     public UUID applyAsteroidImpact(UUID targetId, AsteroidImpactRules.ImpactPrediction impact) {
 
         var target = truth().stream().filter(object -> object.id().equals(targetId)).findFirst().orElse(null);
         if (target == null || target.strange() || impact.fragments().isEmpty()) return null;
+
         var infinite = target.type() == SpaceObjects.ObjectType.RESOURCE_BODY;
         if (!infinite && target.type() != SpaceObjects.ObjectType.ASTEROID) return null;
+
+        // Resource bodies never run out, only asteroids can be destroyed.
         var destroyed = !infinite && impact.remainingTargetMass() <= 0;
         if (destroyed) earthKnowledge.forget(targetId);
+
         var targetPosition = new Vector2f(target.x(), target.y());
         var targetName = target.name().isBlank() ? "Unnamed asteroid" : target.name();
-        // The old region was already surveyed to reveal this target. Replace it with the new debris field.
-        nonCelestialObjects.values().removeIf(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION
-                && SurveyRules.contains(toData(object), targetPosition.x, targetPosition.y));
-        float debrisRadius = 8_000;
-        var largest = impact.fragments().stream().mapToDouble(fragment -> Math.max(fragment.radius(), AsteroidShape.size(fragment.materials()).radius())).max().orElse(0);
+        // Natural regions stay. Impacts within an earlier debris field extend it, so its unscanned fragments remain reachable.
+        var debris = nonCelestialObjects.values().stream()
+                .filter(object -> object.type == SpaceObjects.ObjectType.SURVEY_REGION && object.sourceField == null
+                        && SurveyRules.contains(toData(object), targetPosition.x, targetPosition.y))
+                .min(Comparator.<SpaceObjects.SimulatedObject>comparingDouble(object -> object.radius).thenComparing(object -> object.id))
+                .orElseGet(() -> {
+                    var created = new SpaceObjects.SimulatedObject(UUID.randomUUID(), SpaceObjects.ObjectType.SURVEY_REGION);
+                    created.currentPosition = new Vector2f(targetPosition);
+                    created.radius = 8_000;
+                    created.currentState = SpaceObjects.DetectionState.PRECISE;
+                    return created;
+                });
+
+        // Spread the fragments in a ring around the target, wide enough to keep them apart from it and each other.
+        var largest = impact.fragments().stream()
+                .mapToDouble(fragment -> Math.max(fragment.radius(), AsteroidShape.size(fragment.materials()).radius()))
+                .max().orElse(0);
         var clearance = Math.max(SpaceBalance.ASTEROID_FRAGMENT_MIN_SEPARATION,
                 largest * 2 * SpaceBalance.ASTEROID_FRAGMENT_RADIUS_SPACING);
         // Resource bodies use planet models; their parent radius does not receive asteroid-icon enlargement.
@@ -332,51 +415,61 @@ public class SpaceSimulation {
                         + largest * SpaceBalance.ASTEROID_FRAGMENT_RADIUS_SPACING);
         if (impact.fragments().size() > 1)
             offset = Math.max(offset, clearance / (2 * Math.sin(Math.PI / impact.fragments().size())));
+
         var names = nonCelestialObjects.values().stream().map(object -> object.name).collect(Collectors.toSet());
         for (int index = 0; index < impact.fragments().size(); index++) {
             var fragment = impact.fragments().get(index);
             var child = new SpaceObjects.Asteroid();
             var angle = index * Math.PI * 2 / impact.fragments().size();
+
             var childRadius = Math.max(fragment.radius(), AsteroidShape.size(fragment.materials()).radius());
+
+            // Push the fragment outwards until no other asteroid is in the way.
             var childOffset = offset;
             while (true) {
-                child.currentPosition = new Vector2f(targetPosition).add((float) (Math.cos(angle) * childOffset), (float) (Math.sin(angle) * childOffset));
+                child.currentPosition = new Vector2f(targetPosition)
+                        .add((float) (Math.cos(angle) * childOffset), (float) (Math.sin(angle) * childOffset));
                 var blocking = nonCelestialObjects.values().stream().filter(object -> object instanceof SpaceObjects.Asteroid)
                         .filter(object -> child.currentPosition.distance(object.currentPosition) < fragmentClearance(childRadius, object.radius) - 1)
                         .findFirst().orElse(null);
                 if (blocking == null) break;
                 childOffset += fragmentClearance(childRadius, blocking.radius);
             }
+
             child.weight = fragment.mass();
             child.radius = fragment.radius();
             child.materials = fragment.materials();
             child.surfaceGravity = target.surfaceGravity() * child.radius / target.radius();
+
+            // Count up until the name is unique.
             var number = index + 1;
             child.name = fragmentName(targetName, destroyed, number);
             while (names.contains(child.name)) child.name = fragmentName(targetName, destroyed, ++number);
             names.add(child.name);
-            debrisRadius = (float) Math.max(debrisRadius, childOffset + childRadius * 1.5f);
+
+            debris.radius = Math.max(debris.radius, debris.currentPosition.distance(child.currentPosition) + childRadius * 1.5f);
             addObject(child);
         }
+
         if (destroyed) {
             activeAsteroids.remove(nonCelestialObjects.remove(targetId));
+            // The asteroid survived, so remove what was broken off.
         } else if (nonCelestialObjects.get(targetId) instanceof SpaceObjects.Asteroid asteroid) {
             double fraction = impact.remainingTargetMass() / asteroid.weight;
             asteroid.weight = impact.remainingTargetMass();
             asteroid.surfaceGravity *= (float) Math.cbrt(fraction);
+
             asteroid.materials = asteroid.materials.stream().map(material -> {
                 var removed = impact.fragments().stream().flatMap(fragment -> fragment.materials().stream())
                         .filter(part -> part.block().equals(material.block()))
                         .mapToInt(SpaceObjects.AsteroidMaterial::amount).sum();
                 return new SpaceObjects.AsteroidMaterial(material.block(), material.amount() - removed);
             }).filter(material -> material.amount() > 0).toList();
+
             asteroid.radius = AsteroidShape.size(asteroid.materials).radius();
         }
-        var debris = new SpaceObjects.SimulatedObject(UUID.randomUUID(), SpaceObjects.ObjectType.SURVEY_REGION);
-        debris.currentPosition = targetPosition;
-        debris.radius = debrisRadius;
+
         debris.name = destroyed ? "Debris field of destroyed " + targetName : "Impact debris near " + targetName;
-        debris.currentState = SpaceObjects.DetectionState.PRECISE;
         addObject(debris);
         return debris.id;
     }
@@ -394,11 +487,15 @@ public class SpaceSimulation {
         }
     }
 
+    /**
+     * Stores a plan for an assembler or launch ramp. Returns whether it changed.
+     */
     public boolean updateFlightPlan(GlobalPos assemblerPosition, FlightPlan plan, ActiveRocketData rocket) {
 
         if (plan.branches().size() > RocketFlightPlanRules.MAX_BRANCHES
                 || plan.branches().stream().mapToInt(b -> b.actions().size()).sum() > RocketFlightPlanRules.MAX_ACTIONS * 2)
             return false;
+
         var validated = RocketFlightPlanRules.inspect(plan, rocket, createObjectData(), true, null).plan();
         return !validated.equals(flightPlans.put(assemblerPosition, validated));
     }
@@ -415,6 +512,7 @@ public class SpaceSimulation {
         LOW_FUEL(10);
 
         public static final Codec<ActionAddonType> CODEC = StringRepresentable.fromEnum(ActionAddonType::values);
+
         private final int defaultValue;
 
         ActionAddonType(int defaultValue) {
@@ -503,6 +601,7 @@ public class SpaceSimulation {
         SOLAR(250_000);
 
         public static final Codec<OrbitBand> CODEC = StringRepresentable.fromEnum(OrbitBand::values);
+
         private final double altitude;
 
         OrbitBand(double altitude) {
@@ -642,7 +741,13 @@ public class SpaceSimulation {
 
     public record FlightPlannerSnapshot(UUID simulationId, UUID rocketId,
                                         List<SpaceObjectData> objects, FlightPlan plan, List<DockingTarget> stations,
-                                        List<OrbitSlot> occupiedSlots) {
+                                        List<OrbitSlot> occupiedSlots, double coverageAltitude) {
+
+        public FlightPlannerSnapshot(UUID simulationId, UUID rocketId, List<SpaceObjectData> objects, FlightPlan plan,
+                                     List<DockingTarget> stations, List<OrbitSlot> occupiedSlots) {
+
+            this(simulationId, rocketId, objects, plan, stations, occupiedSlots, RocketFlightPlanRules.UNLIMITED_COVERAGE);
+        }
 
         public FlightPlannerSnapshot(UUID simulationId, UUID rocketId, List<SpaceObjectData> objects, FlightPlan plan) {
 
@@ -664,12 +769,17 @@ public class SpaceSimulation {
 
         public FlightPlannerSnapshot withStations(List<DockingTarget> stations) {
 
-            return new FlightPlannerSnapshot(simulationId, rocketId, objects, plan, stations, occupiedSlots);
+            return new FlightPlannerSnapshot(simulationId, rocketId, objects, plan, stations, occupiedSlots, coverageAltitude);
         }
 
         public FlightPlannerSnapshot withOrbitSlots(List<OrbitSlot> occupiedSlots) {
 
-            return new FlightPlannerSnapshot(simulationId, rocketId, objects, plan, stations, occupiedSlots);
+            return new FlightPlannerSnapshot(simulationId, rocketId, objects, plan, stations, occupiedSlots, coverageAltitude);
+        }
+
+        public FlightPlannerSnapshot withCoverage(double coverageAltitude) {
+
+            return new FlightPlannerSnapshot(simulationId, rocketId, objects, plan, stations, occupiedSlots, coverageAltitude);
         }
 
         public FlightPlan resolvedPlan(FlightPlan draft) {
@@ -722,9 +832,11 @@ public class SpaceSimulation {
 
             var index = displayOrder(rocket).indexOf(ref);
             if (index >= 0) return "S" + (index + 1);
+
             // Segments of carried cube-sats are numbered within their cube.
             var payload = RocketPayloads.owner(rocket, ref);
             if (payload == null) return "?";
+
             var cube = payload.getValue();
             var cubeIndex = displayOrder(RocketPayloads.unfold(payload.getKey(), cube)).indexOf(ref);
             return (cube.name().isBlank() ? "Cube" : cube.name()) + " S" + (cubeIndex + 1);
@@ -894,6 +1006,7 @@ public class SpaceSimulation {
 
         public static final UUID NO_TARGET = new UUID(0, 0);
         public static final UUID CLOSEST_ASTEROID = UUID.fromString("d1a720f4-a3b4-4b51-8bde-5f01421bf631");
+
         public static final Codec<FlightPlanAction> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 UUIDUtil.STRING_CODEC.fieldOf("id").forGetter(FlightPlanAction::id),
                 ActionType.CODEC.fieldOf("type").forGetter(FlightPlanAction::type),
@@ -1043,6 +1156,7 @@ public class SpaceSimulation {
     public record ServiceSettings(int timeoutTicks, int slot, boolean mainOccupant) {
 
         public static final ServiceSettings DEFAULT = new ServiceSettings(0, -1);
+
         public static final Codec<ServiceSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.fieldOf("timeout").forGetter(ServiceSettings::timeoutTicks),
                 Codec.INT.fieldOf("slot").forGetter(ServiceSettings::slot),

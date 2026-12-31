@@ -61,10 +61,13 @@ public final class RocketFlightPathState {
         public final Map<UUID, Craft> stationCraft = new HashMap<>();
         public final Map<UUID, Set<RocketServiceSettings.HardwareRef>> claimedPorts = new HashMap<>();
         public final List<RocketFlightPathCalculator.ProcessingEstimate> processingEstimates = new ArrayList<>();
+
         final Map<UUID, SpaceSimulation.FlightPlanBranch> branchesByParent;
         final Map<SpaceSimulation.SegmentRef, SpaceSimulation.SegmentConfiguration> configurations;
+
         // Last configured stage stops empty-stage skipping from running forever.
         final int stageCount;
+
         // Results collected while branches split and finish.
         final Map<UUID, CraftPath> paths = new LinkedHashMap<>();
         final List<BoosterEvent> boosterEvents = new ArrayList<>();
@@ -74,6 +77,7 @@ public final class RocketFlightPathState {
         final List<ExplosionPrediction> explosions = new ArrayList<>();
         final List<RocketFlightPathCalculator.ScanEstimate> scanEstimates = new ArrayList<>();
         final List<RocketFlightPathCalculator.StationKeepingEstimate> stationKeepingEstimates = new ArrayList<>();
+
         public Collection<RecipeHolder<VacuumRecipe>> recipes = List.of();
         // Searching for advice costs several extra solves, so bulk feasibility checks skip it.
         boolean explainFailures = true;
@@ -101,10 +105,13 @@ public final class RocketFlightPathState {
      */
     public static final class Segment {
 
+        // Structure at launch, and the resources and layout changes since then.
         public final StaticRocketSegment structure;
         public final DynamicRocketSegment physical;
         public final double initialRF;
         public final double initialFuelTicks;
+
+        // Derived from the current layout.
         public RocketHardware hardware;
         public double dryMass;
         public double payloadEnergy;
@@ -157,10 +164,14 @@ public final class RocketFlightPathState {
             return currentStructure;
         }
 
+        /**
+         * Recalculates everything depending on the blocks of this segment.
+         */
         public void refreshLayout() {
 
             var current = RocketLayout.current(structure, physical);
             currentStructure = current;
+
             hardware = RocketHardware.of(current);
             chemicalThrust = hardware.chemicalThrust();
             ionThrust = hardware.ionThrust();
@@ -199,11 +210,15 @@ public final class RocketFlightPathState {
             return physical.rf();
         }
 
+        /**
+         * Seconds until the first of the available resources runs out.
+         */
         double seconds() {
 
             var chemical = chemicalSeconds();
             var ion = ionSeconds();
             var exotic = exoticSeconds();
+
             return Math.min(exotic > BURN_TOLERANCE ? exotic : Double.POSITIVE_INFINITY,
                     Math.min(chemical > BURN_TOLERANCE ? chemical : Double.POSITIVE_INFINITY,
                             ion > BURN_TOLERANCE ? ion : Double.POSITIVE_INFINITY));
@@ -251,40 +266,53 @@ public final class RocketFlightPathState {
         public final Map<SpaceSimulation.SegmentRef, Segment> segments;
         public final Set<SpaceSimulation.SegmentRef> occupiedPortSegments = new HashSet<>();
         final Map<SpaceSimulation.SegmentRef, Set<SpaceSimulation.SegmentRef>> connections;
+
         // Only this branch's visual history and card outcomes.
         final List<PathSample> samples = new ArrayList<>();
         final List<ActionMoment> actionMoments = new ArrayList<>();
+
         public UUID craftId;
         public UUID dockedHost = SpaceSimulation.FlightPlanAction.NO_TARGET;
         public RocketServiceSettings.HardwareRef dockedHostPort = RocketServiceSettings.HardwareRef.NONE;
+
         // Shared-plane position, clock, and velocity carried between cards.
         public double x;
         public double y;
         public double time;
         public double velocityX;
         public double velocityY;
+
         // Latest successful destination validates later asteroid connections.
         public UUID currentTarget = SpaceSimulation.FlightPlanAction.NO_TARGET;
         public SpaceSimulation.OrbitBand currentOrbit = SpaceSimulation.OrbitBand.LOW;
+
         // Failure reason shown when a card cannot complete.
         public TerminalState blockedState = TerminalState.PLAN_BLOCKED;
+
         // Branch currently writing this state.
         UUID branchId;
+
         double dockedVisitorMass;
         double headingX;
         double headingY;
+
         // One-based stage selects which configured engines may fire.
         int currentStage = 1;
-        // Terminal cards and unsafe arrivals stop this branch.
         boolean atmosphere;
+
+        // Terminal cards and unsafe arrivals stop this branch.
         boolean maintainingPosition;
         boolean exploded;
         boolean destroyed;
+
         // Attached asteroid and its anchor segment, if this craft carries one.
         SpaceSimulation.SpaceObjectData attachedAsteroid;
         SpaceSimulation.SegmentRef asteroidAnchor;
+
         // Landing settings stay with a released asteroid for its impact prediction.
         SpaceSimulation.FlightPlanAction lastEarthSurfaceAction;
+
+        // Why the latest navigation card had no solution.
         NavigationFailure navigationFailure;
 
         Craft(Map<SpaceSimulation.SegmentRef, Segment> segments,
@@ -347,6 +375,7 @@ public final class RocketFlightPathState {
 
             var accelerationX = burning ? directionX * acceleration : 0;
             var accelerationY = burning ? directionY * acceleration : 0;
+
             x += velocityX * seconds + accelerationX * seconds * seconds * 0.5;
             y += velocityY * seconds + accelerationY * seconds * seconds * 0.5;
             velocityX += accelerationX * seconds;
@@ -363,18 +392,24 @@ public final class RocketFlightPathState {
             }
         }
 
+        /**
+         * Whether all boosters ending in this stage are empty. If none ends here, all active boosters have to be empty.
+         */
         boolean stageFinished(Context context) {
 
             var anyBooster = false;
             var anyEnding = false;
             var allEmpty = true;
             var endingEmpty = true;
+
             for (var entry : segments.entrySet()) {
                 var configuration = context.configuration(entry.getKey());
                 if (!configuration.booster() || !configuration.usesEnginesDuring(currentStage)) continue;
+
                 anyBooster = true;
                 var empty = entry.getValue().thrust(false) == 0;
                 allEmpty &= empty;
+
                 if (configuration.lastEngineStage() == currentStage) {
                     anyEnding = true;
                     endingEmpty &= empty;
@@ -383,12 +418,17 @@ public final class RocketFlightPathState {
             return anyEnding ? endingEmpty : anyBooster && allEmpty;
         }
 
+        /**
+         * Detaches used up boosters and moves on to the next stage. Returns whether anything changed.
+         */
         boolean finishStage(Context context, Consumer<SpaceSimulation.SegmentRef> detach) {
 
             var canAdvance = currentStage < context.stageCount;
             if (!stageFinished(context) && !(canAdvance && activeSegments(context).isEmpty())) return false;
+
             var boosters = boostersEndingCurrentStage(context);
             boosters.forEach(detach);
+
             if (canAdvance) currentStage++;
             return canAdvance || !boosters.isEmpty();
         }
@@ -417,25 +457,32 @@ public final class RocketFlightPathState {
             // Vacuum rating and a geometry estimate; navigation budgets resources in EventTransfer.
             var copy = copyForFlight();
             copy.atmosphere = false;
+
             var intervals = new ArrayList<RocketBurnProfile.Interval>();
             while (true) {
                 while (copy.finishStage(context, copy::removeSegment)) {
                 }
+
                 var active = copy.activeSegments(context);
                 if (active.isEmpty()) break;
                 var rate = copy.deltaVPerSecond(active);
                 var seconds = active.stream().map(copy.segments::get).mapToDouble(Segment::seconds).min().orElse(0);
                 if (rate <= 0 || seconds <= 0) break;
+
                 copy.consumeBurnTime(active, seconds);
                 intervals.add(new RocketBurnProfile.Interval(rate, seconds));
             }
             return new RocketBurnProfile(intervals);
         }
 
+        /**
+         * Removes a segment along with its connections and the asteroid it holds.
+         */
         void removeSegment(SpaceSimulation.SegmentRef ref) {
 
             segments.remove(ref);
             if (ref.equals(asteroidAnchor)) clearAsteroidAttachment();
+
             for (var neighbour : connections.getOrDefault(ref, Set.of())) {
                 var neighbourConnections = connections.get(neighbour);
                 if (neighbourConnections != null) neighbourConnections.remove(ref);
@@ -443,10 +490,14 @@ public final class RocketFlightPathState {
             connections.remove(ref);
         }
 
+        /**
+         * All segments still connected to this one, including itself.
+         */
         Set<SpaceSimulation.SegmentRef> connectedComponent(SpaceSimulation.SegmentRef start) {
 
             var result = new LinkedHashSet<SpaceSimulation.SegmentRef>();
             var open = new ArrayList<SpaceSimulation.SegmentRef>();
+
             open.add(start);
             while (!open.isEmpty()) {
                 var current = open.removeLast();
@@ -454,6 +505,7 @@ public final class RocketFlightPathState {
                 connections.getOrDefault(current, Set.of()).stream().filter(neighbour -> !result.contains(neighbour))
                         .forEach(open::add);
             }
+
             return result;
         }
 
@@ -467,18 +519,24 @@ public final class RocketFlightPathState {
             return copyFor(segments.keySet(), true);
         }
 
+        /**
+         * @param resourcesOnly skip the connections and layout, which stay the same during a transfer
+         */
         private Craft copyFor(Set<SpaceSimulation.SegmentRef> component, boolean resourcesOnly) {
 
             var copiedSegments = new LinkedHashMap<SpaceSimulation.SegmentRef, Segment>();
             var copiedConnections = new HashMap<SpaceSimulation.SegmentRef, Set<SpaceSimulation.SegmentRef>>();
             for (var ref : component) {
                 copiedSegments.put(ref, new Segment(segments.get(ref), resourcesOnly));
+
                 if (resourcesOnly) continue;
+
                 var neighbours = new LinkedHashSet<>(connections.getOrDefault(ref, Set.of()));
                 neighbours.retainAll(component);
                 copiedConnections.put(ref, neighbours);
             }
             var copy = new Craft(copiedSegments, copiedConnections, x, y, time);
+
             copy.craftId = craftId;
             copy.dockedHost = dockedHost;
             copy.dockedHostPort = dockedHostPort;
@@ -492,6 +550,7 @@ public final class RocketFlightPathState {
             copy.currentStage = currentStage;
             copy.currentTarget = currentTarget;
             copy.currentOrbit = currentOrbit;
+
             if (asteroidAnchor != null && component.contains(asteroidAnchor)) {
                 copy.attachedAsteroid = attachedAsteroid;
                 copy.asteroidAnchor = asteroidAnchor;

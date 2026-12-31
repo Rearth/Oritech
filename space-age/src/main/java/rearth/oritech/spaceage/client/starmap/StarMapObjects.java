@@ -38,26 +38,37 @@ final class StarMapObjects {
     private static final double SURVEY_HIGHLIGHT_FADE_START = .001;
     private static final double SURVEY_HIGHLIGHT_FADE_END = .004;
     private static final int SURVEY_HIGHLIGHT_RGB = 0x64BCD6;
+
     // Reference rings adapt to their screen size so true orbit points remain on the visible ring.
     private static final int MIN_CIRCLE_SEGMENTS = 48;
     private static final int MAX_CIRCLE_SEGMENTS = 512;
+
     // Texture resolution is independent of the body's displayed world-space size.
     private static final int ICON_TEXTURE_SIZE = 128;
     private static final int PLANET_TEXTURE_PADDING = 16;
+
     // Each object keeps its 3D block widget so its familiar planet icon can be reused each frame.
     private final List<Entry> objects = new ArrayList<>();
+
+    // Soft patches of fog for survey regions.
     private final List<FogPatch> fogBridges = new ArrayList<>();
     private final List<FogPatch> surveyedRegions = new ArrayList<>();
+
+    // Towed asteroids are displayed next to the craft which carries them.
     private final Map<UUID, TuggedObject> tuggedObjects = new HashMap<>();
     private final Map<UUID, SpacecraftIcon.Pose> stationCraft = new HashMap<>();
+
+    // Craft already drawn by the fleet view.
     private Set<UUID> fleetMarkers = Set.of();
 
     private static void addCircle(List<StarMapLineRenderer.Line> lines, StarMapCamera camera, Viewport viewport,
                                   double centerX, double centerY, double radius, int color, float width) {
 
         if (!circleIntersects(viewport, camera, centerX, centerY, radius)) return;
+
         var segments = circleSegments(radius * camera.zoom());
         var previous = project(camera, viewport, centerX + radius, centerY);
+
         for (var index = 1; index <= segments; index++) {
             var angle = Math.PI * 2 * index / segments;
             var next = project(camera, viewport, centerX + Math.cos(angle) * radius, centerY + Math.sin(angle) * radius);
@@ -114,6 +125,7 @@ final class StarMapObjects {
     private static BlockState asteroidBlock(SpaceSimulation.SpaceObjectData object) {
 
         if (object.strange()) return SpaceAgeBlocks.STRANGE_ASTEROID.get().defaultBlockState();
+
         // Seed the shape by identity so telemetry refreshes and screen switches keep it stable.
         var random = new Random(object.id().getMostSignificantBits() ^ object.id().getLeastSignificantBits());
         var block = switch (random.nextInt(3)) {
@@ -121,6 +133,8 @@ final class StarMapObjects {
             case 1 -> SpaceAgeBlocks.ASTEROID_2.get();
             default -> SpaceAgeBlocks.ASTEROID_3.get();
         };
+
+        // Show the most common ore.
         var ore = Ore.IRON;
         var largestAmount = 0;
         for (var material : object.materials()) {
@@ -133,6 +147,7 @@ final class StarMapObjects {
                 }
             }
         }
+
         return block.defaultBlockState().setValue(AsteroidBlock.ORE, ore);
     }
 
@@ -208,39 +223,53 @@ final class StarMapObjects {
         objects.clear();
         surveyedRegions.clear();
         for (var object : snapshot.mapObjects()) {
+            // Surveyed regions only leave a faint highlight.
             if (object.type() == SpaceObjects.ObjectType.SURVEY_REGION
                     && object.detectionState() == SpaceObjects.DetectionState.SURVEYED) {
                 if (SurveyRules.beltSegment(object)) {
                     for (var point : SurveyRules.fogCenters(object))
                         surveyedRegions.add(new FogPatch(point.x(), point.y(), object.radius()));
-                } else surveyedRegions.add(new FogPatch(object.x(), object.y(), object.radius()));
+                } else {
+                    surveyedRegions.add(new FogPatch(object.x(), object.y(), object.radius()));
+                }
                 continue;
             }
+
+            // Hidden solar craft stay visible while a card targets them.
             if (!FleetViewPreferences.showSun() && object.type() == SpaceObjects.ObjectType.CRAFT
                     && snapshot.stations().stream().anyMatch(station -> station.id().equals(object.id())
                     && station.position().target().equals(SpaceSimulation.SUN_ID))
                     && snapshot.plan().branches().stream().flatMap(branch -> branch.actions().stream()).noneMatch(action -> action.targetId().equals(object.id())))
                 continue;
+
             var widget = new BlockWidget(0, 0, ICON_TEXTURE_SIZE, iconBlock(object));
             // Normalize the two-block celestial models to the same unit as asteroid models.
             if (isPlanet(object.type())) widget.withScale(.5f).withRenderPadding(PLANET_TEXTURE_PADDING);
             if (object.type() != SpaceObjects.ObjectType.EARTH && object.type() != SpaceObjects.ObjectType.SUN)
                 widget.withCachedRendering();
+
             objects.add(new Entry(object, widget, isPlanet(object.type()) ? PlanetSurfaceProjection.outline(widget) : List.of()));
         }
+
         connectFog();
     }
 
+    /**
+     * Fills the gaps between neighboring survey regions.
+     */
     private void connectFog() {
 
         fogBridges.clear();
-        var regions = objects.stream().map(Entry::data).filter(o -> o.type() == SpaceObjects.ObjectType.SURVEY_REGION && !SurveyRules.beltSegment(o)).toList();
+        var regions = objects.stream().map(Entry::data)
+                .filter(o -> o.type() == SpaceObjects.ObjectType.SURVEY_REGION && !SurveyRules.beltSegment(o)).toList();
+
         for (int a = 0; a < regions.size(); a++)
             for (int b = a + 1; b < regions.size(); b++) {
                 var first = regions.get(a);
                 var second = regions.get(b);
                 if (Math.hypot(first.x() - second.x(), first.y() - second.y()) > (first.radius() + second.radius()) * 1.15)
                     continue;
+
                 for (int part = 1; part <= 4; part++) {
                     var t = part / 5.0;
                     fogBridges.add(new FogPatch(first.x() + (second.x() - first.x()) * t,
@@ -257,6 +286,8 @@ final class StarMapObjects {
     void renderSurfaceDiscs(GuiGraphicsExtractor graphics, StarMapCamera camera, Viewport viewport) {
 
         var discs = new ArrayList<StarMapObjectRenderer.Disc>();
+
+        // The highlight of surveyed regions fades out when zooming in.
         var highlight = Math.clamp((SURVEY_HIGHLIGHT_FADE_END - camera.zoom())
                 / (SURVEY_HIGHLIGHT_FADE_END - SURVEY_HIGHLIGHT_FADE_START), 0, 1);
         var highlightAlpha = (int) Math.round(78 * highlight);
@@ -268,6 +299,7 @@ final class StarMapObjects {
                 discs.add(new StarMapObjectRenderer.Disc(center.x(), center.y(), radius, radiusY,
                         (highlightAlpha << 24) | SURVEY_HIGHLIGHT_RGB, SURVEY_HIGHLIGHT_RGB, circleSegments(radius)));
         }
+
         for (var patch : fogBridges) {
             var center = project(camera, viewport, patch.x(), patch.y());
             var radius = patch.radius() * camera.zoom();
@@ -276,8 +308,10 @@ final class StarMapObjects {
                         0x507F858D, 0x007F858D, circleSegments(radius)));
             }
         }
+
         for (var object : objects) {
             if (isPlanet(object.data.type())) continue;
+
             if (SurveyRules.beltSegment(object.data)) {
                 var radius = object.data.radius() * camera.zoom();
                 if (radius < 2) continue;
@@ -289,17 +323,20 @@ final class StarMapObjects {
                 }
                 continue;
             }
+
             if (surfaceDiscRadius(object.data) * camera.zoom() < 2) continue;
             var center = project(camera, viewport, x(object), y(object));
             var color = object.data.type() == SpaceObjects.ObjectType.ASTEROID ? 0x306F7379 : 0x6693D7C8;
             var radiusX = surfaceDiscRadius(object.data) * camera.zoom();
             var radiusY = radiusX * StarMapCamera.PLANE_TILT;
             if (!intersects(viewport, center.x(), center.y(), radiusX, radiusY)) continue;
+
             if (object.data.type() == SpaceObjects.ObjectType.SURVEY_REGION) {
                 // Stable overlapping, feathered puffs merge into a continuous belt at system scale.
                 var random = new Random(object.data.id().getLeastSignificantBits());
                 discs.add(new StarMapObjectRenderer.Disc(center.x(), center.y(), radiusX, radiusY,
                         0x657F858D, 0x007F858D, circleSegments(radiusX)));
+
                 for (int puff = 0; puff < 9; puff++) {
                     var angle = random.nextDouble() * Math.PI * 2;
                     var offset = 0.25 + random.nextDouble() * 0.35;
@@ -308,9 +345,12 @@ final class StarMapObjects {
                             center.y() + Math.sin(angle) * radiusY * offset, radiusX * size, radiusY * size,
                             0x387F858D, 0x007F858D, circleSegments(radiusX * size)));
                 }
-            } else discs.add(new StarMapObjectRenderer.Disc(center.x(), center.y(), radiusX, radiusY, color,
-                    circleSegments(radiusX)));
+            } else {
+                discs.add(new StarMapObjectRenderer.Disc(center.x(), center.y(), radiusX, radiusY, color,
+                        circleSegments(radiusX)));
+            }
         }
+
         StarMapObjectRenderer.submit(graphics, discs, viewport);
     }
 
@@ -326,23 +366,27 @@ final class StarMapObjects {
                            RocketStarMapWidget.NavigationSelection selectedTarget, Set<UUID> visibleIcons) {
 
         var sun = byId(SpaceSimulation.SUN_ID);
+        // Paths of the planets around the sun.
         if (sun != null) for (var object : objects) {
             if (object.data.type() == SpaceObjects.ObjectType.EARTH || object.data.type() == SpaceObjects.ObjectType.MARS) {
                 addCircle(lines, camera, viewport, sun.data.x(), sun.data.y(),
                         Math.hypot(object.data.x() - sun.data.x(), object.data.y() - sun.data.y()), 0x553C5368, 0.55f);
             }
         }
+
         for (var object : objects) {
             if (tuggedObjects.containsKey(object.data.id())) continue;
             if (!visibleIcons.contains(object.data.id()) && object.data.type() != SpaceObjects.ObjectType.SURVEY_REGION)
                 continue;
             if (isPlanet(object.data.type())) continue;
+
             var objectX = x(object);
             var objectY = y(object);
             if (object.data.radius() * camera.zoom() >= 2) {
                 var selected = selectedTarget != null && selectedTarget.objectId().equals(object.data.id())
                         && selectedTarget.orbit() == SpaceSimulation.OrbitBand.SURFACE;
                 if (object.data.type() == SpaceObjects.ObjectType.SURVEY_REGION && !selected) continue;
+
                 if (SurveyRules.beltSegment(object.data)) {
                     var outline = SurveyRules.outline(object.data);
                     for (var i = 0; i < outline.size(); i++) {
@@ -352,10 +396,13 @@ final class StarMapObjects {
                         var to = project(camera, viewport, b.x(), b.y());
                         lines.add(new StarMapLineRenderer.Line(from.x(), from.y(), to.x(), to.y(), 0xDDF6C65B, 1.25f));
                     }
-                } else addCircle(lines, camera, viewport, objectX, objectY, SurveyRules.navigationRadius(object.data),
-                        selected ? 0xDDF6C65B : 0x997C93A6, selected ? 1.25f : 0.8f);
+                } else {
+                    addCircle(lines, camera, viewport, objectX, objectY, SurveyRules.navigationRadius(object.data),
+                            selected ? 0xDDF6C65B : 0x997C93A6, selected ? 1.25f : 0.8f);
+                }
             }
         }
+
         // An offscreen body can still have an orbit crossing the viewport.
         for (var object : objects) {
             if (tuggedObjects.containsKey(object.data.id())) continue;
@@ -383,9 +430,11 @@ final class StarMapObjects {
         for (var object : objects) {
             if (!tuggedObjects.containsKey(object.data.id())) continue;
             var selected = selectedTarget != null && selectedTarget.objectId().equals(object.data.id());
+
             if (visibleIcons.contains(object.data.id()) && object.data.radius() * camera.zoom() >= 2)
                 addCircle(lines, camera, viewport, x(object), y(object), SurveyRules.navigationRadius(object.data),
                         selected ? 0xDDF6C65B : 0x997C93A6, selected ? 1.25f : .8f);
+
             addOrbits(lines, camera, viewport, object, selectedTarget);
         }
     }
@@ -399,6 +448,7 @@ final class StarMapObjects {
             if (type != SpaceObjects.ObjectType.ASTEROID && type != SpaceObjects.ObjectType.CRAFT) continue;
             if (object.data.strange()) continue;
             if (fleetMarkers.contains(object.data.id())) continue;
+
             var position = project(camera, viewport, x(object), y(object));
             if (!intersects(viewport, position.x(), position.y(), 27, 27)) continue;
             icons.add(new Icon(object.data.id(), type, position.x(), position.y(),
@@ -414,21 +464,25 @@ final class StarMapObjects {
         for (var object : objects) {
             if (hiddenIcons.contains(object.data.id()) || object.data.type() == SpaceObjects.ObjectType.SURVEY_REGION)
                 continue;
+
             var position = project(camera, viewport, x(object), y(object));
             if (object.data.type() == SpaceObjects.ObjectType.CRAFT || object.data.type() == SpaceObjects.ObjectType.WAYPOINT) {
                 if (!fleetMarkers.contains(object.data.id()) && intersects(viewport, position.x(), position.y(), 8, 8))
                     visible.add(object.data.id());
                 continue;
             }
+
             var size = iconSize(object, camera);
             var radius = size / 2d;
             var renderRadius = radius + (isPlanet(object.data.type()) ? size * PLANET_TEXTURE_PADDING / ICON_TEXTURE_SIZE : 0);
             if (!intersects(viewport, position.x(), position.y(), renderRadius + 2, renderRadius + 2)) continue;
+
             // Match the PIP deduplication used when submitting block previews.
             var icon = new IconKey((float) (position.x() - radius), (float) (position.y() - radius),
                     size, object.widget.getState());
             if (drawnIcons.add(icon)) visible.add(object.data.id());
         }
+
         return Set.copyOf(visible);
     }
 
@@ -439,6 +493,7 @@ final class StarMapObjects {
         Entry hovered = null;
         for (var object : objects) {
             var position = project(camera, viewport, x(object), y(object));
+
             if (object.data.type() == SpaceObjects.ObjectType.CRAFT || object.data.type() == SpaceObjects.ObjectType.WAYPOINT) {
                 // Fleet markers already draw these craft; standalone docking targets use the same icon.
                 if (!intersects(viewport, position.x(), position.y(), 8, 8)) continue;
@@ -454,14 +509,17 @@ final class StarMapObjects {
                         if (craft != null)
                             SpacecraftIcon.draw(graphics, position.x(), position.y(), craft, StarMapCamera.PLANE_TILT);
                     }
+
                     if (camera.zoom() >= CRAFT_NAME_ZOOM)
                         graphics.text(Minecraft.getInstance().font, RocketStarMapWidget.objectName(object.data),
                                 (int) Math.round(position.x() + 11), (int) Math.round(position.y() - 4), 0xFF9FB2C4, false);
                 }
+
                 if (pointerInViewport && Math.abs(mouseX - position.x()) <= 8 && Math.abs(mouseY - position.y()) <= 8)
                     hovered = object;
                 continue;
             }
+
             if (object.data.type() == SpaceObjects.ObjectType.SURVEY_REGION) {
                 if (SurveyRules.beltSegment(object.data)) {
                     var world = camera.unproject(mouseX, mouseY, viewport.x(), viewport.y(), viewport.width(), viewport.height());
@@ -469,17 +527,20 @@ final class StarMapObjects {
                         hovered = object;
                     continue;
                 }
+
                 var radiusX = Math.max(5, object.data.radius() * camera.zoom());
                 var dx = (mouseX - position.x()) / radiusX;
                 var dy = (mouseY - position.y()) / (radiusX * StarMapCamera.PLANE_TILT);
                 if (pointerInViewport && dx * dx + dy * dy <= 1 && hovered == null) hovered = object;
                 continue;
             }
+
             var size = iconSize(object, camera);
             var radius = size / 2d;
             // PIP block previews are expensive, so never submit one when it is fully clipped away.
             var renderRadius = radius + (isPlanet(object.data.type()) ? size * PLANET_TEXTURE_PADDING / ICON_TEXTURE_SIZE : 0);
             if (!intersects(viewport, position.x(), position.y(), renderRadius + 2, renderRadius + 2)) continue;
+
             if (visibleIcons.contains(object.data.id())) {
                 graphics.pose().pushMatrix();
                 graphics.pose().translate((float) (position.x() - radius), (float) (position.y() - radius));
@@ -488,15 +549,18 @@ final class StarMapObjects {
                 object.widget.render(graphics, mouseX, mouseY, delta);
                 graphics.pose().popMatrix();
             }
+
             if (pointerInViewport && (isPlanet(object.data.type())
                     ? PlanetSurfaceProjection.contains(object.outline,
                     new RocketMapPaths.Point((mouseX - position.x()) / size, (mouseY - position.y()) / size))
                     : Math.abs(mouseX - position.x()) <= radius && Math.abs(mouseY - position.y()) <= radius))
                 hovered = object;
+
             if (object.data.type() != SpaceObjects.ObjectType.ASTEROID) {
                 graphics.text(Minecraft.getInstance().font, RocketStarMapWidget.objectName(object.data),
                         (int) Math.round(position.x() + size / 2d + 3), (int) Math.round(position.y() - 4), 0xFF9FB2C4, false);
             }
+
             if (selectedTarget != null && selectedTarget.objectId().equals(object.data.id())
                     && selectedTarget.orbit() == SpaceSimulation.OrbitBand.SURFACE) {
                 if (isPlanet(object.data.type())) {
@@ -523,15 +587,18 @@ final class StarMapObjects {
         var world = camera.unproject(mouseX, mouseY, viewport.x(), viewport.y(), viewport.width(), viewport.height());
         var closestDistance = 5d;
         RocketStarMapWidget.NavigationSelection closest = null;
+
         for (var object : objects) {
             var offsetX = world.x() - x(object);
             var offsetY = world.y() - y(object);
             var angle = Math.atan2(offsetY, offsetX);
+
             for (var band : RocketFlightPlanRules.availableOrbits(object.data.type())) {
                 if (band == SpaceSimulation.OrbitBand.SURFACE) continue;
                 var radius = SurveyRules.orbitRadius(object.data, band);
                 if (radius * camera.zoom() < 18) continue;
                 if (!circleIntersects(viewport, camera, x(object), y(object), radius)) continue;
+
                 var ring = project(camera, viewport, x(object) + Math.cos(angle) * radius, y(object) + Math.sin(angle) * radius);
                 var distance = Math.hypot(mouseX - ring.x(), mouseY - ring.y());
                 if (distance < closestDistance) {
@@ -540,6 +607,7 @@ final class StarMapObjects {
                 }
             }
         }
+
         return closest != null ? closest : hoveredObject == null ? null
                                            : new RocketStarMapWidget.NavigationSelection(hoveredObject.data.id(), SpaceSimulation.OrbitBand.SURFACE);
     }
@@ -559,11 +627,14 @@ final class StarMapObjects {
 
         var object = byId(selection.objectId());
         if (object == null) return List.of();
+
         if (SurveyRules.beltSegment(object.data))
             return SurveyRules.outline(object.data).stream().map(point -> new StarMapCamera.Point(point.x(), point.y())).toList();
+
         var radius = Math.max(displayRadius(object.data), SurveyRules.orbitRadius(object.data, selection.orbit()));
         var centerX = x(object);
         var centerY = y(object);
+
         return List.of(new StarMapCamera.Point(centerX - radius, centerY),
                 new StarMapCamera.Point(centerX + radius, centerY),
                 new StarMapCamera.Point(centerX, centerY - radius),

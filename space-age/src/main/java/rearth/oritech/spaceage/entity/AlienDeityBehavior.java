@@ -26,38 +26,58 @@ final class AlienDeityBehavior {
     private static final int ANGER_TICKS = 600;
     private static final int PROD_TICKS = 140;
     private static final int REACH_TICKS = 55;
+
     final AlienDeityCombat combat;
     final AlienDeityTerrain terrain;
     private final AlienDeityEntity mob;
+
     State state = State.WANDER;
     int restTicks;
     int friendliness = 50;
+
+    // Posture read by the entity, which syncs it for rendering and hitboxes.
     Vec3 gaze;
     Vec3 recoil = Vec3.ZERO;
     float lean;
     float roll;
     float crouch;
+
     private int age;
+
+    // What it is angry at, in order of preference.
     private LivingEntity attacker;
     private BlockPos armTarget;
     private Vec3 obstruction;
+
+    // Closest fluxite nearby. It stays around while wandering.
     private BlockPos fluxite;
+
     private int anger;
+
+    // Escape from an enclosure.
     private int trapped;
     private Direction exit;
     private int escapeTicks;
+
+    // Subject it currently investigates.
     private LivingEntity subject;
     private Vec3 capture;
     private Vec3 prodTarget;
     private int prod;
+
+    // wandering
     private float wanderHeading;
     private int headingTicks;
     private int nextWaypoint;
     private Vec3 waypointStart;
+
+    // Countdowns until it looks for something new.
     private int curiosity;
     private int glance;
+
     private int aligned;
     private int digestion;
+
     // Posture offsets composed with terrain tilt after movement.
     private Vec3 impulse = Vec3.ZERO;
     private double strugglePhase;
@@ -84,10 +104,12 @@ final class AlienDeityBehavior {
         waypointStart = null;
         if (next == State.CONSUME) capture = subject.position();
         mob.consuming(next == State.CONSUME ? subject.getId() : -1);
+
         aligned = 0;
         logState();
         age = 0;
         mob.getNavigation().stop();
+
         if (next == State.BEAM) combat.beginBeam();
         else mob.beam(null, false);
     }
@@ -99,8 +121,10 @@ final class AlienDeityBehavior {
             case HUNT, SLAM, BEAM -> attacker;
             default -> null;
         };
+
         var activity = state == State.WANDER && mob.getNavigation().isDone() ? "IDLE" : state.name();
         if (state == State.BEAM && mob.firing()) activity = "FIRING";
+
         OritechSpaceAge.LOGGER.info("[AlienDeity {}] {} target={} friendliness={} grips={}", mob.getId(), activity,
                 target == null ? environmentalTarget() : target.getName().getString(), friendliness, mob.restraint.count());
     }
@@ -118,17 +142,21 @@ final class AlienDeityBehavior {
         obstruction = null;
         trapped = 0;
         escapeTicks = 0;
+
         friendliness = Math.min(100, friendliness + 20);
         mob.heal(100);
         restTicks = mob.getRandom().nextIntBetweenInclusive(1200, 2400);
         enter(State.RESTING);
+
         var from = player.getEyePosition();
         var eye = mob.eye();
         var pull = eye.subtract(from);
+
         for (int i = 0; i < 16; i++) {
             var point = from.lerp(eye, i / 16d);
             world.sendParticles(ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 0, pull.x, pull.y, pull.z, .08);
         }
+
         world.sendParticles(ParticleTypes.HEART, eye.x, eye.y, eye.z, 16, 1.5, 1, 1.5, .04);
     }
 
@@ -139,14 +167,17 @@ final class AlienDeityBehavior {
             anger = ANGER_TICKS;
             enter(State.WANDER);
         }
+
         var away = origin == null ? mob.forward().scale(-1) : mob.position().subtract(origin).horizontal().normalize();
         impulse = away.scale(mob.restraint.held() ? .12 : .78).add(0, -.14, 0);
+
         if (source != null && source != mob) {
             attacker = source;
             obstruction = null;
             anger = ANGER_TICKS;
             if (source instanceof Player) friendliness = Math.max(0, friendliness - 8);
         }
+
         if (eye && state == State.BEAM) {
             enter(State.STUN);
             combat.beamReady = mob.tickCount + 200;
@@ -176,7 +207,9 @@ final class AlienDeityBehavior {
             animate();
             return;
         }
+
         if (state == State.RESTING) enter(State.WANDER);
+
         updateAnger(world);
         var held = mob.restraint.held();
         if (mob.tickCount % 100 == 1) environment(world, held);
@@ -229,11 +262,15 @@ final class AlienDeityBehavior {
             mob.getMoveControl().setWantedPosition(toward.x, toward.y, toward.z, 2.5);
             return;
         }
+
         if (fighting() || state == State.HELD || state == State.STUN) enter(State.WANDER);
+
         if (anger == 0 && (state == State.TEMPTED || mob.tickCount % 10 == 1) && followPrometheum(world.players()))
             return;
+
         if (state == State.TEMPTED) enter(State.WANDER);
         if ((state == State.WANDER && trapped == 0 || state == State.TRANSFORM) && transform(world, false)) return;
+
         if (state == State.WANDER) wander(world);
         else investigate(world);
     }
@@ -261,6 +298,7 @@ final class AlienDeityBehavior {
             player = candidate;
         }
         if (player == null) return false;
+
         if (state != State.TEMPTED) enter(State.TEMPTED);
         gaze = player.getEyePosition();
         mob.face(gaze, 3);
@@ -460,6 +498,7 @@ final class AlienDeityBehavior {
         if (subject.position().distanceToSqr(capture) > .001) subject.setPos(capture);
         mob.consumptionProgress(age);
         absorb(world, subject.getBoundingBox().getCenter());
+
         if (age >= CONSUME_TICKS) {
             subject.discard();
             digestion = mob.tickCount + 2400;
@@ -504,6 +543,7 @@ final class AlienDeityBehavior {
             }
             if (barrier == null) barrier = obstacles.next().bounds().getCenter();
         }
+
         if (++trapped >= 2) {
             friendliness = Math.max(0, friendliness - 6);
             exit = Direction.getApproximateNearest(barrier.subtract(mob.position()).horizontal());
@@ -522,6 +562,7 @@ final class AlienDeityBehavior {
             if (fluxite == null || pos.distSqr(origin) < fluxite.distSqr(origin)) fluxite = pos.immutable();
             blocks++;
         }
+
         if (blocks > 0) friendliness = Math.min(100, friendliness + Math.min(4, blocks));
         else if (mob.tickCount % 400 == 1) friendliness += Integer.compare(50, friendliness);
     }
@@ -590,7 +631,9 @@ final class AlienDeityBehavior {
             lower = -2.5f;
             side = (float) Math.sin(age * .055);
         }
+
         if (state == State.RESTING) lower = -8.2f;
+
         lean = Mth.lerp(slam ? .4f : .18f, lean, pitch + (float) (struggle * .09 * Math.sin(strugglePhase)));
         roll = Mth.lerp(slam ? .4f : .2f, roll, (state == State.TEMPTED ? .065f : weight * .31f) * side + (float) (struggle * .1 * Math.sin(strugglePhase * 1.7)));
         crouch = Mth.lerp(slam ? .35f : state == State.RESTING ? .055f : .12f, crouch, lower + (float) (struggle * .55 * Math.cos(strugglePhase)));

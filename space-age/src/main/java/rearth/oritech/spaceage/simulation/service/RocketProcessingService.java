@@ -50,11 +50,18 @@ public final class RocketProcessingService {
         return resources == null ? null : resources.crafters.get(ref.position());
     }
 
+    /**
+     * The segment holding the current pass, which has to be the same one every time.
+     */
     public static DynamicRocketSegment passStorage(ActiveRocketData rocket) {
 
         return rocket.getDynamicSegments().entrySet().stream().min(Map.Entry.comparingByKey()).orElseThrow().getValue();
     }
 
+    /**
+     * Runs the processing card of one craft: start waiting recipes on idle machines, and finish once all are done.
+     * The jobs themselves are advanced elsewhere.
+     */
     public static void process(MissionSavedData data, MissionState state, SpaceSimulation system, FlightPlanAction action, Collection<RecipeHolder<VacuumRecipe>> recipes) {
 
         state.advanceAction();
@@ -66,10 +73,12 @@ public final class RocketProcessingService {
 
         var settings = action.settings().processing();
         var target = settings.host().equals(FlightPlanAction.NO_TARGET) ? state : RocketDocking.serviceHost(data, state, settings.host());
-        if (target == null || settings.modules().isEmpty() || settings.modules().stream().anyMatch(ref -> controller(target.rocket, ref) == null)) {
+        if (target == null || settings.modules().isEmpty()
+                || settings.modules().stream().anyMatch(ref -> controller(target.rocket, ref) == null)) {
             state.status = "status.oritech_space_age.module_missing";
             return;
         }
+
         if (!VacuumProcessing.zeroG(state.position.x(), state.position.y(), SpaceSimulation.GRAVITY_BODIES)) {
             state.status = MissionState.STATUS_REQUIRES_ZERO_G;
             return;
@@ -95,6 +104,7 @@ public final class RocketProcessingService {
                 state.status = "status.oritech_space_age.no_valid_input_pair";
                 return;
             }
+
             storage.pass = new CraftPass(action.id(), pairs, pairs.size() + running);
         }
 
@@ -107,12 +117,14 @@ public final class RocketProcessingService {
                 issue = machine.nextJob().operator().equals(state.rocket.getRocketId()) ? "processing" : "module_busy";
                 continue;
             }
+
             for (var pair : PhysicalCrafting.assignments(target.rocket, ref, pass.pending())) {
                 var source = data.craft.get(pair.rocket());
                 if (source == null || source.ended) {
                     pass.pending().remove(pair);
                     continue;
                 }
+
                 issue = PhysicalCrafting.start(target.rocket, ref, source.rocket, pair, recipes, state.rocket.getRocketId());
                 if (issue.isEmpty()) data.power.changed();
                 if (!issue.equals("module_busy")) pass.pending().remove(pair);
@@ -151,23 +163,32 @@ public final class RocketProcessingService {
         }
     }
 
+    /**
+     * Whether one of the selected machines is still working for this craft.
+     */
     public static boolean waitingForJob(MissionSavedData data, MissionState state) {
 
         var settings = state.action().settings().processing();
         var target = settings.host().equals(FlightPlanAction.NO_TARGET) ? state : RocketDocking.serviceHost(data, state, settings.host());
+
         if (target == null || !SolarPower.stationary(target)) return false;
         return settings.modules().stream().map(ref -> controller(target.rocket, ref))
                 .anyMatch(machine -> machine != null && machine.nextJob() != null
                         && machine.nextJob().operator().equals(state.rocket.getRocketId()));
     }
 
+    /**
+     * Advances the jobs of a craft that isn't parked, and therefore isn't part of the power network.
+     */
     public static void workWhileMoving(MissionSavedData data, MissionState host, int elapsed) {
 
         if (modules(host.rocket).isEmpty() || !VacuumProcessing.zeroGForDuration(host.position.x(), host.position.y(),
                 host.position.vx(), host.position.vy(), elapsed, SpaceSimulation.GRAVITY_BODIES)) return;
+
         for (var ref : modules(host.rocket)) {
             var machine = controller(host.rocket, ref);
             if (machine == null || machine.nextJob() == null) continue;
+
             var remaining = elapsed;
             while (remaining > 0 && machine.nextJob() != null) {
                 var worked = PhysicalCrafting.work(host.rocket, ref, id -> data.craft.get(id).rocket, remaining);
@@ -187,12 +208,14 @@ public final class RocketProcessingService {
             for (var ref : modules(host.rocket)) {
                 var machine = controller(host.rocket, ref);
                 if (machine == null) continue;
+
                 for (var job : List.copyOf(machine.jobs)) {
                     var source = data.craft.get(job.source().rocket());
                     if (source == null || source.ended) {
                         PhysicalCrafting.finish(machine, job, null, true);
                         continue;
                     }
+
                     if (host.ended || source != host && data.dockingLinks.stream().noneMatch(l ->
                             l.host().equals(host.rocket.getRocketId()) && l.visitor().equals(source.rocket.getRocketId())
                                     || l.visitor().equals(host.rocket.getRocketId()) && l.host().equals(source.rocket.getRocketId())))
@@ -217,16 +240,21 @@ public final class RocketProcessingService {
         }
     }
 
+    /**
+     * Whether this craft shares a running job with another one.
+     */
     public static boolean remoteBusy(MissionSavedData data, UUID visitor) {
 
         return data.craft.values().stream().anyMatch(host -> host.rocket.getDynamicSegments().values().stream()
-                .flatMap(r -> r.crafters.values().stream()).flatMap(c -> c.jobs.stream()).anyMatch(job -> !job.source().rocket().equals(host.rocket.getRocketId())
+                .flatMap(r -> r.crafters.values().stream()).flatMap(c -> c.jobs.stream())
+                .anyMatch(job -> !job.source().rocket().equals(host.rocket.getRocketId())
                         && (host.rocket.getRocketId().equals(visitor) || job.source().rocket().equals(visitor))));
     }
 
     public static void cancel(MissionSavedData data, UUID requester) {
 
         cancelJobs(data, Set.of(requester));
+
         var state = data.craft.get(requester);
         if (state != null) {
             data.schedule.wake(requester);
@@ -238,6 +266,7 @@ public final class RocketProcessingService {
     public static void cancelJobs(MissionSavedData data, Set<UUID> requesters) {
 
         data.power.changed();
+
         // Either participant may cancel remote work. Restore inputs on their source, not on the machine.
         for (var host : data.craft.values()) {
             for (var resources : host.rocket.getDynamicSegments().values()) {
@@ -246,6 +275,7 @@ public final class RocketProcessingService {
                         if (!requesters.contains(job.operator()) && !requesters.contains(job.source().rocket())
                                 && !requesters.contains(host.rocket.getRocketId()))
                             continue;
+
                         data.schedule.wake(job.operator());
                         var source = data.craft.get(job.source().rocket());
                         PhysicalCrafting.finish(machine, job, source == null || source.ended ? null : source.rocket, true);

@@ -75,18 +75,28 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
     private final Inventory screenInventory;
     private final Component screenTitle;
+
+    // Last menu state shown.
     private int previewRevision = -1;
     private int flightPlannerRevision = -1;
+
     private int panelWidth;
     private int panelHeight;
+
     private boolean requestedFlightPlanner;
+
+    // segment popup
     private UUID selectedSegment;
     private UUID pendingSegment;
     private boolean segmentStagesExpanded;
+
+    // widgets
     private EditBox rocketNameField;
     private EditBox segmentNameField;
     private OverlayWidget modelPicker;
     private RocketPreviewWidget rocketPreview;
+
+    // Keeps the camera while the preview is rebuilt.
     private BlockPreviewWidget.ViewState previewViewState;
 
     public RocketAssemblerScreen(RocketAssemblerMenu menu, Inventory inventory, Component title) {
@@ -123,15 +133,19 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         segmentNameField = null;
         rocketNameField = null;
         modelPicker = null;
+
         panelWidth = width - WINDOW_PADDING * 2;
         panelHeight = height - WINDOW_PADDING * 2;
         setPanelSize(panelWidth, panelHeight);
+
         previewRevision = menu.getPreviewRevision();
         flightPlannerRevision = menu.getFlightPlannerRevision();
+
         if (!requestedFlightPlanner && menu.getFlightPlannerSnapshot() == null) {
             requestedFlightPlanner = true;
             ClientPacketDistributor.sendToServer(new RocketNetworking.RequestFlightPlannerPayload(menu.blockPos));
         }
+
         addComponent(new SurfaceWidget(0, 0, panelWidth, panelHeight, OritechSurface.PANEL));
 
         if (menu instanceof LaunchRampMenu ramp) {
@@ -204,13 +218,16 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 Component.translatable("screen.oritech_space_age.general_stats").withStyle(ChatFormatting.BOLD)));
 
         var performance = RocketPerformanceCalculator.calculate(rocket);
-        var blockCount = rocket.getStaticSegments().values().stream().mapToInt(segment -> (int) segment.blocks().stream().filter(b -> !b.state().isAir()).count()).sum();
+        var blockCount = rocket.getStaticSegments().values().stream()
+                .mapToInt(segment -> (int) segment.blocks().stream().filter(b -> !b.state().isAir()).count()).sum();
         var statsSpacing = Math.clamp((contentHeight - 100) / 14, 8, 15);
+
         var resources = rocket.getDynamicSegments().values();
         var storedRF = resources.stream().mapToLong(segment -> segment.availableRF).sum();
         var rfCapacity = resources.stream().mapToLong(segment -> segment.rfCapacity).sum();
         var storedFuel = resources.stream().mapToLong(segment -> segment.availableFuelBurnTimeTicks).sum();
         var fuelCapacity = resources.stream().mapToLong(segment -> segment.fuelCapacity).sum();
+
         addStatLines(statsX + 11, contentTop + 32, statsWidth - 19, statsSpacing, List.of(
                 Component.translatable("screen.oritech_space_age.resource_pool", "RF", format(storedRF), format(rfCapacity)),
                 Component.translatable("screen.oritech_space_age.resource_pool", "Fuel", format(storedFuel), format(fuelCapacity)),
@@ -232,19 +249,23 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
 
         // Launch ramps fire whatever cube arrives; only the assembler launches from this screen.
         if (!menu.canLaunch()) return;
+
         var readiness = RocketPerformanceCalculator.getLaunchReadiness(rocket, currentPlan());
         if (readiness == RocketPerformanceCalculator.LaunchReadiness.READY) {
             var launchButton = SpaceAgeButtons.orangePanel(statsX + 16, contentTop + contentHeight - 55,
                     statsWidth - 32, 40,
                     Component.translatable("screen.oritech_space_age.launch").withStyle(ChatFormatting.BOLD),
                     ignored -> launch());
+
             var snapshot = menu.getFlightPlannerSnapshot();
             if (snapshot != null) {
-                var validation = RocketFlightPlanRules.inspect(currentPlan(), rocket, snapshot.objects(), true, null, SpaceAgeClientRecipes.vacuum(), snapshot.stations());
+                var validation = RocketFlightPlanRules.inspect(currentPlan(), rocket, snapshot.objects(), true, null, SpaceAgeClientRecipes.vacuum(), snapshot.stations(),
+                        null, snapshot.coverageAltitude());
                 launchButton.setActive(validation.valid());
                 launchButton.withTooltip(validation.valid() ? List.of(Component.translatable("screen.oritech_space_age.recovery.reset"))
                         : validation.issues().stream().map(RocketFlightPlanRules.Issue::description).toList());
             }
+
             addComponent(launchButton);
         } else {
             var warningX = statsX + 11;
@@ -254,8 +275,10 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                     });
             warningPanel.setActive(false);
             addComponent(warningPanel);
+
             addComponent(new LabelWidget(warningX + 8, warningY + 7, statsWidth - 38,
                     Component.translatable("screen.oritech_space_age.launch_warning").withStyle(ChatFormatting.BOLD)));
+
             var warning = new LabelWidget(warningX + 8, warningY + 22, statsWidth - 38, 32,
                     Component.translatable("screen.oritech_space_age.warning."
                             + readiness.name().toLowerCase(Locale.ROOT)));
@@ -346,6 +369,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 addPopupComponent(stageButton);
             }
         }
+
         addPopupComponent(SpaceAgeButtons.panel(popupX + popupWidth - 110, popupY + popupHeight - 24, 100, 18,
                 Component.translatable("gui.done"), ignored -> closeSegmentConfiguration()));
     }
@@ -382,10 +406,13 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         configurations.removeIf(existing -> existing.segment().equals(configuration.segment()));
         configurations.add(configuration);
         configurations.sort(Comparator.comparingLong(item -> item.segment().anchor().asLong()));
+
         var rocket = menu.getRocket();
         var updatedPlan = plan.withSegmentConfigurations(configurations);
+
         if (rocket != null)
             updatedPlan = RocketFlightPlanRules.trimEngineStageGaps(updatedPlan, NavigationComputerRules.allSegments(rocket));
+
         menu.setDraftFlightPlan(updatedPlan);
         if (rebuild) rebuildComponents();
     }
@@ -413,6 +440,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
         modelPicker = new OverlayWidget(panelWidth, panelHeight).withBackgroundColor(0)
                 .withDismissHandler(this::closeModelPicker);
         modelPicker.addChild(new SurfaceWidget(pickerX, pickerY, pickerWidth, rowHeight * choices.length + 8, OritechSurface.PANEL_DARK));
+
         // Auto previews the hardware's recommendation even while a manual override is selected.
         var solar = rocket.powerHardware().solar() > 0;
         for (var choice : choices) {
@@ -421,7 +449,9 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             if (choice == SpacecraftModel.AUTO)
                 label = Component.translatable("screen.oritech_space_age.spacecraft_model.auto", label);
             if (choice == rocket.modelChoice()) label.withStyle(ChatFormatting.BOLD);
+
             var y = pickerY + 4 + choice.ordinal() * rowHeight;
+
             modelPicker.addChild(SpaceAgeButtons.panel(pickerX + 4, y, pickerWidth - 8, 20, label, ignored -> {
                 if (choice != rocket.modelChoice()) {
                     rocket.setModelChoice(choice);
@@ -431,6 +461,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             }));
             modelPicker.addChild(modelIcon(pickerX + 17, y + 10, 19, () -> model));
         }
+
         addComponent(modelPicker);
     }
 
@@ -475,6 +506,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 ? Component.translatable("screen.oritech_space_age.segment_engine_stages.none").getString()
                 : configuration.engineStages().stream().sorted()
                 .map(stage -> "S" + stage).collect(Collectors.joining(", "));
+
         return List.of(
                 Component.translatable("screen.oritech_space_age.segment_stats",
                         segmentName(SpaceSimulation.SegmentRef.of(staticSegment), rocket)).withStyle(ChatFormatting.BOLD),
@@ -521,6 +553,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             if (menu.getFlightPlannerSnapshot() == null) requestedFlightPlanner = false;
             rebuildComponents();
         }
+
         if (pendingSegment != null) {
             selectedSegment = pendingSegment;
             pendingSegment = null;
@@ -539,6 +572,7 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
                 return field.mouseClicked(event, doubleClick);
             }
         }
+
         setFocused(null);
         return super.mouseClicked(event, doubleClick);
     }
@@ -554,16 +588,19 @@ public class RocketAssemblerScreen extends OritechWidgetScreen<RocketAssemblerMe
             closeSegmentConfiguration();
             return true;
         }
+
         if (event.isEscape()) {
             setFocused(null);
             return super.keyPressed(event);
         }
+
         if ((segmentNameField != null && segmentNameField.isFocused())
                 || (rocketNameField != null && rocketNameField.isFocused())) {
             // Container screens normally interpret E as the inventory shortcut before charTyped reaches a field.
             getFocused().keyPressed(event);
             return true;
         }
+
         return super.keyPressed(event);
     }
 

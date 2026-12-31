@@ -31,6 +31,7 @@ import rearth.oritech.spaceage.simulation.flight.NavigationWaypoint;
 import rearth.oritech.spaceage.simulation.flight.RocketFlightPlanRules;
 import rearth.oritech.spaceage.simulation.rocket.ActiveRocketData;
 import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
+import rearth.oritech.spaceage.simulation.rocket.RocketDetonation;
 import rearth.oritech.spaceage.simulation.rocket.RocketRecovery;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.RocketServiceSettings.HardwareRef;
@@ -42,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -224,7 +226,7 @@ class MissionSystemsTest {
     }
 
     @Test
-    void catastrophicImpactReplacesAsteroidWithNamedLocalDebrisField() {
+    void impactsAddDebrisFieldsAndKeepTheSurveyedRegionAround() {
 
         var system = new SpaceSimulation();
         // Worlds are random here, and strange asteroids never break apart.
@@ -256,7 +258,76 @@ class MissionSystemsTest {
         assertEquals(asteroid.y(), debris.y());
         assertTrue(debris.radius() < SpaceBalance.SCAN_RANGE);
         assertEquals("Debris field of destroyed " + asteroid.name(), debris.name());
-        assertTrue(oldRegions.stream().noneMatch(regionId -> truth.stream().anyMatch(object -> object.id().equals(regionId))));
+        assertTrue(oldRegions.stream().allMatch(regionId -> truth.stream().anyMatch(object -> object.id().equals(regionId))));
+
+        // A surveyed region stays faint while its new debris still needs a scan.
+        var region = truth.stream().filter(object -> oldRegions.contains(object.id())).findFirst().orElseThrow();
+        system.earthKnowledge.scan(truth.stream().filter(object -> !fragments.contains(object)).toList(), 1, 0, 0, Double.MAX_VALUE);
+        var states = system.createMapObjectData().stream().collect(Collectors.toMap(SpaceObjectData::id, SpaceObjectData::detectionState));
+        assertEquals(SpaceObjects.DetectionState.SURVEYED, states.get(region.id()));
+        assertEquals(SpaceObjects.DetectionState.PRECISE, states.get(debrisId));
+
+        // Hitting a fragment extends the same field, so every unscanned fragment stays within reach.
+        var fragment = fragments.getFirst();
+        assertEquals(debrisId, system.applyAsteroidImpact(fragment.id(), AsteroidImpactRules.predictArrival(fragment.mass() * 1_000,
+                fragment, 1_000, null, action)));
+        var loaded = SpaceSimulation.CODEC.parse(NbtOps.INSTANCE,
+                SpaceSimulation.CODEC.encodeStart(NbtOps.INSTANCE, system).getOrThrow()).getOrThrow();
+        var field = loaded.truth().stream().filter(object -> object.id().equals(debrisId)).findFirst().orElseThrow();
+        loaded.earthKnowledge.scanRegion(loaded.truth(), field, 2, field.x(), field.y(), SpaceBalance.SCAN_RANGE);
+        assertTrue(loaded.truth().stream().filter(object -> object.type() == SpaceObjects.ObjectType.ASTEROID)
+                .allMatch(object -> loaded.earthKnowledge.precise(object.id())));
+    }
+
+    @Test
+    void separatedAndExplodingCraftKeepTheLandingTargetOfTheirAsteroid() {
+
+        var system = new SpaceSimulation();
+        var asteroid = system.truth().stream().filter(o -> o.type() == SpaceObjects.ObjectType.ASTEROID).findFirst().orElseThrow();
+        var first = rocket(false, 1000, 0);
+        var coreId = first.getStaticSegments().keySet().iterator().next();
+        var tugId = UUID.randomUUID();
+        var tugBlock = new StaticRocketSegment.BlockData(new BlockPos(0, 2, 0), SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState());
+        var tug = new StaticRocketSegment(tugId, Set.of(tugBlock), Map.of(coreId, Set.of()), 5, 1);
+        var craft = new ActiveRocketData(Map.of(coreId, first.getStaticSegments().get(coreId), tugId, tug), Map.of(
+                coreId, new DynamicRocketSegment(1000, 0, 0, Set.of(tugId)), tugId, new DynamicRocketSegment(1000, 0, 0, Set.of(coreId))));
+        var landing = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID)
+                .withOrbit(OrbitBand.SURFACE).withLanding(700, 80, 0, 0);
+        var position = new MissionState.Position(asteroid.x(), asteroid.y(), 0, 0, asteroid.id(), OrbitBand.SURFACE, -1, 1,
+                FlightPlanAction.NO_TARGET, SegmentRef.of(tug)).withAttachment(asteroid.id(), SegmentRef.of(tug));
+        var parent = new MissionState(OWNER, craft, plan(), position, new SurveyKnowledge(), BlockPos.ZERO);
+        parent.completed.add(landing);
+        var data = new MissionSavedData();
+        data.add(parent);
+        var child = MissionController.split(data, parent, Set.of(tugId), UUID.randomUUID());
+        assertEquals(asteroid.id(), child.position.asteroid());
+        child = MissionState.CODEC.parse(NbtOps.INSTANCE, MissionState.CODEC.encodeStart(NbtOps.INSTANCE, child).getOrThrow()).getOrThrow();
+        assertEquals(landing, child.earthLanding());
+
+        RocketDetonation.explode(null, data, child, system);
+        var saved = SpaceSimulation.CODEC.encodeStart(NbtOps.INSTANCE, system).getOrThrow().toString();
+        assertTrue(saved.contains(landing.id().toString()), "The released asteroid keeps the landing card");
+    }
+
+    @Test
+    void failedServiceCardsAndUnreachableTransmissionsBlockLaunch() {
+
+        var system = new SpaceSimulation();
+        var orbit = FlightPlanAction.create(ActionType.NAVIGATE_TO).withTarget(SpaceObjects.EARTH_ID).withOrbit(OrbitBand.MEDIUM);
+        var id = UUID.randomUUID();
+        var segment = new StaticRocketSegment(id, Set.of(
+                new StaticRocketSegment.BlockData(BlockPos.ZERO, SpaceAgeBlocks.BASIC_BOOSTER_ROCKET.get().defaultBlockState()),
+                new StaticRocketSegment.BlockData(BlockPos.ZERO.above(), SpaceAgeBlocks.ANTENNA.get().defaultBlockState())), Map.of(), 20, 1);
+        var craft = new ActiveRocketData(Map.of(id, segment), Map.of(id, new DynamicRocketSegment(1_000_000, 1_000_000, 0, Set.of())));
+        var scan = RocketFlightPlanRules.inspect(plan(orbit, FlightPlanAction.create(ActionType.SCAN)), craft, system.createObjectData(), true, null);
+        assertEquals(List.of("navigation_no_scanner"), scan.issues().stream().map(RocketFlightPlanRules.Issue::code).toList());
+
+        var transmit = plan(orbit, FlightPlanAction.create(ActionType.TRANSMIT_INFORMATION));
+        for (var coverage : new double[]{RocketFlightPlanRules.UNLIMITED_COVERAGE, 0, 10_000, 750_000}) {
+            var result = RocketFlightPlanRules.inspect(transmit, craft, system.createObjectData(), true, null, List.of(), List.of(), null, coverage);
+            assertEquals(coverage == 10_000 ? List.of("no_coverage") : List.of(),
+                    result.issues().stream().map(RocketFlightPlanRules.Issue::code).toList());
+        }
     }
 
     @Test

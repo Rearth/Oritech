@@ -50,6 +50,7 @@ final class StarMapTooltip {
         var lines = new ArrayList<Component>();
         lines.add(Component.translatable("screen.oritech_space_age.path_state", sample.stage(), pathPhaseName(sample.phase())).withStyle(ChatFormatting.BOLD));
         lines.add(Component.translatable("screen.oritech_space_age.path_speed", formatSpeed(pathPoint.speedMetersPerSecond())));
+
         for (var branch : plan.branches()) {
             if (!branch.id().equals(pathPoint.branchId())) continue;
             for (int i = 0; i < branch.actions().size(); i++) {
@@ -60,16 +61,20 @@ final class StarMapTooltip {
                         RocketStarMapWidget.objectName(target)));
             }
         }
+
         lines.add(Component.translatable("screen.oritech_space_age.path_connected"));
         addSegmentNames(lines, sample.connectedSegments(), plan, segmentNames);
+
         if (!sample.attachedAsteroidId().equals(SpaceSimulation.FlightPlanAction.NO_TARGET)) {
             var asteroid = objectById.apply(sample.attachedAsteroidId());
             if (asteroid != null) lines.add(Component.translatable("screen.oritech_space_age.path.attached_asteroid",
                     RocketStarMapWidget.objectName(asteroid)));
         }
+
         lines.add(Component.translatable("screen.oritech_space_age.path_firing"));
         if (sample.firingSegments().isEmpty()) lines.add(Component.translatable("screen.oritech_space_age.path_none"));
         else addSegmentNames(lines, sample.firingSegments(), plan, segmentNames);
+
         return lines;
     }
 
@@ -79,6 +84,7 @@ final class StarMapTooltip {
 
         var lines = new ArrayList<Component>();
         lines.add(RocketStarMapWidget.objectName(object).copy().withStyle(ChatFormatting.BOLD));
+
         if (object.strange()) {
             lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             lines.add(Component.translatable("screen.oritech_space_age.object.unknown_size"));
@@ -86,9 +92,11 @@ final class StarMapTooltip {
             lines.add(Component.translatable("screen.oritech_space_age.object.materials").append(" ???"));
             return lines;
         }
+
         if (selection != null && selection.orbit() != SpaceSimulation.OrbitBand.SURFACE) {
             lines.add(Component.translatable("screen.oritech_space_age.orbit_selection", RocketStarMapWidget.orbitName(selection.orbit())));
         }
+
         if (selection != null && object.type() != SpaceObjects.ObjectType.ASTEROID && object.type() != SpaceObjects.ObjectType.SURVEY_REGION
                 && object.type() != SpaceObjects.ObjectType.WAYPOINT) {
             var gravity = gravityAtOrbit(object, selection.orbit());
@@ -96,7 +104,9 @@ final class StarMapTooltip {
             lines.add(Component.translatable("screen.oritech_space_age.orbit_gravity", String.format(Locale.ROOT, "%.2f", gravity),
                     String.format(Locale.ROOT, "%.0f", percentage)));
         }
+
         lines.add(Component.translatable("screen.oritech_space_age.object.position", format(object.x()), format(object.y())));
+
         if (object.type() == SpaceObjects.ObjectType.ASTEROID) {
             if (AsteroidShape.volume(object.materials()) > 0) {
                 var size = AsteroidShape.size(object.materials());
@@ -106,19 +116,23 @@ final class StarMapTooltip {
             lines.add(Component.translatable("screen.oritech_space_age.object.survey_strip",
                     format(Math.hypot(object.x(), object.y()) * object.surveyHalfAngle() * 2), format(object.radius() * 2)));
         } else lines.add(Component.translatable("screen.oritech_space_age.object.radius", format(object.radius())));
+
         if (object.type() == SpaceObjects.ObjectType.SURVEY_REGION) {
             lines.add(Component.translatable("screen.oritech_space_age.object.unsurveyed_help"));
         }
+
         if (object.type() == SpaceObjects.ObjectType.RESOURCE_BODY) {
             var definition = StarMapObjects.resourceBodyDefinition(object);
             if (definition != null)
                 lines.add(StarMapObjects.resourceBodyText(object, "description", definition.description()));
             lines.add(Component.translatable("screen.oritech_space_age.object.infinite_deposit"));
+
             var totalWeight = object.materials().stream().mapToDouble(material -> material.amount()).sum();
             object.materials().forEach(material -> lines.add(Component.translatable(
                     "screen.oritech_space_age.object.resource_weight", BuiltInRegistries.BLOCK.getValue(material.block()).getName(),
                     String.format(Locale.ROOT, "%.0f", material.amount() / totalWeight * 100))));
         }
+
         if (object.type() == SpaceObjects.ObjectType.ASTEROID) {
             lines.add(Component.translatable("screen.oritech_space_age.object.mass", SpaceUnits.mass(object.mass() * 1_000)));
             var speed = Math.hypot(object.velocityX(), object.velocityY());
@@ -127,8 +141,10 @@ final class StarMapTooltip {
                         craftNames.getOrDefault(object.tugId(), Component.translatable("screen.oritech_space_age.object.craft"))));
             else
                 lines.add(Component.translatable(speed > 0 ? "screen.oritech_space_age.object.drifting" : "screen.oritech_space_age.object.stationary"));
+
             if (speed > 0)
                 lines.add(Component.translatable("screen.oritech_space_age.object.velocity", formatSpeed(speed)));
+
             lines.add(Component.translatable("screen.oritech_space_age.object.materials"));
             object.materials().forEach(material -> lines.add(material.amount() > 0
                     ? Component.translatable("screen.oritech_space_age.object.material_known",
@@ -136,6 +152,7 @@ final class StarMapTooltip {
                     : Component.translatable("screen.oritech_space_age.object.material_unknown",
                     BuiltInRegistries.BLOCK.getValue(material.block()).getName())));
         }
+
         return lines;
     }
 

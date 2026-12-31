@@ -80,12 +80,15 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     public static final double ELEVATION = Math.toRadians(40);
     public static final int BEAM_TICKS = 60;
     public static final double BEAM_LENGTH = 256;
+
     static final RawAnimation IDLE = RawAnimation.begin().thenPlayAndHold("idle");
     private static final RawAnimation PACKAGED = RawAnimation.begin().thenPlayAndHold("packaged");
     private static final RawAnimation SETUP = RawAnimation.begin().thenPlay("deploy");
     private static final RawAnimation SHOOT = RawAnimation.begin().thenPlay("shoot");
+
     // Distance in particle direction at which too slow cubes come down again.
     private static final int FALLBACK_DISTANCE = 4;
+
     // The cube-sat design the plan is made for. It is never launched itself.
     public final SimpleContainer pattern = new SimpleContainer(1) {
 
@@ -96,17 +99,24 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             LaunchRampBlockEntity.this.setChanged();
         }
     };
+
     private final AnimatableInstanceCache animationCache = GeckoLibUtil.createInstanceCache(this);
     private final ArrayList<BlockPos> cores = new ArrayList<>();
+
+    // Time of the last shot, and which shots the client has already played.
     @SyncField({SyncType.INITIAL, SyncType.TICK})
     public long lastShot = -1;
     private long animatedShot = -1;
     private long effectsShot = -1;
+
+    // The plan and design saved for the bound network.
     private @Nullable UUID owner;
     private String ownerName = "";
     private @Nullable CubeSatData savedPattern;
     private FlightPlan savedPlan = FlightPlan.empty();
     private SpacecraftModel modelChoice = SpacecraftModel.AUTO;
+
+    // last launch
     private long lastSpeed;
     private Outcome lastOutcome = Outcome.NONE;
 
@@ -170,6 +180,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
 
         if (lastShot == effectsShot) return;
         effectsShot = lastShot;
+
         var age = level.getGameTime() - lastShot;
         if (lastShot >= 0 && age >= 0 && age < 10 && isAssembled(state)) ParticleLauncherEffects.launch(this);
     }
@@ -238,6 +249,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         if (!isAssembled(getBlockState())) {
             return state.setAndContinue(PACKAGED);
         }
+
         // Use the same synced clock as the beam, including repeated shots and late packets.
         var shotAge = level == null || lastShot < 0 ? -1 : level.getGameTime() + state.renderState().getPartialTick() - lastShot;
         if (shotAge >= 0 && shotAge < 20) {
@@ -249,6 +261,7 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             controller.setAnimationTime(shotAge / 20);
             return PlayState.CONTINUE;
         }
+
         if (state.isCurrentAnimation(PACKAGED)) return state.setAndContinue(SETUP);
         if (state.isCurrentAnimation(SETUP) && (controller.getCurrentAnimationPoint() == null
                 || controller.isAnimatingBones() && !controller.hasAnimationFinished())) return PlayState.CONTINUE;
@@ -316,9 +329,11 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         var planOwner = SpaceSimulationSavedData.networkOf(player);
         var system = SpaceSimulationSavedData.get(player.level().getServer()).getOrCreate(planOwner);
         var plan = showingSaved ? savedPlan : FlightPlan.empty();
+
         return new FlightPlannerSnapshot(system.id(), previewId, system.createMapObjectData(), plan,
                 RocketDocking.targets(MissionSavedData.get(player.level().getServer()), planOwner),
-                orbitSlots(player, previewId));
+                orbitSlots(player, previewId))
+                .withCoverage(MissionSavedData.get(player.level().getServer()).communications.network(planOwner).coverageAltitude());
     }
 
     public List<OrbitSlot> orbitSlots(ServerPlayer player, UUID previewId) {
@@ -391,21 +406,26 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
     public void savePlan(ServerPlayer player, UUID previewId, FlightPlan plan) {
 
         if (owner == null || !owner.equals(SpaceSimulationSavedData.networkOf(player))) return;
+
         var data = previewPattern(false);
         if ((data == null || !previewId(data).equals(previewId)) && savedPattern != null && previewId(savedPattern).equals(previewId))
             data = savedPattern;
+
         if (data == null) return;
         if (!previewId(data).equals(previewId)) {
             player.sendOverlayMessage(Component.translatable("message.oritech_space_age.launch_ramp.pattern_changed"));
             return;
         }
+
         if (plan.branches().size() > RocketFlightPlanRules.MAX_BRANCHES
                 || plan.branches().stream().mapToInt(branch -> branch.actions().size()).sum() > RocketFlightPlanRules.MAX_ACTIONS * 2)
             return;
+
         var system = SpaceSimulationSavedData.getForPlayer(player);
         savedPlan = RocketFlightPlanRules.inspect(plan, unfold(data, previewId), system.createObjectData(), true, null).plan();
         savedPattern = data;
         ownerName = player.getName().getString();
+
         setChanged();
     }
 
@@ -417,12 +437,15 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
 
         if (!(level instanceof ServerLevel serverLevel) || !isAssembled(getBlockState())) return;
         fire();
+        // Cubes always leave along the ramp, no matter where the particle came from.
         direction = launchDirection();
+
         if (serverLevel.dimension() != Level.OVERWORLD) {
             Containers.dropItemStack(serverLevel, worldPosition.getX() + .5, worldPosition.getY() + 1, worldPosition.getZ() + .5, CubeSatBlock.createStack(cube));
             record(particleSpeed, Outcome.DROPPED);
             return;
         }
+
         var server = serverLevel.getServer();
         var launcher = activeNetwork(SpaceSimulationSavedData.get(server));
         if (launcher == null) {
@@ -430,15 +453,19 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             record(particleSpeed, Outcome.DROPPED);
             return;
         }
+
         var rocket = unfold(cube, UUID.randomUUID());
         var velocity = LaunchSpeedRules.velocity(particleSpeed);
         var system = SpaceSimulationSavedData.get(server).getOrCreate(launcher);
         var plan = savedPattern == null || cube.fingerprint() != savedPattern.fingerprint() ? FlightPlan.empty() : savedPlan;
         plan = MissionController.resolveOrbitSlots(plan, MissionSavedData.get(server), launcher, rocket.getRocketId());
+
         if (firstLegFlies(rocket, plan, system, launcher, particleSpeed, serverLevel)) {
             MissionController.launch(serverLevel, launcher, rocket, plan.withName(name(cube, plan)), launchPosition(), velocity);
             record(particleSpeed, Outcome.PLAN);
-        } else record(particleSpeed, coast(serverLevel, launcher, rocket, cube, velocity, direction));
+        } else {
+            record(particleSpeed, coast(serverLevel, launcher, rocket, cube, velocity, direction));
+        }
     }
 
     private boolean firstLegFlies(ActiveRocketData rocket, FlightPlan plan, SpaceSimulation system, UUID launcher,
@@ -460,9 +487,11 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
             var z = worldPosition.getZ() + (int) Math.round(direction.z * FALLBACK_DISTANCE);
             if (RocketRecovery.restore(level, rocket, RocketRecovery.landingPosition(level, rocket, x, z)))
                 return Outcome.FELL_BACK;
+
             Containers.dropItemStack(level, x + .5, worldPosition.getY() + 1, z + .5, CubeSatBlock.createStack(cube));
             return Outcome.DROPPED;
         }
+
         var system = SpaceSimulationSavedData.get(level.getServer()).getOrCreate(launcher);
         var earth = system.createObjectData().stream().filter(object -> object.id().equals(SpaceObjects.EARTH_ID)).findFirst().orElseThrow();
         var angle = SpaceBalance.surfaceAngle(worldPosition.getX(), worldPosition.getZ());
@@ -470,12 +499,15 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         var orbit = new MissionState.Position(earth.x() + Math.cos(angle) * distance, earth.y() + Math.sin(angle) * distance, 0, 0,
                 SpaceObjects.EARTH_ID, OrbitBand.LOW, -1, 1, FlightPlanAction.NO_TARGET,
                 new SegmentRef(BlockPos.ZERO));
+
         rocket.setLaunchPosition(launchPosition());
         var mission = new MissionState(launcher, rocket, FlightPlan.empty().withName(name(cube, FlightPlan.empty())),
                 orbit, system.earthKnowledge.copy(), launchPosition());
+
         var data = MissionSavedData.get(level.getServer());
         data.add(mission);
         data.setDirty();
+
         RocketSimulationController.launchMissionVisual(level, rocket, mission.plan, launchPosition(), velocity);
         return Outcome.ORBIT;
     }
@@ -501,13 +533,16 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         super.saveAdditional(output);
         if (modelChoice != SpacecraftModel.AUTO) output.store("spacecraft_model", SpacecraftModel.CODEC, modelChoice);
         serializeMultiblock(output);
+
         if (!pattern.isEmpty()) output.store("pattern", ItemStack.CODEC, pattern.getItem(0));
         if (owner != null) output.store("network", UUIDUtil.CODEC, owner);
         output.putString("owner_name", ownerName);
+
         if (savedPattern != null) {
             output.store("saved_pattern", CubeSatData.CODEC, savedPattern);
             output.store("saved_plan", FlightPlan.CODEC, savedPlan);
         }
+
         output.putLong("last_speed", lastSpeed);
         output.putString("last_outcome", lastOutcome.name());
     }
@@ -518,11 +553,13 @@ public class LaunchRampBlockEntity extends NetworkedBlockEntity implements GeoBl
         super.loadAdditional(input);
         modelChoice = input.read("spacecraft_model", SpacecraftModel.CODEC).orElse(SpacecraftModel.AUTO);
         deserializeMultiblock(input);
+
         pattern.setItem(0, input.read("pattern", ItemStack.CODEC).orElse(ItemStack.EMPTY));
         owner = input.read("network", UUIDUtil.CODEC).orElse(null);
         ownerName = input.getStringOr("owner_name", "");
         savedPattern = input.read("saved_pattern", CubeSatData.CODEC).orElse(null);
         savedPlan = input.read("saved_plan", FlightPlan.CODEC).orElse(FlightPlan.empty());
+
         lastSpeed = input.getLongOr("last_speed", 0);
         lastOutcome = Outcome.valueOf(input.getStringOr("last_outcome", Outcome.NONE.name()));
     }

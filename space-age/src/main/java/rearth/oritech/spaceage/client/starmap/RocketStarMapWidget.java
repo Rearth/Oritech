@@ -48,34 +48,46 @@ public final class RocketStarMapWidget extends UIComponent {
     // Celestial object state, orbit geometry, and object hover detection.
     private final StarMapObjects mapObjects = new StarMapObjects();
     private final StarMapIconGroups iconGroups = new StarMapIconGroups();
+
     // One rocket icon at the end of each surviving branch.
     private final List<BranchMarker> rocketMarkers = new ArrayList<>();
+
     private final ActiveRocketData rocket;
     // Group boosters released together into one map marker.
     private final List<SeparationMarker> separationMarkers = new ArrayList<>();
+
     // Find a branch preview for selection and statistics.
     private final Map<UUID, RocketFlightPathCalculator.CraftPath> pathsByBranch = new HashMap<>();
     // Full visible path detail for tooltips, rebuilt only when the view or flight changes.
     private final Map<UUID, List<RenderedPathSegment>> renderedPathsByBranch = new HashMap<>();
+
     // Find the card behind a sample or arrival event.
     private final Map<UUID, SpaceSimulation.FlightPlanAction> actionsById = new HashMap<>();
     // Stable fallback labels shared with the assembler's segment ordering.
     private final Map<SpaceSimulation.SegmentRef, String> defaultSegmentNames = new HashMap<>();
+
     // Tell the planner when the player selects a surface or orbit.
     private final Consumer<NavigationSelection> selectionListener;
     // Ask the planner to open the target's right-click menu.
     private final Consumer<NavigationContextRequest> contextMenuListener;
+
     private final StarMapCamera camera = new StarMapCamera();
+
     // Header controls restore useful views after manual panning and zooming.
     private final ButtonWidget fitSystemButton;
     private final ButtonWidget fitRouteButton;
     private final ToggleWidget beamsButton;
     private final ToggleWidget sunButton;
+
+    // Fleet view: craft models, collapsed craft and the names of their segments.
     private Map<UUID, SpacecraftIcon.Pose> fleetCraft = Map.of();
     private Set<UUID> hiddenBranches = Set.of();
     private Map<UUID, Map<SpaceSimulation.SegmentRef, String>> branchSegmentNames = Map.of();
+
+    // Options in the legend.
     private boolean showBeams = true;
     private Runnable sunVisibilityListener;
+
     // Simplified draw geometry is reused while the player is looking at a stationary map.
     private List<StarMapLineRenderer.Line> cachedLines = List.of();
     private List<StarMapLineRenderer.Line> cachedFlightLines = List.of();
@@ -83,16 +95,20 @@ public final class RocketStarMapWidget extends UIComponent {
     private View cachedView;
     // A stationary pointer does not need another search through all trajectory samples every frame.
     private PathHover cachedPathHover;
+
     // World-space curves rebuilt only when the flight preview changes.
     private RocketMapPaths mapPaths;
+
     // Current solar system and draft plan used for labels and selection.
     private SpaceSimulation.FlightPlannerSnapshot snapshot;
     // Calculated flight samples and events shown by the map.
     private RocketFlightPathCalculator.FlightPath flightPath;
+
     // Branch drawn brightly and used for the statistics panel.
     private UUID selectedBranch;
     // Surface or orbit currently selected in the planner.
     private NavigationSelection selectedTarget;
+
     // Object icon under the pointer this frame.
     private StarMapObjects.Entry hoveredObject;
     // Surface or orbit under the pointer, ready for selection.
@@ -101,19 +117,27 @@ public final class RocketStarMapWidget extends UIComponent {
     private SeparationMarker hoveredSeparation;
     // Path state under the pointer, including interpolated speed.
     private StarMapTooltip.PathPoint hoveredPathPoint;
+
     // Communication nodes whose relay slots are drawn as coverage rings.
     private List<SpaceCommunications.Node> coverageNodes = List.of();
+
     // A left-button press is active inside the map.
     private boolean dragging;
     // Prevent a pan from also selecting the target under the pointer.
     private boolean movedWhileDragging;
+
     // The planner can hide map tooltips while a popup is open.
     private boolean tooltipsEnabled = true;
     // The compact trajectory key expands only when requested.
     private boolean legendExpanded;
+
     private UIComponent hoveredMapControl;
+
+    // Names of craft, and of those towing an asteroid.
     private Map<UUID, Component> craftLabels = Map.of();
     private Map<UUID, Component> tugNames = Map.of();
+
+    // Range of the ground antennas. Negative values draw no ring.
     private double commandAltitude = -2;
 
     public RocketStarMapWidget(int x, int y, int width, int height,
@@ -130,12 +154,14 @@ public final class RocketStarMapWidget extends UIComponent {
         this.selectionListener = selectionListener;
         this.contextMenuListener = contextMenuListener;
         this.selectedTarget = selectedTarget;
+
         beamsButton = new ToggleWidget(0, 0, 130,
                 Component.translatable("screen.oritech_space_age.map.beams"), showBeams, (toggle, value) -> {
             showBeams = value;
             cachedView = null;
         }).withTextColor(0xFFCAD8E5);
         beamsButton.withTooltip(Component.translatable("screen.oritech_space_age.map.beams_tooltip"));
+
         sunButton = new ToggleWidget(0, 0, 180, Component.translatable("screen.oritech_space_age.sun_filter"),
                 FleetViewPreferences.showSun(), (toggle, value) -> {
             FleetViewPreferences.toggleSun();
@@ -145,20 +171,24 @@ public final class RocketStarMapWidget extends UIComponent {
             if (sunVisibilityListener != null) sunVisibilityListener.run();
         }).withTextColor(0xFFCAD8E5);
         sunButton.withTooltip(Component.translatable("screen.oritech_space_age.sun_filter_tooltip"));
+
         fitSystemButton = SpaceAgeButtons.darkPanel(x + width - 118, y + 3, 52, 14,
                 Component.translatable("screen.oritech_space_age.map.fit_system"), ignored -> fitSystem());
         fitSystemButton.withTooltip(
                 Component.translatable("screen.oritech_space_age.map.fit_system_tooltip"),
                 Component.translatable("screen.oritech_space_age.map_controls"));
+
         fitRouteButton = SpaceAgeButtons.darkPanel(x + width - 62, y + 3, 52, 14,
                 Component.translatable("screen.oritech_space_age.map.fit_route"), ignored -> fitFlightPath());
         fitRouteButton.withTooltip(
                 Component.translatable("screen.oritech_space_age.map.fit_route_tooltip"),
                 Component.translatable("screen.oritech_space_age.map_controls"));
+
         var segments = SpaceSimulation.SegmentRef.displayOrder(rocket);
         for (int index = 0; index < segments.size(); index++) {
             defaultSegmentNames.put(segments.get(index), "S" + (index + 1));
         }
+
         updateFlightPath(snapshot, flightPath, selectedBranch);
         fitSystem();
         fitFlightPath();
@@ -186,6 +216,7 @@ public final class RocketStarMapWidget extends UIComponent {
 
         if (object.type() == SpaceObjects.ObjectType.WAYPOINT)
             return Component.translatable("screen.oritech_space_age.waypoint", Math.round(object.x()), Math.round(object.y()));
+
         if (object.type() == SpaceObjects.ObjectType.RESOURCE_BODY)
             return StarMapObjects.resourceBodyText(object, "name", object.name());
         return object.name().isBlank() ? objectName(object.type()) : Component.literal(object.name());
@@ -210,23 +241,28 @@ public final class RocketStarMapWidget extends UIComponent {
                                  UUID selectedBranch) {
 
         mapObjects.setStationCraft(snapshot.stations());
+
         if (flightPath.equals(this.flightPath) && Objects.equals(selectedBranch, this.selectedBranch)
                 && this.snapshot != null && snapshot.objects().equals(this.snapshot.objects())
                 && snapshot.plan().equals(this.snapshot.plan())) return;
+
         this.snapshot = snapshot;
         mapObjects.setSnapshot(snapshot);
         this.flightPath = flightPath;
         mapPaths = new RocketMapPaths(snapshot.plan(), flightPath, mapObjects::surfacePosition);
         this.selectedBranch = selectedBranch;
         fitRouteButton.setActive(flightPath.paths().stream().anyMatch(path -> path.samples().size() > 1));
+
         pathsByBranch.clear();
         renderedPathsByBranch.clear();
         cachedView = null;
         cachedPathHover = null;
+
         actionsById.clear();
         snapshot.plan().branches().forEach(branch -> branch.actions()
                 .forEach(action -> actionsById.put(action.id(), action)));
         flightPath.paths().forEach(path -> pathsByBranch.put(path.branchId(), path));
+
         updateRocketMarkers();
         updateSeparationMarkers();
     }
@@ -236,11 +272,13 @@ public final class RocketStarMapWidget extends UIComponent {
         rocketMarkers.clear();
         var choice = rocket.modelChoice();
         var structures = choice == SpacecraftModel.AUTO ? RocketPayloads.planView(rocket).getStaticSegments().values() : List.<StaticRocketSegment>of();
+
         for (var path : flightPath.paths()) {
             if (path.samples().isEmpty()
                     || path.terminalState() == RocketFlightPathCalculator.TerminalState.EXPLODED
                     || path.terminalState() == RocketFlightPathCalculator.TerminalState.STATION_KEEPING_EXHAUSTED
                     || path.terminalState() == RocketFlightPathCalculator.TerminalState.DESTROYED) continue;
+
             var last = path.samples().getLast();
             var model = choice;
             if (choice == SpacecraftModel.AUTO) {
@@ -249,6 +287,7 @@ public final class RocketStarMapWidget extends UIComponent {
                         .filter(segment -> last.connectedSegments().contains(SpaceSimulation.SegmentRef.of(segment))).toList();
                 model = choice.resolve(SolarPower.rating(branchStructures) > 0);
             }
+
             rocketMarkers.add(new BranchMarker(path.branchId(), last.timeSeconds(), last.x(), last.y(),
                     new SpacecraftIcon.Pose(model, finalHeading(path))));
         }
@@ -265,6 +304,7 @@ public final class RocketStarMapWidget extends UIComponent {
                         event.x(), event.y(), new ArrayList<>(), new ArrayList<>());
                 separationMarkers.add(marker);
             }
+
             marker.segments.add(event.segment());
             marker.childBranches.add(event.childBranchId());
         }
@@ -304,12 +344,15 @@ public final class RocketStarMapWidget extends UIComponent {
             for (int i = 0; i < path.samples().size(); i++) {
                 var sample = path.samples().get(i);
                 points.add(new StarMapCamera.Point(sample.x(), sample.y()));
+
+                // Include where the craft is heading, as the path between two samples is curved.
                 if (i + 1 < path.samples().size()) {
                     var duration = path.samples().get(i + 1).timeSeconds() - sample.timeSeconds();
                     points.add(new StarMapCamera.Point(sample.x() + sample.velocityX() * duration * .5,
                             sample.y() + sample.velocityY() * duration * .5));
                 }
             }
+
             for (var moment : path.actionMoments()) {
                 var action = actionsById.get(moment.actionId());
                 if (action != null && action.type() == SpaceSimulation.ActionType.NAVIGATE_TO) {
@@ -317,6 +360,7 @@ public final class RocketStarMapWidget extends UIComponent {
                 }
             }
         }
+
         if (points.size() > 1) {
             var first = points.getFirst();
             var hasRoute = points.stream().anyMatch(point -> Math.hypot(
@@ -331,10 +375,12 @@ public final class RocketStarMapWidget extends UIComponent {
 
         camera.advanceZoom();
         camera.advancePan();
+
         var viewportX = viewportX();
         var viewportY = viewportY();
         var viewportWidth = viewportWidth();
         var viewportHeight = viewportHeight();
+
         graphics.enableScissor(viewportX, viewportY, viewportX + viewportWidth, viewportY + viewportHeight);
         // Keep the animated portal backdrop; a dark veil preserves path and label contrast above it.
         var textures = Minecraft.getInstance().getTextureManager();
@@ -347,6 +393,7 @@ public final class RocketStarMapWidget extends UIComponent {
         graphics.fill(viewportX, viewportY, viewportX + viewportWidth, viewportY + viewportHeight, 0x99030810);
 
         var viewport = new StarMapObjects.Viewport(viewportX, viewportY, viewportWidth, viewportHeight);
+        // Towed asteroids follow the craft along its path.
         mapObjects.beginTugFrame();
         for (var marker : rocketMarkers) {
             var path = pathsByBranch.get(marker.branchId);
@@ -355,6 +402,7 @@ public final class RocketStarMapWidget extends UIComponent {
             var position = mapPaths.renderedWorldPosition(marker.branchId, marker.timeSeconds, motion.x(), motion.y());
             mapObjects.moveTug(marker.branchId, motion.x(), motion.y(), position.x(), position.y(), motion.vx(), motion.vy(), camera);
         }
+
         mapObjects.renderSurfaceDiscs(graphics, camera, viewport);
         mapObjects.renderSunGlow(graphics, camera, viewport);
 
@@ -362,6 +410,8 @@ public final class RocketStarMapWidget extends UIComponent {
         hoveredSelection = null;
         hoveredSeparation = null;
         hoveredPathPoint = null;
+
+        // Hide icons which would overlap others.
         var icons = mapObjects.groupIcons(camera, viewport, selectedTarget);
         for (var marker : rocketMarkers) {
             var position = renderedPosition(marker.branchId, marker.timeSeconds, marker.worldX, marker.worldY);
@@ -370,32 +420,42 @@ public final class RocketStarMapWidget extends UIComponent {
             icons.add(new Icon(marker.branchId, SpaceObjects.ObjectType.CRAFT, position.x, position.y,
                     marker.branchId.equals(selectedBranch) || selectedTarget != null && selectedTarget.objectId().equals(marker.branchId)));
         }
+
         var hiddenIcons = iconGroups.hidden(icons);
         var visibleIcons = mapObjects.visibleIcons(camera, viewport, hiddenIcons);
+
         prepareLines(viewport, visibleIcons);
         StarMapLineRenderer.submit(graphics, cachedLines, viewportX, viewportY, viewportWidth, viewportHeight);
+
         var tugLines = new ArrayList<StarMapLineRenderer.Line>();
         mapObjects.addTugReferenceLines(tugLines, camera, viewport, selectedTarget, visibleIcons);
         StarMapLineRenderer.submit(graphics, tugLines, viewportX, viewportY, viewportWidth, viewportHeight);
+
         findHoveredPath(mouseX, mouseY);
         hoveredObject = mapObjects.renderIcons(graphics, camera, viewport, selectedTarget, mouseX, mouseY, delta,
                 isInsideViewport(mouseX, mouseY), visibleIcons);
+
         graphics.nextStratum();
         StarMapLineRenderer.submit(graphics, cachedFlightLines, viewportX, viewportY, viewportWidth, viewportHeight);
         StarMapBeamRenderer.submit(graphics, cachedBeamLinks, viewportX, viewportY, viewportWidth, viewportHeight);
+
         if (isInsideViewport(mouseX, mouseY))
             hoveredSelection = mapObjects.findHoveredOrbit(mouseX, mouseY, camera, viewport, hoveredObject);
+
         if (hoveredPathPoint != null && hoveredObject != null
                 && hoveredObject.data().type() == SpaceObjects.ObjectType.SURVEY_REGION) {
             hoveredObject = null;
             hoveredSelection = null;
         }
+
         for (var marker : rocketMarkers)
             if (!hiddenIcons.contains(marker.branchId)) renderRocket(graphics, marker, mouseX, mouseY, delta);
+
         renderSeparations(graphics, mouseX, mouseY);
         graphics.disableScissor();
 
         StarMapOverlay.render(graphics, x, y, width, height, selectedTargetLabel(), legendExpanded, commandAltitude >= 0);
+
         fitSystemButton.render(graphics, mouseX, mouseY, delta);
         fitRouteButton.render(graphics, mouseX, mouseY, delta);
         if (legendExpanded) {
@@ -403,6 +463,7 @@ public final class RocketStarMapWidget extends UIComponent {
             beamsButton.render(graphics, mouseX, mouseY, delta);
             sunButton.render(graphics, mouseX, mouseY, delta);
         }
+
         hoveredMapControl = fitSystemButton.isMouseOver(mouseX, mouseY) ? fitSystemButton
                 : fitRouteButton.isMouseOver(mouseX, mouseY) ? fitRouteButton
                   : legendExpanded && beamsButton.isMouseOver(mouseX, mouseY) ? beamsButton
@@ -413,15 +474,19 @@ public final class RocketStarMapWidget extends UIComponent {
 
         var view = new View(camera.revision(), x, y, width, height, selectedTarget, visibleIcons);
         if (view.equals(cachedView)) return;
+
         var lines = new ArrayList<StarMapLineRenderer.Line>();
         mapObjects.addReferenceLines(lines, camera, viewport, selectedTarget, visibleIcons);
         addCoverage(lines, viewport);
         cachedLines = StarMapLineSimplifier.simplify(lines, viewport.x(), viewport.y(), viewport.width(), viewport.height());
+
         lines.clear();
         addFlightPaths(lines);
+
         cachedBeamLinks = List.of();
         if (showBeams) addBeamLinks(lines, viewport);
         cachedFlightLines = StarMapLineSimplifier.simplify(lines, viewport.x(), viewport.y(), viewport.width(), viewport.height());
+
         cachedView = view;
         cachedPathHover = null;
     }
@@ -430,23 +495,29 @@ public final class RocketStarMapWidget extends UIComponent {
 
         var links = new ArrayList<StarMapBeamRenderer.Link>();
         var targets = snapshot.mapObjects().stream().collect(Collectors.toMap(target -> target.id(), target -> target, (first, second) -> first));
+
         for (var branch : snapshot.plan().branches()) {
             var action = branch.actions().stream().filter(a -> !a.isGenerated()).findFirst().orElse(null);
             if (action == null || action.type() != SpaceSimulation.ActionType.BEAM_POWER) continue;
+
             var path = pathsByBranch.get(branch.id());
             if (path == null || path.samples().isEmpty()) continue;
             var sample = path.samples().getFirst();
+
             var target = targets.get(action.targetId());
             if (target == null) continue;
             var from = camera.project(sample.x(), sample.y(), viewport.x(), viewport.y(), viewport.width(), viewport.height());
             var to = camera.project(target.x(), target.y(), viewport.x(), viewport.y(), viewport.width(), viewport.height());
+
             var selected = branch.id().equals(selectedBranch);
             if (!StarMapLineSimplifier.intersects(from.x(), from.y(), to.x(), to.y(),
                     viewport.x(), viewport.y(), viewport.width(), viewport.height(), 4)) continue;
+
             if (selected)
                 lines.add(new StarMapLineRenderer.Line(from.x(), from.y(), to.x(), to.y(), 0x2467DEFF, 4, true));
             lines.add(new StarMapLineRenderer.Line(from.x(), from.y(), to.x(), to.y(), selected ? 0xDD67DEFF : 0x7267DEFF,
                     selected ? 1.6f : 1.0f, true));
+
             var link = StarMapBeamRenderer.project(from.x(), from.y(), to.x(), to.y(), branch.id(), selected,
                     viewport.x(), viewport.y(), viewport.width(), viewport.height());
             if (link != null) links.add(link);
@@ -484,6 +555,7 @@ public final class RocketStarMapWidget extends UIComponent {
 
         rocketMarkers.clear();
         mapObjects.setFleetMarkers(times.keySet());
+
         times.forEach((id, time) -> {
             var path = pathsByBranch.get(id);
             var craft = fleetCraft.get(id);
@@ -524,15 +596,19 @@ public final class RocketStarMapWidget extends UIComponent {
 
     private void addCoverage(List<StarMapLineRenderer.Line> lines, StarMapObjects.Viewport viewport) {
 
+        // Ground antennas are shown as a dashed ring.
         if (commandAltitude >= 0) {
             var radius = SpaceObjects.EARTH_RADIUS + commandAltitude;
             for (int part = 0; part < 128; part += 2)
                 addEarthArc(lines, viewport, radius, part * Math.PI * 2 / 128, (part + 1) * Math.PI * 2 / 128, 0xFF5AD6EB, 1.4f);
         }
+
+        // Relay slots in orbit are shown as arcs, and are green once a craft with an antenna is in place.
         for (var band : List.of(SpaceSimulation.OrbitBand.LOW, SpaceSimulation.OrbitBand.HIGH)) {
             var count = SpaceBalance.slots(band);
             var covered = coverageNodes.stream().filter(n -> n.orbit() == band && !n.ground() && n.slot() >= 0 && n.antennas() > 0)
                     .map(SpaceCommunications.Node::slot).collect(Collectors.toSet());
+
             for (int slot = 0; slot < count; slot++)
                 for (int part = 0; part < 8; part++) {
                     var start = Math.PI + (slot - .45 + part * .9 / 8) * Math.PI * 2 / count;
@@ -559,8 +635,10 @@ public final class RocketStarMapWidget extends UIComponent {
         renderedPathsByBranch.clear();
         for (var path : flightPath.paths()) {
             if (hiddenBranches.contains(path.branchId())) continue;
+
             var renderedSegments = renderedPathSegments(path);
             renderedPathsByBranch.put(path.branchId(), renderedSegments);
+
             var arrowActions = new HashSet<UUID>();
             for (var segment : renderedSegments) {
                 var second = segment.secondSample;
@@ -572,8 +650,11 @@ public final class RocketStarMapWidget extends UIComponent {
                     case PARACHUTE -> 0xFF80E0CA;
                 };
                 if (!path.branchId().equals(selectedBranch)) color = color & 0x00FFFFFF | 0x66000000;
+
                 lines.add(new StarMapLineRenderer.Line(segment.from.x, segment.from.y, segment.to.x, segment.to.y, color,
                         path.branchId().equals(selectedBranch) ? 1.3f : 0.8f, true));
+
+                // One arrow per card, on its first piece which is long enough.
                 var dx = segment.to.x - segment.from.x;
                 var dy = segment.to.y - segment.from.y;
                 var length = Math.hypot(dx, dy);
@@ -587,6 +668,7 @@ public final class RocketStarMapWidget extends UIComponent {
                 }
             }
         }
+
         // Navigation boundaries remain visible even when the following turn happens inside the target region.
         for (var path : flightPath.paths()) {
             if (hiddenBranches.contains(path.branchId())) continue;
@@ -595,15 +677,18 @@ public final class RocketStarMapWidget extends UIComponent {
                 var action = actionsById.get(moment.actionId());
                 if (!moment.completed() || action == null || action.type() != SpaceSimulation.ActionType.NAVIGATE_TO)
                     continue;
+
                 var point = renderedPosition(path.branchId(), moment.timeSeconds(), moment.x(), moment.y());
                 if (!StarMapLineSimplifier.intersects(point.x, point.y, point.x, point.y,
                         viewportX(), viewportY(), viewportWidth(), viewportHeight(), 4)) continue;
+
                 lines.add(new StarMapLineRenderer.Line(point.x, point.y - 3, point.x + 3, point.y, color, 1, true));
                 lines.add(new StarMapLineRenderer.Line(point.x + 3, point.y, point.x, point.y + 3, color, 1, true));
                 lines.add(new StarMapLineRenderer.Line(point.x, point.y + 3, point.x - 3, point.y, color, 1, true));
                 lines.add(new StarMapLineRenderer.Line(point.x - 3, point.y, point.x, point.y - 3, color, 1, true));
             }
         }
+
         for (var path : flightPath.asteroidPaths()) {
             for (var segment : mapPaths.renderedAsteroidPathSegments(path)) {
                 var from = project(segment.from().x(), segment.from().y());
@@ -630,6 +715,7 @@ public final class RocketStarMapWidget extends UIComponent {
         if (!StarMapLineSimplifier.intersects(position.x, position.y, position.x, position.y,
                 viewportX(), viewportY(), viewportWidth(), viewportHeight(), 8)) return;
         SpacecraftIcon.draw(graphics, position.x, position.y, marker.craft, StarMapCamera.PLANE_TILT);
+
         var label = craftLabels.get(marker.branchId);
         if (label != null && camera.zoom() >= StarMapObjects.CRAFT_NAME_ZOOM) {
             var font = Minecraft.getInstance().font;
@@ -647,12 +733,14 @@ public final class RocketStarMapWidget extends UIComponent {
             var position = renderedPosition(marker.branchId, marker.timeSeconds, marker.worldX, marker.worldY);
             if (!StarMapLineSimplifier.intersects(position.x, position.y, position.x, position.y,
                     viewportX(), viewportY(), viewportWidth(), viewportHeight(), 8)) continue;
+
             var markerX = (int) Math.round(position.x);
             var markerY = (int) Math.round(position.y);
             var selected = marker.branchId.equals(selectedBranch) || marker.childBranches.contains(selectedBranch);
             var color = selected ? 0xFFFFD45C : 0xAAFFD45C;
             graphics.fill(markerX - 1, markerY - 5, markerX + 2, markerY + 6, color);
             graphics.fill(markerX - 5, markerY - 1, markerX + 6, markerY + 2, color);
+
             if (isInsideViewport(mouseX, mouseY) && Math.hypot(mouseX - position.x, mouseY - position.y) <= 7) {
                 hoveredSeparation = marker;
             }
@@ -672,6 +760,7 @@ public final class RocketStarMapWidget extends UIComponent {
             hoveredPathPoint = cachedPathHover.point;
             return;
         }
+
         double closestDistance = 6;
         for (var path : flightPath.paths()) {
             var renderedSegments = renderedPathsByBranch.get(path.branchId());
@@ -683,6 +772,7 @@ public final class RocketStarMapWidget extends UIComponent {
                 if (mouseX < Math.min(from.x, to.x) - closestDistance || mouseX > Math.max(from.x, to.x) + closestDistance
                         || mouseY < Math.min(from.y, to.y) - closestDistance || mouseY > Math.max(from.y, to.y) + closestDistance)
                     continue;
+
                 var lineX = to.x - from.x;
                 var lineY = to.y - from.y;
                 var lengthSquared = lineX * lineX + lineY * lineY;
@@ -691,6 +781,7 @@ public final class RocketStarMapWidget extends UIComponent {
                 var nearestX = from.x + lineX * progress;
                 var nearestY = from.y + lineY * progress;
                 var distance = Math.hypot(mouseX - nearestX, mouseY - nearestY);
+
                 if (distance < closestDistance) {
                     closestDistance = distance;
                     // Samples describe the interval ending at that sample, matching the path's colour.
@@ -701,6 +792,7 @@ public final class RocketStarMapWidget extends UIComponent {
                 }
             }
         }
+
         cachedPathHover = new PathHover(mouseX, mouseY, hoveredPathPoint);
     }
 
@@ -711,6 +803,7 @@ public final class RocketStarMapWidget extends UIComponent {
         if (object != null && (object.data().type() == SpaceObjects.ObjectType.SURVEY_REGION
                 || object.data().type() == SpaceObjects.ObjectType.WAYPOINT))
             return objectName(object.data());
+
         return object == null ? null : Component.translatable("screen.oritech_space_age.selected_target",
                 objectName(object.data()), orbitName(selectedTarget.orbit));
     }
@@ -743,19 +836,24 @@ public final class RocketStarMapWidget extends UIComponent {
             if (beamsButton.isMouseOver(mouseX, mouseY) && beamsButton.handleClick(mouseX, mouseY, button)) return true;
             if (sunButton.isMouseOver(mouseX, mouseY) && sunButton.handleClick(mouseX, mouseY, button)) return true;
         }
+
         if (fitSystemButton.isMouseOver(mouseX, mouseY)
                 && fitSystemButton.handleClick(mouseX, mouseY, button)) return true;
         if (fitRouteButton.isMouseOver(mouseX, mouseY)
                 && fitRouteButton.handleClick(mouseX, mouseY, button)) return true;
+
         if (button == 0 && StarMapOverlay.isOverLegend(mouseX, mouseY, x, y, width, height, legendExpanded)) {
             legendExpanded = !legendExpanded;
             return true;
         }
+
         if (!isInsideViewport(mouseX, mouseY)) return false;
+
         if (button == 1 && hoveredSelection != null) {
             contextMenuListener.accept(new NavigationContextRequest(hoveredSelection, (int) mouseX, (int) mouseY));
             return true;
         }
+
         if (button == 1) {
             var point = camera.unproject(mouseX, mouseY, viewportX(), viewportY(), viewportWidth(), viewportHeight());
             var selection = new NavigationSelection(UUID.randomUUID(), SpaceSimulation.OrbitBand.SURFACE,
@@ -763,7 +861,9 @@ public final class RocketStarMapWidget extends UIComponent {
             contextMenuListener.accept(new NavigationContextRequest(selection, (int) mouseX, (int) mouseY));
             return true;
         }
+
         if (button != 0) return false;
+
         dragging = true;
         movedWhileDragging = false;
         camera.beginDrag();
@@ -777,7 +877,9 @@ public final class RocketStarMapWidget extends UIComponent {
         if (hoveredObject != null && (focus == null || focus.orbit() == SpaceSimulation.OrbitBand.SURFACE)) {
             focus = mapObjects.outermostOrbit(hoveredObject);
         }
+
         if (focus == null) return false;
+
         dragging = false;
         selectedTarget = focus;
         selectionListener.accept(focus);
@@ -801,8 +903,10 @@ public final class RocketStarMapWidget extends UIComponent {
         if (beamsButton.handleMouseRelease(mouseX, mouseY, button) || fitSystemButton.handleMouseRelease(mouseX, mouseY, button)
                 || fitRouteButton.handleMouseRelease(mouseX, mouseY, button)) return true;
         if (!dragging || button != 0) return false;
+
         dragging = false;
         camera.endDrag();
+
         if (!movedWhileDragging && hoveredSelection != null) {
             selectedTarget = hoveredSelection;
             selectionListener.accept(selectedTarget);
@@ -823,11 +927,14 @@ public final class RocketStarMapWidget extends UIComponent {
     public List<Component> getTooltip() {
 
         if (!tooltipsEnabled) return List.of();
+
         if (hoveredMapControl != null)
             return hoveredMapControl.hasTooltip() ? hoveredMapControl.getTooltip() : List.of();
+
         StarMapObjects.Entry object = hoveredSelection == null ? hoveredObject : mapObjects.byId(hoveredSelection.objectId);
         var separation = hoveredSeparation == null ? null
                 : new StarMapTooltip.Separation(hoveredSeparation.stage, hoveredSeparation.timeSeconds, hoveredSeparation.segments);
+
         return StarMapTooltip.build(separation, object == null ? null : mapObjects.displayedData(object), hoveredSelection,
                 hoveredPathPoint,
                 snapshot.plan(), defaultSegmentNames, branchSegmentNames, id -> {

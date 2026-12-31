@@ -66,10 +66,15 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public static final int REDSTONE_POWERED = 1;
     public static final int REDSTONE_PULSE = 2;
     public static final int REDSTONE_MODES = 3;
+
     private static final int DEFAULT_PHASE_TICKS = 20;
     private static final GameProfile ROBOT_PROFILE = new GameProfile(
             UUID.nameUUIDFromBytes("oritech_robot_arm".getBytes(StandardCharsets.UTF_8)), "[Oritech Robot]");
+
+    // Items held by the arm, until they are used or returned to storage.
     private final List<ItemStack> cargo = new ArrayList<>();
+
+    // program
     public RobotProgram program = RobotProgram.EMPTY;
     public int cursor;
     public boolean running;
@@ -78,6 +83,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public int redstoneMode = REDSTONE_IGNORED;
     public String status = "idle";
 
+    // addons
     @SyncField(SyncType.GUI_OPEN)
     public int yieldAddons;
     @SyncField(SyncType.GUI_OPEN)
@@ -85,15 +91,23 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     @SyncField({SyncType.INITIAL, SyncType.TICK})
     public Visual visual = new Visual(BlockPos.ZERO, Kind.PLACE, Phase.PREPARE, 0, DEFAULT_PHASE_TICKS, false, ItemStack.EMPTY, 0, BlockPos.ZERO, true, -1, -1);
+
+    // Deity held by this arm, and the grip it uses.
     private AlienDeityEntity captive;
     private int slot = -1;
+
+    // current movement
     private Phase phase = Phase.PREPARE;
     private int elapsed;
     private int duration = DEFAULT_PHASE_TICKS;
     private BlockPos motionStart;
     private boolean returnToWarp = true;
+
+    // redstone and retries
     private boolean powered;
     private boolean retry;
+
+    // Uses and breaks blocks in place of a player.
     private FakePlayer robot;
     private BlockPos breakingPos;
     private int breakingStage = -1;
@@ -125,40 +139,49 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
         addBurstTicks();
         if (robot != null) robot.getCooldowns().tick();
+
         var signal = hasRedstoneSignal(world, pos, state);
         var rising = signal && !powered;
         if (powered != signal) {
             powered = signal;
             setChanged();
         }
+
         if (redstoneMode == REDSTONE_PULSE && rising && !running && phase == Phase.PREPARE) {
             cursor = 0;
             running = true;
         }
+
         var active = running && isAssembled(state) && !disabledViaRedstone && (redstoneMode != REDSTONE_POWERED || signal);
         if (!active || program.actions().isEmpty()) {
             releaseGrip();
             updateVisual(false);
             return;
         }
+
         if (cursor >= program.actions().size()) cursor = 0;
         var action = program.actions().get(cursor);
+
         if (action.kind() == Kind.RESTRAIN) {
             restrain(world, action);
             return;
         }
+
         if (phase == Phase.PREPARE && !prepare(world, action)) {
             updateVisual(false);
             return;
         }
+
         if (!consumeEnergy()) {
             status = "no_energy";
             updateVisual(false);
             return;
         }
+
         consumeBurstTicks();
         status = "working";
         if (++elapsed >= duration) finishPhase(world, action);
+
         updateVisual(running);
         setChanged();
     }
@@ -233,12 +256,15 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var needsItem = action.kind() == Kind.PLACE || action.kind() == Kind.INTERACT && !action.item().isEmpty();
         if (issue.isEmpty() && needsItem && !reserve(action.item(), action.kind() == Kind.PLACE))
             issue = "missing_item";
+
         if (!issue.isEmpty()) {
             status = issue;
             if (skipBlocked) advance();
             return false;
         }
+
         if (action.kind() == Kind.PLACE) warpParticles(world);
+
         phase = Phase.APPROACH;
         elapsed = 0;
         duration = actionDuration(action, phase, true);
@@ -268,6 +294,8 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
                     retry = !skipBlocked;
                 }
                 phase = Phase.RETRACT;
+
+                // The way back to the warp port is only needed to drop or fetch an item.
                 var actions = program.actions();
                 var next = cursor + 1;
                 if (next == actions.size() && repeats()) next = 0;
@@ -284,12 +312,15 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
                     if (retry) {
                         retry = false;
                         phase = Phase.PREPARE;
-                    } else advance();
+                    } else {
+                        advance();
+                    }
                 }
             }
             default -> {
             }
         }
+
         if (phase != Phase.PREPARE) duration = actionDuration(action, phase, returnToWarp);
     }
 
@@ -301,11 +332,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             case RETRACT -> returning ? 28 : 1;
             default -> destroying ? 33 : 28;
         };
+
         var hardnessMultiplier = 1f;
         if (actionPhase == Phase.WORK && destroying) {
             var hardness = level.getBlockState(action.pos()).getDestroySpeed(level, action.pos());
             hardnessMultiplier = (float) Math.sqrt(Math.max(1, hardness));
         }
+
         return Math.max(1, Math.round(ticks * getSpeedMultiplier() * hardnessMultiplier));
     }
 
@@ -327,6 +360,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         phase = Phase.PREPARE;
         elapsed = 0;
         cursor++;
+
         if (cursor >= program.actions().size()) {
             cursor = 0;
             if (!repeats()) {
@@ -338,8 +372,8 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     }
 
     private void resetPlayback() {
-        releaseGrip();
 
+        releaseGrip();
         clearBreakingProgress();
         phase = Phase.PREPARE;
         elapsed = 0;
@@ -355,6 +389,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             status = "inventory_full";
             return false;
         }
+
         resetPlayback();
         running = !program.actions().isEmpty();
         setChanged();
@@ -382,10 +417,12 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             status = "wrong_binding";
             return false;
         }
+
         if (!deposit()) {
             status = "inventory_full";
             return false;
         }
+
         program = card;
         resetPlayback();
         running = start;
@@ -398,11 +435,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
         if (!inRange(action.pos()) || !level.hasChunkAt(action.pos())) return "out_of_range";
         var state = level.getBlockState(action.pos());
+
         if (action.kind() == Kind.PLACE) {
             if (!state.canBeReplaced()) return "occupied";
             if (!action.state().canSurvive(level, action.pos())) return "unsupported";
             return "";
         }
+
         if (state.isAir()) return "missing_block";
         if (!action.match().test(action.state(), state)) return "wrong_block";
         if (action.kind() == Kind.DESTROY && state.getDestroySpeed(level, action.pos()) < 0) return "unbreakable";
@@ -416,6 +455,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             var stack = inventory.getItem(slot);
             if (!(exactComponents ? ItemStack.isSameItemSameComponents(stack, wanted) : ItemStack.isSameItem(stack, wanted)))
                 continue;
+
             var reserved = stack.copyWithCount(1);
             try (var transaction = Transaction.openRoot()) {
                 if (inventory.extract(slot, ItemResource.of(stack), 1, transaction) == 1) {
@@ -459,13 +499,16 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             };
             robot.gameMode.changeGameModeForPlayer(GameType.SURVIVAL);
         }
+
         robot.setYRot(action.yaw());
         robot.setYHeadRot(action.yaw());
         robot.yHeadRotO = action.yaw();
         robot.setXRot(action.pitch());
+
         var eye = Vec3.atLowerCornerOf(action.pos()).add(action.hit()).subtract(robot.getLookAngle().scale(2));
         robot.setPos(eye.x, eye.y - robot.getEyeHeight(), eye.z);
         robot.setOldPosAndRot();
+
         robot.setShiftKeyDown(action.sneaking());
         robot.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         return robot;
@@ -475,10 +518,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
         var issue = checkAction(action);
         if (!issue.isEmpty()) return issue;
+
         var world = (ServerLevel) level;
         var player = positionRobot(action);
         var pos = action.pos();
+
         if (!world.mayInteract(player, pos)) return "protected";
+
         return switch (action.kind()) {
             case RESTRAIN -> "seeking";
             case DESTROY -> destroy(world, player, pos);
@@ -493,10 +539,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var bounds = new AABB(pos).inflate(1);
         var existing = new HashSet<UUID>();
         for (var drop : world.getEntitiesOfClass(ItemEntity.class, bounds)) existing.add(drop.getUUID());
+
         player.setItemInHand(InteractionHand.MAIN_HAND, harvestTool());
         var destroyed = player.gameMode.destroyBlock(pos);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
         if (!destroyed) return "protected";
+
         for (var drop : world.getEntitiesOfClass(ItemEntity.class, bounds)) {
             if (existing.contains(drop.getUUID())) continue;
             cargo.add(drop.getItem().copy());
@@ -511,9 +560,11 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     private ItemStack harvestTool() {
 
         if (!silkTouch && yieldAddons == 0) return ItemStack.EMPTY;
+
         var tool = new ItemStack(Items.NETHERITE_PICKAXE);
         tool.set(DataComponents.UNBREAKABLE, Unit.INSTANCE);
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+
         if (silkTouch) tool.enchant(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
         else tool.enchant(enchantments.getOrThrow(Enchantments.FORTUNE), yieldAddons);
         return tool;
@@ -522,17 +573,22 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     private String place(ServerLevel world, FakePlayer player, Action action) {
 
         if (cargo.isEmpty() || !(cargo.getFirst().getItem() instanceof BlockItem)) return "missing_item";
+
         // Placing through the item keeps multi-block placements and lets the block choose its own state.
         var held = cargo.getFirst();
+
         // Click the block the player placed against. Clicking the empty target instead makes blocks such as
         // buttons and addons ignore the clicked face and orient themselves by the look direction.
         var support = action.pos().relative(action.face().getOpposite());
         var hit = world.getBlockState(support).canBeReplaced() ? hitResult(action)
                 : new BlockHitResult(Vec3.atLowerCornerOf(action.pos()).add(action.hit()), action.face(), support, false);
+
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
         var result = player.gameMode.useItemOn(player, world, held, InteractionHand.MAIN_HAND, hit);
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
         if (!result.consumesAction()) return "failed";
+
         cargo.removeIf(ItemStack::isEmpty);
         return "";
     }
@@ -540,13 +596,16 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     private String interact(ServerLevel world, FakePlayer player, Action action) {
 
         if (!action.item().isEmpty() && cargo.isEmpty()) return "missing_item";
+
         var held = cargo.isEmpty() ? ItemStack.EMPTY : cargo.getFirst();
         player.setItemInHand(InteractionHand.MAIN_HAND, held);
         player.gameMode.useItemOn(player, world, held, InteractionHand.MAIN_HAND, hitResult(action));
+
         var remaining = player.getMainHandItem().copy();
         player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         cargo.clear();
         if (!remaining.isEmpty()) cargo.add(remaining);
+
         // Bucket replacements and other byproducts may be put directly into the player's inventory.
         var playerInventory = player.getInventory();
         for (int slot = 0; slot < playerInventory.getContainerSize(); slot++) {
@@ -555,6 +614,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             cargo.add(stack.copy());
             playerInventory.setItem(slot, ItemStack.EMPTY);
         }
+
         // A recorded click is one attempt, even when the item or block does nothing.
         return "";
     }
@@ -564,11 +624,14 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var actions = program.actions();
         var action = actions.isEmpty() ? null : actions.get(Math.min(cursor, actions.size() - 1));
         updateBreakingProgress(action, active);
+
         var held = cargo.isEmpty() ? ItemStack.EMPTY : cargo.getFirst();
         var next = new Visual(action == null ? worldPosition : action.pos(), action == null ? Kind.PLACE : action.kind(),
                 phase, elapsed, duration, active, held.copy(), level.getGameTime(), motionStart, returnToWarp,
                 captive == null ? -1 : captive.getId(), slot);
+
         if (next.sameMotion(visual)) return;
+
         visual = next;
         setChanged();
     }
@@ -579,11 +642,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             clearBreakingProgress();
             return;
         }
+
         if (!action.pos().equals(breakingPos)) {
             clearBreakingProgress();
             positionRobot(action);
             breakingPos = action.pos();
         }
+
         var stage = Math.min(9, elapsed * 10 / duration);
         if (stage != breakingStage) {
             level.destroyBlockProgress(robot.getId(), breakingPos, stage);
@@ -611,13 +676,16 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public void getAdditionalStatFromAddon(AddonBlock addonBlock) {
 
         super.getAdditionalStatFromAddon(addonBlock);
+
         var block = addonBlock.state().getBlock();
         if (block == BlockContent.MACHINE_YIELD_ADDON.get()) yieldAddons++;
         if (block == BlockContent.MACHINE_SILK_TOUCH_ADDON.get()) silkTouch = true;
+
         if (addonBlock.addonEntity() instanceof HeartOfTheMachineAddonEntity combi) {
             yieldAddons += combi.getYieldCount();
             silkTouch |= combi.hasSilk();
         }
+
         yieldAddons = Math.min(yieldAddons, 3);
     }
 
@@ -642,16 +710,16 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     @Override
     public void setRemoved() {
-        releaseGrip();
 
+        releaseGrip();
         clearBreakingProgress();
         super.setRemoved();
     }
 
     @Override
     public void onChunkUnloaded() {
-        releaseGrip();
 
+        releaseGrip();
         clearBreakingProgress();
         super.onChunkUnloaded();
     }
@@ -677,18 +745,21 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         super.saveAdditional(output);
         output.store("program", RobotProgram.CODEC, program);
         output.store("cargo", ItemStack.OPTIONAL_CODEC.listOf(), cargo);
+
         output.putInt("cursor", cursor);
         output.putInt("phase", phase.ordinal());
         output.store("motionStart", BlockPos.CODEC, motionStart);
         output.putBoolean("returnToWarp", returnToWarp);
         output.putInt("elapsed", elapsed);
         output.putInt("duration", duration);
+
         output.putBoolean("running", running);
         output.putBoolean("repeat", repeat);
         output.putBoolean("skipBlocked", skipBlocked);
         output.putInt("redstoneMode", redstoneMode);
         output.putBoolean("powered", powered);
         output.putBoolean("retry", retry);
+
         output.putInt("yield", yieldAddons);
         output.putBoolean("silkTouch", silkTouch);
     }
@@ -700,18 +771,21 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         program = input.read("program", RobotProgram.CODEC).orElse(RobotProgram.EMPTY);
         cargo.clear();
         cargo.addAll(input.read("cargo", ItemStack.OPTIONAL_CODEC.listOf()).orElse(List.of()));
+
         cursor = input.getIntOr("cursor", 0);
         phase = Phase.values()[Math.clamp(input.getIntOr("phase", 0), 0, Phase.values().length - 1)];
         motionStart = input.read("motionStart", BlockPos.CODEC).orElse(worldPosition);
         returnToWarp = input.getBooleanOr("returnToWarp", true);
         elapsed = input.getIntOr("elapsed", 0);
         duration = input.getIntOr("duration", DEFAULT_PHASE_TICKS);
+
         running = input.getBooleanOr("running", false);
         repeat = input.getBooleanOr("repeat", false);
         skipBlocked = input.getBooleanOr("skipBlocked", false);
         redstoneMode = Math.clamp(input.getIntOr("redstoneMode", REDSTONE_IGNORED), 0, REDSTONE_MODES - 1);
         powered = input.getBooleanOr("powered", false);
         retry = input.getBooleanOr("retry", false);
+
         yieldAddons = input.getIntOr("yield", 0);
         silkTouch = input.getBooleanOr("silkTouch", false);
     }
@@ -722,10 +796,12 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var controller = state.controller();
         controller.setTransitionTicks(0);
         state.setControllerSpeed(1);
+
         if (!isAssembled(getBlockState())) {
             controller.stopTriggeredAnimation();
             return state.setAndContinue(PACKAGED);
         }
+
         if (state.isCurrentAnimation(PACKAGED)) return state.setAndContinue(SETUP);
         if (state.isCurrentAnimation(SETUP) && !controller.hasAnimationFinished()) return PlayState.CONTINUE;
         return state.setAndContinue(IDLE);

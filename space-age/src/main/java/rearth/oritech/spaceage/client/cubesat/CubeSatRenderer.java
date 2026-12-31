@@ -39,10 +39,18 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
     private static final BlockDisplayContext DISPLAY_CONTEXT = BlockDisplayContext.create();
     // Share of the frame used by the miniature.
     private static final float INNER_SIZE = 0.75f;
-    // Renderer instances are recreated on resource reload, so cached models never outlive their resources.
-    private final Map<Long, Miniature> miniatures = new LinkedHashMap<>();
+    // Holds block entities of the current level, so it is cleared with the level and on resource reloads.
+    private static final Map<Long, Miniature> MINIATURES = new LinkedHashMap<>();
 
     public CubeSatRenderer(BlockEntityRendererProvider.Context context) {
+
+        // Renderers are recreated on resource reload, cached models must not outlive their resources.
+        clear();
+    }
+
+    public static void clear() {
+
+        MINIATURES.clear();
     }
 
     private static Miniature miniature(CubeSatData data, Level level) {
@@ -105,11 +113,11 @@ public class CubeSatRenderer implements BlockEntityRenderer<CubeSatBlockEntity, 
             state.cells = List.of();
             return;
         }
-        var miniature = miniatures.get(data.fingerprint());
+        var miniature = MINIATURES.get(data.fingerprint());
         if (miniature == null || miniature.level() != entity.getLevel()) {
             miniature = miniature(data, entity.getLevel());
-            if (miniatures.size() >= 64) miniatures.remove(miniatures.keySet().iterator().next());
-            miniatures.put(data.fingerprint(), miniature);
+            if (MINIATURES.size() >= 64) MINIATURES.remove(MINIATURES.keySet().iterator().next());
+            MINIATURES.put(data.fingerprint(), miniature);
         }
         state.cells = miniature.cells();
         state.scale = miniature.scale();

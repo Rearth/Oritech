@@ -179,7 +179,8 @@ public class RocketAssemblerMenu extends AbstractContainerMenu {
         return SpaceSimulationSavedData.getForPlayer(player)
                 .createFlightPlannerSnapshot(GlobalPos.of(player.level().dimension(), blockPos), rocket.getRocketId())
                 .withStations(RocketDocking.targets(missions, network))
-                .withOrbitSlots(MissionController.orbitSlots(missions, network, rocket.getRocketId()));
+                .withOrbitSlots(MissionController.orbitSlots(missions, network, rocket.getRocketId()))
+                .withCoverage(missions.communications.network(network).coverageAltitude());
     }
 
     public boolean canLaunch() {

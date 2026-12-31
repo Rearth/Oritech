@@ -148,9 +148,9 @@ class AsteroidImpactRulesTest {
                         150_000, 0, 0, 0, 2_000, 0.01f, 100,
                         SpaceObjects.DetectionState.PRECISE, "Payload", List.of()));
         var arrive = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.TIGHT);
+                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.SURFACE);
         var connect = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.CONNECT_ASTEROID)
-                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.TIGHT)
+                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.SURFACE)
                 .withSegments(List.of(segmentRef));
         var returnToEarth = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
                 .withTarget(SpaceObjects.EARTH_ID).withOrbit(SpaceSimulation.OrbitBand.LOW);
@@ -165,7 +165,7 @@ class AsteroidImpactRulesTest {
     }
 
     @Test
-    void releasedAsteroidStopsAtEarthAndConnectsFromEitherCloseOrbit() {
+    void releasedAsteroidStopsAtEarthAndConnectsOnlyAtTheSurface() {
 
         var segmentId = UUID.randomUUID();
         var segment = new StaticRocketSegment(segmentId,
@@ -182,7 +182,7 @@ class AsteroidImpactRulesTest {
                 -500_000, 0, 0, 0, 2_000, 0.01f, 100,
                 SpaceObjects.DetectionState.PRECISE, "Payload", List.of());
         var arrive = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.NAVIGATE_TO)
-                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.TIGHT);
+                .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.SURFACE);
         var connect = SpaceSimulation.FlightPlanAction.create(SpaceSimulation.ActionType.CONNECT_ASTEROID)
                 .withTarget(asteroidId).withOrbit(SpaceSimulation.OrbitBand.SURFACE)
                 .withSegments(List.of(segmentRef));
@@ -201,8 +201,7 @@ class AsteroidImpactRulesTest {
         var result = RocketFlightPathCalculator.calculate(rocket, List.of(earth, asteroid), plan);
         var moments = result.paths().getFirst().actionMoments();
         assertEquals(SpaceSimulation.FlightPlanAction.NO_TARGET, moments.get(0).attachedAsteroidId());
-        assertEquals(asteroidId, moments.get(1).attachedAsteroidId(),
-                "surface/tight selection should not prevent attachment");
+        assertEquals(asteroidId, moments.get(1).attachedAsteroidId());
         assertTrue(moments.stream().allMatch(RocketFlightPathCalculator.ActionMoment::completed));
         assertEquals(1, result.asteroidPaths().size());
         var asteroidPath = result.asteroidPaths().getFirst();
@@ -220,7 +219,15 @@ class AsteroidImpactRulesTest {
         assertTrue(dynamicResult.paths().getFirst().actionMoments().stream().allMatch(RocketFlightPathCalculator.ActionMoment::completed));
         assertEquals(asteroidId, dynamicResult.asteroidPaths().getFirst().asteroidId());
 
-        var flyby = arrive.withVelocity(SpaceSimulation.ArrivalVelocityMode.MAXIMUM, 0);
+        var tight = base.withBranches(List.of(base.root().withActions(List.of(arrive.withOrbit(SpaceSimulation.OrbitBand.TIGHT), connect))));
+        assertEquals(RocketFlightPathCalculator.TerminalState.UNSAFE_ASTEROID_APPROACH,
+                RocketFlightPathCalculator.calculate(rocket, List.of(earth, asteroid), tight).paths().getFirst().terminalState());
+
+        // Without any Earth landing card, the asteroid lands on the side it approaches from.
+        var drop = AsteroidImpactRules.landingAt(0, 60_000);
+        assertEquals(Math.PI / 2, SpaceBalance.surfaceAngle(drop.landingX(), drop.landingZ()), 1e-9);
+
+        var flyby = arrive.withOrbit(SpaceSimulation.OrbitBand.TIGHT).withVelocity(SpaceSimulation.ArrivalVelocityMode.MAXIMUM, 0);
         var invalidPlan = base.withBranches(List.of(base.root().withActions(List.of(flyby, connect))));
         var invalidPath = RocketFlightPathCalculator.calculate(rocket, List.of(earth, asteroid), invalidPlan)
                 .paths().getFirst();

@@ -236,6 +236,16 @@ class SpacePowerTest {
         var idlePlan = receiver.plan;
         assertFalse(MissionController.redirectBeam(receiver, SpaceObjects.EARTH_ID, 0, 0, system, List.of(), targets));
         assertEquals(idlePlan, receiver.plan);
+
+        // The forecast accepts beams from any stationary craft in space, like the live mission.
+        for (var orbit : List.of(OrbitBand.LOW, OrbitBand.SURFACE)) {
+            var position = source.position.placed(SpaceObjects.EARTH_X + SpaceObjects.EARTH_RADIUS + orbit.altitude(), 0, 0, 0,
+                    SpaceObjects.EARTH_ID, orbit, -1);
+            var path = RocketFlightPathCalculator.calculateFrom(source.rocket, SpaceSimulation.GRAVITY_BODIES, source.plan, position).paths().getFirst();
+            // This craft has no complete aperture, which is only checked once its position is accepted.
+            assertEquals(orbit == OrbitBand.LOW ? RocketFlightPathCalculator.TerminalState.BEAM_APERTURE_REQUIRED
+                    : RocketFlightPathCalculator.TerminalState.BEAM_STATIONARY_REQUIRED, path.terminalState());
+        }
     }
 
     @Test
