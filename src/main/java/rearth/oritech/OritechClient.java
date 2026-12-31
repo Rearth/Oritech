@@ -120,6 +120,7 @@ public final class OritechClient {
         // zipline cable rendering uses the split-phase extraction/submission render flow
         neoEventBus.addListener(ActiveCableRenderer::onExtractRenderState);
         neoEventBus.addListener(ActiveCableRenderer::onSubmitGeometry);
+        neoEventBus.addListener(ZiplineFxHandler::onLogout);
 
         // ore-scanner highlight uses the same split-phase world-render flow
         neoEventBus.addListener(ResonatorRenderer::onAfterLevel);

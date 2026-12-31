@@ -10,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
@@ -47,8 +46,10 @@ import rearth.oritech.util.Geometry;
 import rearth.oritech.util.TooltipHelper;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 import static rearth.oritech.block.base.block.MultiblockMachine.ASSEMBLED;
@@ -56,10 +57,29 @@ import static rearth.oritech.block.base.block.MultiblockMachine.ASSEMBLED;
 
 public class CyberneticAugmentationCenterBlock extends HorizontalDirectionalBlock implements EntityBlock, TooltipProvider {
 
-    private final VoxelShape[] HITBOXES = computeShapes();
-    private final HashMap<Player, Long> lastContact = new HashMap<>();
+    private static final long TELEPORT_GRACE_TICKS = 20L;
+    private static final long CONTACT_COOLDOWN_TICKS = 15L;
 
-    public static Tuple<Long, Player> lastTeleportedPlayer;    // used to skip inv opening if a player just teleported in
+    private final VoxelShape[] HITBOXES = computeShapes();
+    // Keyed by UUID instead of Player so dead, logged-out, or unloaded players are never retained in memory
+    private static final Map<UUID, Long> LAST_CONTACT = new HashMap<>();
+    // Maps player UUID to arrival gameTime to skip auto-opening the menu right after portal teleportation
+    private static final Map<UUID, Long> LAST_TELEPORTED = new HashMap<>();
+
+    public static void recordPortalTeleport(Player player, long gameTime) {
+        LAST_TELEPORTED.values().removeIf(t -> gameTime - t < 0 || gameTime - t >= TELEPORT_GRACE_TICKS);
+        LAST_TELEPORTED.put(player.getUUID(), gameTime);
+    }
+
+    public static void clearPlayerState(UUID playerId) {
+        LAST_CONTACT.remove(playerId);
+        LAST_TELEPORTED.remove(playerId);
+    }
+
+    public static void clearAllPlayerStates() {
+        LAST_CONTACT.clear();
+        LAST_TELEPORTED.clear();
+    }
 
     public CyberneticAugmentationCenterBlock(Properties settings) {
         super(settings);
@@ -124,11 +144,16 @@ public class CyberneticAugmentationCenterBlock extends HorizontalDirectionalBloc
 
         if (!(entity instanceof Player player)) return;
 
-        if (lastTeleportedPlayer != null) {
-            var age = level.getGameTime() - lastTeleportedPlayer.getA();
-            if (age < 20) {
+        var playerId = player.getUUID();
+        var time = level.getGameTime();
+
+        var teleportTime = LAST_TELEPORTED.get(playerId);
+        if (teleportTime != null) {
+            var age = time - teleportTime;
+            if (age >= 0 && age < TELEPORT_GRACE_TICKS) {
                 return;
             }
+            LAST_TELEPORTED.remove(playerId);
         }
 
         var centerPos = pos.getBottomCenter().add(0, 0.2, 0);
@@ -136,13 +161,13 @@ public class CyberneticAugmentationCenterBlock extends HorizontalDirectionalBloc
         var dist = entity.position().distanceTo(centerPos);
 
         if (dist < 0.45) {
+            // Prune expired contact timestamps so stale UUIDs do not accumulate if a player disconnects or is fake
+            LAST_CONTACT.values().removeIf(t -> time - t < 0 || time - t > CONTACT_COOLDOWN_TICKS);
 
-            var ageWithoutContact = level.getGameTime() - lastContact.getOrDefault(player, 0L);
+            var previousContact = LAST_CONTACT.put(playerId, time);
+            var ageWithoutContact = previousContact == null ? Long.MAX_VALUE : time - previousContact;
 
-            var time = level.getGameTime();
-            lastContact.put(player, time);
-
-            if (ageWithoutContact > 15) {
+            if (ageWithoutContact < 0 || ageWithoutContact > CONTACT_COOLDOWN_TICKS) {
                 var locked = lockPlayer(player, centerPos, state);
                 if (locked) {
                     var blockEntity = (CyberneticAugmentationCenterEntity) level.getBlockEntity(pos);

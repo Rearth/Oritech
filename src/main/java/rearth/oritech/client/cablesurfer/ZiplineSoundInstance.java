@@ -19,12 +19,23 @@ public class ZiplineSoundInstance extends AbstractTickableSoundInstance {
         this.volume = 0.1F;
         this.pitch = 0.5F;
         this.relative = false;  // basically means position is always at player
+        this.x = player.getX();
+        this.y = player.getY() + 2;
+        this.z = player.getZ();
+    }
+
+    Player getPlayer() {
+        return player;
+    }
+
+    void stopSound() {
+        this.stop();
     }
 
     @Override
     public void tick() {
-        // Stop if zipline stopped or player dead
-        if (!ClientZiplineHandler.isZiplining(player) || player.isRemoved()) {
+        // Stop if already stopped, zipline stopped, or player dead
+        if (this.isStopped() || !ClientZiplineHandler.isZiplining(player) || player.isRemoved()) {
             this.stop();
             return;
         }
