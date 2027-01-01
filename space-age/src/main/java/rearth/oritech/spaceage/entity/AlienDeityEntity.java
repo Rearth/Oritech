@@ -7,6 +7,7 @@ import com.geckolib.animation.AnimationController;
 import com.geckolib.animation.RawAnimation;
 import com.geckolib.util.GeckoLibUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.RenderShape;
@@ -33,7 +35,14 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidType;
+import net.neoforged.neoforge.fluids.SimpleFluidContent;
 import org.joml.Vector3fc;
+import rearth.oritech.config.OritechConfig;
+import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.ComponentContent;
+import rearth.oritech.init.FluidContent;
 import rearth.oritech.spaceage.client.alien_deity.AlienDeitySound;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Leg;
@@ -278,6 +287,19 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
             behavior.hit(attacker instanceof LivingEntity living ? living : null, origin, eye);
         }
         return hurt;
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel server, DamageSource source, boolean killedByPlayer) {
+
+        super.dropCustomDeathLoot(server, source, killedByPlayer);
+
+        var capacity = OritechConfig.portableTankCapacityBuckets.get() * FluidType.BUCKET_VOLUME;
+        var fluid = new FluidStack(FluidContent.STILL_STRANGE_MATTER.get(), capacity);
+        var tank = new ItemStack(BlockContent.PORTABLE_TANK.get());
+        tank.set(ComponentContent.STORED_FLUID, SimpleFluidContent.copyOf(fluid));
+        tank.set(DataComponents.MAX_STACK_SIZE, 1);
+        spawnAtLocation(server, tank);
     }
 
     public int friendliness() {

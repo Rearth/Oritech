@@ -7,6 +7,7 @@ import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.widgets.IRecipeExtrasBuilder;
 import mezz.jei.api.helpers.IGuiHelper;
 import mezz.jei.api.recipe.IFocusGroup;
+import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.category.AbstractRecipeCategory;
 import mezz.jei.api.recipe.types.IRecipeHolderType;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
@@ -15,15 +16,20 @@ import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.client.SpaceAgeClientRecipes;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
+import rearth.oritech.spaceage.init.SpaceAgeItems;
+import rearth.oritech.spaceage.recipe.AlienTransformationRecipe;
 import rearth.oritech.spaceage.recipe.RocketPayloadRecipe;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -34,23 +40,32 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
 
     public static final IRecipeHolderType<VacuumRecipe> TYPE = IRecipeHolderType.create(OritechSpaceAge.id("vacuum_crafting"));
     public static final IRecipeHolderType<RocketPayloadRecipe> PAYLOAD_TYPE = IRecipeHolderType.create(OritechSpaceAge.id("rocket_payload"));
+    public static final IRecipeHolderType<AlienTransformationRecipe> TRANSFORMATION_TYPE =
+            IRecipeHolderType.create(OritechSpaceAge.id("alien_transformation"));
     private IJeiRuntime runtime;
     private List<RecipeHolder<VacuumRecipe>> shown = List.of();
     private List<RecipeHolder<RocketPayloadRecipe>> shownPayloads = List.of();
+    private List<RecipeHolder<AlienTransformationRecipe>> shownTransformations = List.of();
 
     public SpaceAgeJeiPlugin() {
 
         NeoForge.EVENT_BUS.addListener((RecipesReceivedEvent event) -> {
             if (runtime == null) return;
-            runtime.getRecipeManager().hideRecipes(TYPE, shown);
-            shown = List.copyOf(SpaceAgeClientRecipes.vacuum());
-            runtime.getRecipeManager().addRecipes(TYPE, shown);
-            runtime.getRecipeManager().unhideRecipes(TYPE, shown);
-            runtime.getRecipeManager().hideRecipes(PAYLOAD_TYPE, shownPayloads);
-            shownPayloads = List.copyOf(SpaceAgeClientRecipes.payloads());
-            runtime.getRecipeManager().addRecipes(PAYLOAD_TYPE, shownPayloads);
-            runtime.getRecipeManager().unhideRecipes(PAYLOAD_TYPE, shownPayloads);
+            shown = replace(TYPE, shown, SpaceAgeClientRecipes.vacuum());
+            shownPayloads = replace(PAYLOAD_TYPE, shownPayloads, SpaceAgeClientRecipes.payloads());
+            shownTransformations = replace(TRANSFORMATION_TYPE, shownTransformations, SpaceAgeClientRecipes.transformations());
         });
+    }
+
+    private <T extends Recipe<?>> List<RecipeHolder<T>> replace(IRecipeHolderType<T> type, List<RecipeHolder<T>> old,
+                                                                Collection<RecipeHolder<T>> received) {
+
+        var manager = runtime.getRecipeManager();
+        var recipes = List.copyOf(received);
+        manager.hideRecipes(type, old);
+        manager.addRecipes(type, recipes);
+        manager.unhideRecipes(type, recipes);
+        return recipes;
     }
 
     @Override
@@ -63,7 +78,7 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
     public void registerCategories(IRecipeCategoryRegistration registration) {
 
         var gui = registration.getJeiHelpers().getGuiHelper();
-        registration.addRecipeCategories(new Category(gui), new PayloadCategory(gui));
+        registration.addRecipeCategories(new Category(gui), new PayloadCategory(gui), new TransformationCategory(gui));
     }
 
     @Override
@@ -73,6 +88,8 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
         registration.addRecipes(TYPE, shown);
         shownPayloads = List.copyOf(SpaceAgeClientRecipes.payloads());
         registration.addRecipes(PAYLOAD_TYPE, shownPayloads);
+        shownTransformations = List.copyOf(SpaceAgeClientRecipes.transformations());
+        registration.addRecipes(TRANSFORMATION_TYPE, shownTransformations);
     }
 
     @Override
@@ -82,6 +99,7 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
         registration.addCraftingStation(TYPE, SpaceAgeBlocks.INDUSTRIAL_VACUUM_PROCESSOR.get());
         registration.addCraftingStation(PAYLOAD_TYPE, SpaceAgeBlocks.ROCKET_ASSEMBLER.get());
         registration.addCraftingStation(PAYLOAD_TYPE, SpaceAgeBlocks.LAUNCH_RAMP.get());
+        registration.addCraftingStation(TRANSFORMATION_TYPE, SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get());
     }
 
     @Override
@@ -96,6 +114,49 @@ public final class SpaceAgeJeiPlugin implements IModPlugin {
         runtime = null;
         shown = List.of();
         shownPayloads = List.of();
+        shownTransformations = List.of();
+    }
+
+    private static final class TransformationCategory extends AbstractRecipeCategory<RecipeHolder<AlienTransformationRecipe>> {
+
+        TransformationCategory(IGuiHelper gui) {
+
+            super(TRANSFORMATION_TYPE, Component.translatable("jei.oritech_space_age.alien_transformation"),
+                    gui.createDrawableItemLike(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG), 170, 92);
+        }
+
+        @Override
+        public void setRecipe(IRecipeLayoutBuilder builder, RecipeHolder<AlienTransformationRecipe> holder, IFocusGroup focuses) {
+
+            var recipe = holder.value();
+            builder.addInputSlot(40, 4).addItemStacks(recipe.input().display()).setStandardSlotBackground();
+
+            // Crops have no block item besides their seeds. Show the harvest, but find the recipe from both.
+            var output = builder.addOutputSlot(112, 4).setOutputSlotBackground();
+            var corn = ItemContent.CORN.stream().filter(items -> items.block().get() == recipe.result()).findFirst();
+            if (corn.isPresent()) {
+                output.add(corn.get().ear());
+                builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT).add(corn.get().seeds());
+            } else output.add(recipe.result());
+        }
+
+        @Override
+        public void createRecipeExtras(IRecipeExtrasBuilder builder, RecipeHolder<AlienTransformationRecipe> holder, IFocusGroup focuses) {
+
+            var recipe = holder.value();
+            builder.addAnimatedRecipeArrow(recipe.duration()).setPosition(73, 4);
+
+            var crop = ItemContent.CORN.stream().anyMatch(items -> items.block().get() == recipe.result());
+            builder.addText(Component.translatable(crop ? "jei.oritech_space_age.transformation_crop"
+                    : "jei.oritech_space_age.transformation_instructions"), 170, 40).setPosition(0, 28);
+
+            var details = Component.translatable("jei.oritech_space_age.transformation_time", recipe.duration() / 20f);
+            if (recipe.chance() < 1)
+                details.append(Component.translatable("jei.oritech_space_age.transformation_chance", Math.round(recipe.chance() * 100)));
+            if (recipe.minimumFriendliness() > 0)
+                details.append(Component.translatable("jei.oritech_space_age.transformation_trust", recipe.minimumFriendliness()));
+            builder.addText(details, 170, 20).setPosition(0, 70);
+        }
     }
 
     private static final class PayloadCategory extends AbstractRecipeCategory<RecipeHolder<RocketPayloadRecipe>> {

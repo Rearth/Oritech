@@ -147,6 +147,7 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("alien_terrain", () -> AlienDeityGameTests::terrain);
         FUNCTIONS.register("alien_delivery", () -> AsteroidGameTests::egg);
         FUNCTIONS.register("alien_combat", () -> AlienDeityGameTests::combat);
+        FUNCTIONS.register("alien_drops", () -> AlienDeityGameTests::drops);
         FUNCTIONS.register("alien_spawn_egg", () -> AlienDeityGameTests::spawnEgg);
         FUNCTIONS.register("robot_restraint", () -> RobotGameTests::restraint);
         FUNCTIONS.register("robot_playback", () -> RobotGameTests::playback);

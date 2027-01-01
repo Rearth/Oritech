@@ -7,6 +7,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
@@ -22,7 +23,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import rearth.oritech.block.blocks.interaction.CornCropBlock;
+import rearth.oritech.config.OritechConfig;
 import rearth.oritech.init.BlockContent;
+import rearth.oritech.init.ComponentContent;
+import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
@@ -209,6 +213,30 @@ public final class AlienDeityGameTests {
             test.succeed();
         } finally {
             world.removeBlock(pos.below(), false);
+        }
+    }
+
+    public static void drops(GameTestHelper test) {
+
+        var world = test.getLevel();
+        var deity = test.spawn(SpaceAgeEntityTypes.ALIEN_DEITY.get(), 4, 25, 4);
+        var area = deity.getBoundingBox().inflate(3);
+        try {
+            // Players can only hit the parts, so the killing blow has to work through one of them.
+            deity.getParts()[0].hurtServer(world, world.damageSources().generic(), 10_000);
+            var drops = world.getEntitiesOfClass(ItemEntity.class, area);
+            test.assertTrue(deity.isDeadOrDying() && drops.size() == 1, "A killed deity drops one item, found " + drops.size());
+
+            var tank = drops.getFirst().getItem();
+            var content = tank.get(ComponentContent.STORED_FLUID);
+            test.assertTrue(tank.is(BlockContent.PORTABLE_TANK.asItem()) && tank.getMaxStackSize() == 1
+                    && content != null && content.is(FluidContent.STILL_STRANGE_MATTER.get())
+                    && content.getAmount() == OritechConfig.portableTankCapacityBuckets.get() * 1000,
+                    "The drop is a full tank of strange matter");
+            test.succeed();
+        } finally {
+            world.getEntitiesOfClass(ItemEntity.class, area).forEach(ItemEntity::discard);
+            deity.discard();
         }
     }
 
