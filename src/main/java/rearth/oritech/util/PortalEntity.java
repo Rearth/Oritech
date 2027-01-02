@@ -11,7 +11,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Tuple;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -62,7 +61,7 @@ public class PortalEntity extends Entity implements GeoEntity {
                 BlockPos targetPos = target.pos();
                 Vec3 centerPos = targetPos.getCenter();
 
-                CyberneticAugmentationCenterBlock.lastTeleportedPlayer = new Tuple<>(targetWorld.getGameTime(), serverPlayer);
+                CyberneticAugmentationCenterBlock.recordPortalTeleport(serverPlayer, targetWorld.getGameTime());
 
                 serverPlayer.teleportTo(
                         targetWorld,

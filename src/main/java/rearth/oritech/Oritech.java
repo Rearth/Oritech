@@ -16,6 +16,7 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.level.BlockEvent.NeighborNotifyEvent;
 import net.neoforged.neoforge.event.level.ChunkEvent;
 import net.neoforged.neoforge.event.level.ChunkTicketLevelUpdatedEvent;
@@ -33,6 +34,7 @@ import rearth.oritech.block.behavior.AcceleratorBlockImpactBehavior;
 import rearth.oritech.block.behavior.EndericLaserBlockBehavior;
 import rearth.oritech.block.behavior.EndericLaserEntityBehavior;
 import rearth.oritech.block.behavior.MachineAddonSplicerBehavior;
+import rearth.oritech.block.blocks.augmenter.CyberneticAugmentationCenterBlock;
 import rearth.oritech.block.blocks.pipes.energy.EnergyPipeBlock;
 import rearth.oritech.block.blocks.pipes.energy.SuperConductorBlock;
 import rearth.oritech.block.blocks.pipes.fluid.FluidPipeBlock;
@@ -85,6 +87,7 @@ public final class Oritech {
         neoEventBus.addListener(this::onChunkLoad);
         neoEventBus.addListener(this::onChunkTicketLevelUpdated);
         neoEventBus.addListener(this::onPlayerTickPost);
+        neoEventBus.addListener(this::onPlayerLoggedOut);
         neoEventBus.addListener(this::onPlayerMinedEvent);
         neoEventBus.addListener(this::onPlayerDamaged);
         neoEventBus.addListener(this::onEquipmentChanged);
@@ -208,8 +211,13 @@ public final class Oritech {
         ArmorEventHandler.processEvent(event.getEntity(), event.getSlot(), event.getFrom(), event.getTo());
     }
 
+    private void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        CyberneticAugmentationCenterBlock.clearPlayerState(event.getEntity().getUUID());
+    }
+
     private void onServerStopped(ServerStoppedEvent event) {
         ResonatorSearch.clear();
+        CyberneticAugmentationCenterBlock.clearAllPlayerStates();
     }
 
     private void onServerStarted(ServerStartedEvent event) {
