@@ -9,28 +9,26 @@ import net.minecraft.data.recipes.RecipeProvider;
 import net.minecraft.data.recipes.SmithingTransformRecipeBuilder;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import rearth.oritech.datagen.builders.AssemblerRecipeBuilder;
 import rearth.oritech.datagen.builders.AtomicForgeRecipeBuilder;
-import rearth.oritech.datagen.builders.CentrifugeFluidRecipeBuilder;
-import rearth.oritech.datagen.builders.CentrifugeRecipeBuilder;
-import rearth.oritech.datagen.builders.FoundryRecipeBuilder;
 import rearth.oritech.datagen.builders.FragmentForgeRecipeBuilder;
-import rearth.oritech.datagen.builders.ParticleCollisionRecipeBuilder;
 import rearth.oritech.datagen.builders.PulverizerRecipeBuilder;
 import rearth.oritech.datagen.builders.RefineryRecipeBuilder;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.ItemContent;
 import rearth.oritech.init.TagContent;
-import rearth.oritech.init.ToolsContent;
+import rearth.oritech.init.recipes.OritechRecipe;
+import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
@@ -45,6 +43,7 @@ import rearth.oritech.spaceage.recipe.VacuumRecipe;
 import rearth.oritech.spaceage.simulation.SpaceBalance;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 public class SpaceAgeRecipeProvider extends RecipeProvider {
@@ -66,7 +65,6 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         addVoidProcessing();
         addSpaceAgriculture();
         addCrystalProcessing();
-        addCrystalEquipment();
         addVacuumRecipes();
         addEndgame();
     }
@@ -153,7 +151,8 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
             shaped(RecipeCategory.MISC, block)
                     .pattern("sss").pattern("pcp").pattern("sfs")
                     .define('s', ItemContent.STEEL_INGOT).define('p', ItemContent.PROCESSING_UNIT)
-                    .define('c', block == SpaceAgeBlocks.ANTENNA ? Items.COPPER_INGOT : Items.ENDER_PEARL)
+                    .define('c', block == SpaceAgeBlocks.ANTENNA ? Items.COPPER_INGOT
+                            : block == SpaceAgeBlocks.SPACE_SCANNER ? Items.SPYGLASS : Items.ENDER_PEARL)
                     .define('f', BlockContent.MACHINE_FRAME)
                     .unlockedBy("has_processor", has(ItemContent.PROCESSING_UNIT)).save(output);
         }
@@ -192,8 +191,8 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .pattern("sss")
                 .pattern("ipi")
                 .define('s', ItemContent.STEEL_INGOT)
-                .define('i', Items.IRON_BLOCK)
-                .define('p', BlockContent.IRON_PLATING)
+                .define('i', Tags.Items.CONCRETES)
+                .define('p', TagContent.PLATING_BLOCKS)
                 .unlockedBy("has_steel", has(ItemContent.STEEL_INGOT))
                 .save(output);
 
@@ -233,39 +232,6 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         new FragmentForgeRecipeBuilder(registries)
                 .input(SpaceAgeBlocks.LUNAR_REGOLITH)
                 .result(SpaceAgeItems.MOON_DUST, 6).export(output, "lunar_dust", OritechSpaceAge.MOD_ID);
-        new CentrifugeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.LUNAR_REGOLITH)
-                .result(ItemContent.RAW_SILICON, 2).result(ItemContent.IRON_DUST).export(output, "lunar_minerals", OritechSpaceAge.MOD_ID);
-        new FoundryRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.LUNAR_REGOLITH).input(ItemContent.COAL_DUST)
-                .result(ItemContent.SILICON, 3).export(output, "lunar_silicon", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.LUNAR_REGOLITH).input(SpaceAgeBlocks.LUNAR_REGOLITH).input(ItemContent.STEEL_INGOT).input(ItemContent.STEEL_INGOT)
-                .result(BlockContent.IRON_PLATING, 12).export(output, "lunar_plating", OritechSpaceAge.MOD_ID);
-        new CentrifugeFluidRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).fluidInput(Fluids.WATER, 0.25f)
-                .fluidOutput(FluidContent.STILL_SILICON_WASH.get(), 0.5f).export(output, "lunar_wash", OritechSpaceAge.MOD_ID);
-        new RefineryRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).fluidInput(FluidContent.STILL_SULFURIC_ACID.get(), 0.25f)
-                .result(ItemContent.SILICON, 4).export(output, "lunar_silicon", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).input(Items.CLAY_BALL).input(Items.CLAY_BALL).input(Items.REDSTONE)
-                .result(ItemContent.CLAY_CATALYST_BEADS, 64).export(output, "lunar_beads", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).input(ItemContent.ELECTRUM_INGOT).input(ItemContent.PLASTIC_SHEET).input(Items.REDSTONE)
-                .result(ItemContent.PROCESSING_UNIT, 2).export(output, "lunar_processor", OritechSpaceAge.MOD_ID);
-        new FoundryRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).input(Blocks.GLASS)
-                .result(BlockContent.INDUSTRIAL_GLASS, 3).export(output, "lunar_glass", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeItems.MOON_DUST).input(Items.QUARTZ).input(ItemContent.ENDERIC_COMPOUND)
-                .result(ItemContent.ENDERIC_LENS, 2).export(output, "lunar_lens", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(ItemContent.CORN_GOLDEN.ear()).input(SpaceAgeItems.MOON_DUST).input(Items.BONE_MEAL).input(Blocks.DIRT)
-                .result(BlockContent.STABLE_FARMLAND, 16).export(output, "lunar_soil", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(ItemContent.HUSK_FIBRE).input(SpaceAgeItems.MOON_DUST).input(ItemContent.STEEL_INGOT).input(ItemContent.PLASTIC_SHEET)
-                .result(BlockContent.CARBON_PLATING, 12).export(output, "lunar_carbon", OritechSpaceAge.MOD_ID);
     }
 
     private void addLunarBuildingBlocks() {
@@ -283,57 +249,24 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         new RefineryRecipeBuilder(registries).input(SpaceAgeBlocks.VOID_REGOLITH).fluidInput(Fluids.LAVA)
                 .fluidOutput(FluidContent.STILL_STRANGE_MATTER.get(), 2f).time(400)
                 .export(output, "strange_matter", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries).input(SpaceAgeItems.MOON_DUST).input(SpaceAgeBlocks.VOID_REGOLITH)
-                .input(ItemContent.ENDERIC_COMPOUND).result(ItemContent.FLUXITE, 4).time(40)
-                .export(output, "lunar_transmutation", OritechSpaceAge.MOD_ID);
-
-        new FragmentForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH)
-                .result(ItemContent.ENDERIC_COMPOUND, 8).export(output, "void_enderic", OritechSpaceAge.MOD_ID);
-        new CentrifugeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH)
-                .result(Items.ENDER_PEARL, 2).result(Blocks.OBSIDIAN, 2).export(output, "void_separation", OritechSpaceAge.MOD_ID);
-        new RefineryRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH).fluidInput(FluidContent.STILL_BIOFUEL.get(), 1f)
-                .fluidOutput(FluidContent.STILL_SHEOL_FIRE.get(), 0.5f).export(output, "void_fire", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH).input(Items.AMETHYST_SHARD).input(ItemContent.ENDERIC_COMPOUND)
-                .result(ItemContent.FLUXITE, 4).export(output, "void_fluxite", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH).input(Items.DIAMOND).input(ItemContent.FLUXITE)
-                .result(ItemContent.ENDERIC_LENS, 2).export(output, "void_lens", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.VOID_REGOLITH).input(Blocks.SCULK).input(Items.AMETHYST_SHARD)
-                .result(Items.ECHO_SHARD, 2).export(output, "echo_shards", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(ItemContent.CORN_ASTRAL.ear()).input(SpaceAgeBlocks.VOID_REGOLITH).input(ItemContent.ENDERIC_COMPOUND)
-                .result(ItemContent.FLUXITE, 6).export(output, "astral_fluxite", OritechSpaceAge.MOD_ID);
     }
 
     private void addSpaceAgriculture() {
+
+        // Replaces Oritech's recipe, which is disabled while Space Age is loaded.
+        output.accept(ResourceKey.create(Registries.RECIPE, OritechSpaceAge.id("arboretum/astral_corn")),
+                new OritechRecipe(List.of(Ingredient.of(ItemContent.CORN_TALL.seeds()), Ingredient.of(ItemContent.OVERCHARGED_CRYSTAL),
+                        Ingredient.of(SpaceAgeBlocks.CRYSTAL_GLASS), Ingredient.of(ItemContent.ENDERIC_COMPOUND)),
+                        List.of(new ItemStackTemplate(ItemContent.CORN_ASTRAL.seeds().asItem())), Optional.empty(), List.of(), 67,
+                        RecipeContent.ARBORETUM.get()), null);
 
         var ear = ItemContent.CORN_ASTRAL.ear();
         new AssemblerRecipeBuilder(registries).input(ear).input(ear).input(ear).input(ear)
                 .result(SpaceAgeBlocks.ASTRAL_FIBRE).export(output, "astral_fibre", OritechSpaceAge.MOD_ID);
 
         new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.ASTRAL_FIBRE).input(ItemContent.ELECTRUM_INGOT).input(ItemContent.FLUX_GATE).input(ItemContent.ENERGITE_INGOT)
-                .result(BlockContent.SUPERCONDUCTOR, 8).export(output, "astral_superconductor", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
                 .input(SpaceAgeBlocks.ASTRAL_FIBRE).input(ItemContent.DURATIUM_INGOT).input(ItemContent.DURATIUM_INGOT).input(ItemContent.ADVANCED_BATTERY)
                 .result(ItemContent.ION_THRUSTER, 4).export(output, "astral_thruster", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.ASTRAL_FIBRE).input(ItemContent.PROCESSING_UNIT).input(ItemContent.SILICON_WAFER)
-                .result(ItemContent.ADVANCED_COMPUTING_ENGINE, 2).export(output, "astral_computing", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.ASTRAL_FIBRE).input(ItemContent.REINFORCED_CARBON_SHEET).input(ItemContent.REINFORCED_CARBON_SHEET).input(ItemContent.STEEL_INGOT)
-                .result(BlockContent.CARBON_PLATING, 16).export(output, "astral_plating", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.CRYSTAL_GLASS).input(SpaceAgeBlocks.ASTRAL_FIBRE).input(ItemContent.ADVANCED_BATTERY).input(ItemContent.FLUX_GATE)
-                .result(ItemContent.ION_THRUSTER, 4).export(output, "crystal_thruster", OritechSpaceAge.MOD_ID);
-        shapeless(RecipeCategory.MISC, SpaceAgeBlocks.PARACHUTE)
-                .requires(ItemContent.HUSK_FIBRE).requires(Items.STRING).requires(ItemContent.STEEL_INGOT)
-                .unlockedBy("has_husk", has(ItemContent.HUSK_FIBRE)).save(output, "oritech_space_age:husk_parachute");
     }
 
     private void addCrystalProcessing() {
@@ -341,85 +274,24 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         new AssemblerRecipeBuilder(registries)
                 .input(SpaceAgeBlocks.CRYSTAL_GLASS).input(ItemContent.ADAMANT_INGOT).input(ItemContent.ENDERIC_COMPOUND).input(ItemContent.ENDERIC_COMPOUND)
                 .result(ItemContent.ENDERIC_LENS, 3).export(output, "crystal_lenses", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.CRYSTAL_GLASS).input(Items.COPPER_INGOT).input(Items.REDSTONE).input(Items.COMPARATOR)
-                .result(SpaceAgeBlocks.BEAM_APERTURE, 4).export(output, "crystal_aperture", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.CRYSTAL_GLASS).input(ItemContent.PROCESSING_UNIT).input(Items.REDSTONE).input(ItemContent.ELECTRUM_INGOT)
-                .result(SpaceAgeBlocks.HOLO_SCREEN, 16).export(output, "crystal_screen", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.CRYSTAL_GLASS).input(Blocks.GLOWSTONE).input(ItemContent.STEEL_INGOT).input(ItemContent.STEEL_INGOT)
-                .result(SpaceAgeBlocks.GALLERY_LIGHT, 8).export(output, "crystal_light", OritechSpaceAge.MOD_ID);
         new AtomicForgeRecipeBuilder(registries)
                 .input(SpaceAgeBlocks.STELLAR_GEMS).input(ItemContent.ADVANCED_BATTERY).input(Blocks.AMETHYST_BLOCK)
-                .result(ItemContent.OVERCHARGED_CRYSTAL).export(output, "stellar_charge", OritechSpaceAge.MOD_ID);
-        new AssemblerRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.STELLAR_GEMS).input(ItemContent.BASIC_BATTERY).input(ItemContent.DURATIUM_INGOT).input(ItemContent.DURATIUM_INGOT)
-                .result(ItemContent.ADVANCED_BATTERY, 3).export(output, "stellar_battery", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.STELLAR_GEMS).input(ItemContent.FLUX_GATE).input(ItemContent.ELECTRUM_INGOT)
-                .result(BlockContent.SUPERCONDUCTOR, 8).export(output, "stellar_superconductor", OritechSpaceAge.MOD_ID);
-        new ParticleCollisionRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.STELLAR_GEMS).input(Items.NETHERITE_INGOT)
-                .result(Items.NETHER_STAR, 2).time(15000).export(output, "stellar_star", OritechSpaceAge.MOD_ID);
-        new AtomicForgeRecipeBuilder(registries)
-                .input(SpaceAgeBlocks.STELLAR_GEMS).input(SpaceAgeItems.MOON_DUST).input(BlockContent.SILICON)
-                .result(ItemContent.SILICON_WAFER, 48).export(output, "stellar_wafer", OritechSpaceAge.MOD_ID);
-        shaped(RecipeCategory.MISC, SpaceAgeBlocks.SPACE_SCANNER, 2)
-                .pattern("sgs").pattern("pep").pattern("sfs")
-                .define('s', ItemContent.STEEL_INGOT).define('p', ItemContent.PROCESSING_UNIT)
-                .define('e', Items.ENDER_PEARL).define('f', BlockContent.MACHINE_FRAME).define('g', SpaceAgeBlocks.CRYSTAL_GLASS)
-                .unlockedBy("has_crystal", has(SpaceAgeBlocks.CRYSTAL_GLASS)).save(output, "oritech_space_age:crystal_scanner");
-    }
-
-    private void addCrystalEquipment() {
-
-        var glass = SpaceAgeBlocks.CRYSTAL_GLASS;
-        shaped(RecipeCategory.MISC, BlockContent.ENDERIC_LASER)
-                .pattern("fgf").pattern("mem").pattern("ppp")
-                .define('f', TagContent.CARBON_FIBRE).define('g', glass).define('m', ItemContent.MOTOR)
-                .define('e', TagContent.ELECTRUM_INGOTS).define('p', TagContent.PLATING_BLOCKS)
-                .unlockedBy("has_crystal", has(glass)).save(output, "oritech_space_age:crystal_laser");
-        shaped(RecipeCategory.MISC, BlockContent.ACCELERATOR_RING)
-                .pattern(" s ").pattern("sts").pattern("cg ")
-                .define('s', TagContent.STEEL_INGOTS).define('t', Items.REDSTONE_TORCH)
-                .define('c', BlockContent.SUPERCONDUCTOR).define('g', glass)
-                .unlockedBy("has_crystal", has(glass)).save(output, "oritech_space_age:crystal_ring");
-        shaped(RecipeCategory.COMBAT, ToolsContent.EXO_HELMET)
-                .pattern("ppp").pattern("pgp").define('p', TagContent.PLATING_BLOCKS).define('g', glass)
-                .unlockedBy("has_crystal", has(glass)).save(output, "oritech_space_age:crystal_helmet");
-        shaped(RecipeCategory.MISC, SpaceAgeBlocks.HOLO_CONTROLLER)
-                .pattern(" g ").pattern("pcp").pattern("sfs")
-                .define('g', glass).define('p', ItemContent.PROCESSING_UNIT).define('c', Items.COMPARATOR)
-                .define('s', ItemContent.STEEL_INGOT).define('f', BlockContent.MACHINE_FRAME)
-                .unlockedBy("has_crystal", has(glass)).save(output, "oritech_space_age:crystal_controller");
-        shaped(RecipeCategory.MISC, BlockContent.ARCANE_CATALYST)
-                .pattern("gfg").pattern("oio").pattern("aea")
-                .define('g', glass).define('f', ItemContent.FLUXITE).define('o', Blocks.OBSIDIAN)
-                .define('i', Ingredient.of(ItemContent.UNHOLY_INTELLIGENCE, ItemContent.SUPER_AI_CHIP))
-                .define('a', ItemContent.ADAMANT_INGOT).define('e', Blocks.ENCHANTING_TABLE)
-                .unlockedBy("has_crystal", has(glass)).save(output, "oritech_space_age:crystal_catalyst");
+                .result(ItemContent.OVERCHARGED_CRYSTAL, 2).export(output, "stellar_charge", OritechSpaceAge.MOD_ID);
     }
 
     private void addVacuumRecipes() {
 
         blockRecipe("duratium", BlockContent.PLATINUM.get(), BlockContent.ADAMANT.get(), BlockContent.DURATIUM.get(), 1500);
         blockRecipe("energite", BlockContent.NICKEL.get(), BlockContent.FLUXITE.get(), BlockContent.ENERGITE.get(), 1000);
-        blockRecipe("crystal_glass", Blocks.GLASS, Blocks.AMETHYST_BLOCK, SpaceAgeBlocks.CRYSTAL_GLASS.get(), 500);
+        blockRecipe("crystal_glass", SpaceAgeBlocks.MOON_DUST_BLOCK.get(), Blocks.AMETHYST_BLOCK, SpaceAgeBlocks.CRYSTAL_GLASS.get(), 500);
         blockRecipe("stellar_gems", SpaceAgeBlocks.CRYSTAL_GLASS.get(), SpaceAgeBlocks.VOID_REGOLITH.get(), SpaceAgeBlocks.STELLAR_GEMS.get(), 2000);
         blockRecipe("stellar_core", SpaceAgeBlocks.STELLAR_GEMS.get(), SpaceAgeBlocks.ASTRAL_FIBRE.get(), SpaceAgeBlocks.STELLAR_CORE.get(), 3000);
 
-        blockRecipe("silicon", SpaceAgeBlocks.MOON_DUST_BLOCK.get(), Blocks.QUARTZ_BLOCK, BlockContent.SILICON.get(), 1200);
-        blockRecipe("industrial_glass", SpaceAgeBlocks.MOON_DUST_BLOCK.get(), Blocks.GLASS, BlockContent.INDUSTRIAL_GLASS.get(), 500);
-        blockRecipe("copper_plating", SpaceAgeBlocks.MOON_DUST_BLOCK.get(), Blocks.COPPER_BLOCK, BlockContent.COPPER_REINFORCED_PLATING.get(), 500);
-        blockRecipe("farmland", SpaceAgeBlocks.MOON_DUST_BLOCK.get(), Blocks.DIRT, BlockContent.STABLE_FARMLAND.get(), 400);
-        blockRecipe("crying_obsidian", SpaceAgeBlocks.VOID_REGOLITH.get(), Blocks.OBSIDIAN, Blocks.CRYING_OBSIDIAN, 600);
-        blockRecipe("end_stone", SpaceAgeBlocks.VOID_REGOLITH.get(), Blocks.AMETHYST_BLOCK, Blocks.END_STONE, 600);
-        blockRecipe("reinforced_deepslate", SpaceAgeBlocks.VOID_REGOLITH.get(), Blocks.SCULK, Blocks.REINFORCED_DEEPSLATE, 1200);
-        blockRecipe("electrum", Blocks.GOLD_BLOCK, Blocks.REDSTONE_BLOCK, BlockContent.ELECTRUM.get(), 900);
-        blockRecipe("steel", Blocks.IRON_BLOCK, Blocks.COAL_BLOCK, BlockContent.STEEL.get(), 900);
-        blockRecipe("biosteel", SpaceAgeBlocks.ASTRAL_FIBRE.get(), BlockContent.STEEL.get(), BlockContent.BIOSTEEL.get(), 1200);
-        blockRecipe("astral_gems", SpaceAgeBlocks.ASTRAL_FIBRE.get(), SpaceAgeBlocks.CRYSTAL_GLASS.get(), SpaceAgeBlocks.STELLAR_GEMS.get(), 3000);
+        // Stellar Cores already contain Stellar Gems and Astral Fibre, so addons need both the space and farming branches.
+        astralAddon(BlockContent.MACHINE_SPEED_ADDON, SpaceAgeBlocks.ASTRAL_SPEED_ADDON, 3000);
+        astralAddon(BlockContent.MACHINE_EFFICIENCY_ADDON, SpaceAgeBlocks.ASTRAL_EFFICIENCY_ADDON, 3000);
+        astralAddon(BlockContent.MACHINE_CAPACITOR_ADDON, SpaceAgeBlocks.ASTRAL_ENERGY_ADDON, 3000);
+        astralAddon(BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON, SpaceAgeBlocks.ASTRAL_PROCESSING_ADDON, 6000);
     }
 
     private void addEndgame() {
@@ -434,10 +306,13 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .input(ItemContent.OVERCHARGED_CRYSTAL).input(SpaceAgeBlocks.STELLAR_CORE)
                 .result(ItemContent.PROMETHEUM_INGOT).time(240).export(output, "prometheum", OritechSpaceAge.MOD_ID);
 
-        astralAddon(BlockContent.MACHINE_SPEED_ADDON, ItemContent.ADVANCED_COMPUTING_ENGINE, SpaceAgeBlocks.ASTRAL_SPEED_ADDON);
-        astralAddon(BlockContent.MACHINE_EFFICIENCY_ADDON, ItemContent.FLUX_GATE, SpaceAgeBlocks.ASTRAL_EFFICIENCY_ADDON);
-        astralAddon(BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON, ItemContent.PROMETHEUM_INGOT, SpaceAgeBlocks.ASTRAL_PROCESSING_ADDON);
-        astralAddon(BlockContent.MACHINE_CAPACITOR_ADDON, ItemContent.OVERCHARGED_CRYSTAL, SpaceAgeBlocks.ASTRAL_ENERGY_ADDON);
+        // Replaces Oritech's recipe, which is disabled while Space Age is loaded.
+        shaped(RecipeCategory.MISC, BlockContent.SYNERGY_MATRIX_ADDON)
+                .pattern("geg").pattern("hsh").pattern("ppp")
+                .define('g', SpaceAgeBlocks.STELLAR_GEMS).define('e', BlockContent.MACHINE_EFFICIENCY_ADDON)
+                .define('h', ItemContent.HEISENBERG_COMPENSATOR).define('s', BlockContent.MACHINE_SPEED_ADDON)
+                .define('p', TagContent.PLATING_BLOCKS)
+                .unlockedBy("has_stellar_gems", has(SpaceAgeBlocks.STELLAR_GEMS)).save(output, "oritech_space_age:synergy_matrix");
 
         astralUpgrade(Items.NETHERITE_HELMET, SpaceAgeItems.ASTRAL_HELMET);
         astralUpgrade(Items.NETHERITE_CHESTPLATE, SpaceAgeItems.ASTRAL_CHESTPLATE);
@@ -445,10 +320,9 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
         astralUpgrade(Items.NETHERITE_BOOTS, SpaceAgeItems.ASTRAL_BOOTS);
     }
 
-    private void astralAddon(ItemLike base, ItemLike core, DeferredBlock<AstralAddonBlock> result) {
+    private void astralAddon(DeferredBlock<Block> base, DeferredBlock<AstralAddonBlock> result, int ticks) {
 
-        new AtomicForgeRecipeBuilder(registries).input(base).input(SpaceAgeBlocks.ASTRAL_FIBRE).input(core)
-                .result(result).time(120).export(output, result.getId().getPath(), OritechSpaceAge.MOD_ID);
+        blockRecipe(result.getId().getPath(), base.get(), SpaceAgeBlocks.STELLAR_CORE.get(), result.get(), ticks);
     }
 
     private void astralUpgrade(Item base, DeferredItem<AstralArmorItem> result) {

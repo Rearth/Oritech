@@ -391,12 +391,6 @@ public class RecipeGenerator extends RecipeProvider {
                 .result(ItemContent.STARCH, 2).export(output, "golden_corn_starch");
         new PulverizerRecipeBuilder(registries).input(ItemContent.CORN_RED.ear())
                 .result(ItemContent.HUSK_FIBRE, 2).export(output, "husk_fibre");
-
-        output.accept(recipeKey("squeezing/astral_corn"),
-                new OritechRecipe(List.of(Ingredient.of(ItemContent.CORN_ASTRAL.ear())),
-                        List.of(new ItemStackTemplate(ItemContent.STARCH.get())), Optional.empty(),
-                        List.of(new FluidStackTemplate(FluidContent.STILL_STRANGE_MATTER.get(), 10)),
-                        30, RecipeContent.SQUEEZING.get()), null);
     }
 
     private static RecipeOutput standalone(RecipeOutput output) {
@@ -410,7 +404,7 @@ public class RecipeGenerator extends RecipeProvider {
         mutation("corn", Items.WHEAT_SEEDS, corn, 20, ItemContent.BIOMASS, Items.BONE_MEAL);
         mutation("red_corn", corn, ItemContent.CORN_RED.seeds(), 27, Items.BEETROOT_SEEDS, Items.REDSTONE);
         mutation("golden_corn", corn, ItemContent.CORN_GOLDEN.seeds(), 40, Items.GOLD_INGOT, Items.GOLDEN_CARROT);
-        mutation("astral_corn", corn, ItemContent.CORN_ASTRAL.seeds(), 67,
+        mutation(standalone(output), "astral_corn", corn, ItemContent.CORN_ASTRAL.seeds(), 67,
                 ItemContent.OVERCHARGED_CRYSTAL, Items.ENDER_PEARL, ItemContent.ENDERIC_COMPOUND);
 
         // Starter plants. Grass leads to both the moss and sugar cane branches.
@@ -458,6 +452,11 @@ public class RecipeGenerator extends RecipeProvider {
     }
 
     private void mutation(String name, ItemLike plant, ItemLike result, int ticks, ItemLike... extras) {
+
+        mutation(output, name, plant, result, ticks, extras);
+    }
+
+    private void mutation(RecipeOutput output, String name, ItemLike plant, ItemLike result, int ticks, ItemLike... extras) {
         var inputs = new ArrayList<Ingredient>();
         inputs.add(Ingredient.of(plant));
         for (var extra : extras) inputs.add(Ingredient.of(extra));
@@ -470,9 +469,6 @@ public class RecipeGenerator extends RecipeProvider {
 
         var golden = ItemContent.CORN_GOLDEN.ear();
         var astral = ItemContent.CORN_ASTRAL.ear();
-        shapeless(RecipeCategory.MISC, BlockContent.STABLE_FARMLAND, 2)
-                .requires(ItemContent.STARCH).requires(Items.BONE_MEAL).requires(Blocks.DIRT)
-                .unlockedBy("has_starch", has(ItemContent.STARCH)).save(output, "oritech:corn_farmland");
         output.accept(recipeKey("squeezing/golden_corn"),
                 new OritechRecipe(List.of(Ingredient.of(golden)), List.of(), Optional.empty(),
                         List.of(new FluidStackTemplate(FluidContent.STILL_BIOFUEL.get(), 250)),
@@ -507,9 +503,6 @@ public class RecipeGenerator extends RecipeProvider {
         new AssemblerRecipeBuilder(registries)
                 .input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE).input(ItemContent.HUSK_FIBRE)
                 .result(Blocks.WHITE_WOOL).export(output, "husk_wool");
-        new AssemblerRecipeBuilder(registries)
-                .input(ItemContent.HUSK_FIBRE).input(ItemContent.STEEL_INGOT).input(ItemContent.STEEL_INGOT).input(ItemContent.PLASTIC_SHEET)
-                .result(BlockContent.CARBON_PLATING, 4).export(output, "husk_plating");
         new RefineryRecipeBuilder(registries)
                 .input(ItemContent.HUSK_FIBRE).fluidInput(FluidContent.STILL_NAPHTHA.get(), 0.25f)
                 .result(ItemContent.REINFORCED_CARBON_SHEET).export(output, "husk_sheet");
@@ -832,7 +825,7 @@ public class RecipeGenerator extends RecipeProvider {
         offerGeneratorRecipe(exporter, BlockContent.MACHINE_SPEED_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.MAGNETIC_COIL), of(TagContent.STEEL_INGOTS), of(TagContent.PLASTIC_PLATES), "addon/speed");
         offerAtomicForgeRecipe(exporter, BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.SUPER_AI_CHIP), of(ItemContent.FLUX_GATE), of(TagContent.PLATINUM_INGOTS), of(ItemContent.MOTOR), "addon/processing");
         offerAtomicForgeRecipe(exporter, BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.UNHOLY_INTELLIGENCE), of(Items.COMPARATOR), of(TagContent.ELECTRUM_INGOTS), of(ItemContent.MOTOR), "addon/processingalt");
-        offerAtomicForgeRecipe(exporter, BlockContent.SYNERGY_MATRIX_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.HEISENBERG_COMPENSATOR), of(BlockContent.MACHINE_SPEED_ADDON), of(BlockContent.MACHINE_EFFICIENCY_ADDON), of(ItemContent.OVERCHARGED_CRYSTAL), "addon/ultimate");
+        offerAtomicForgeRecipe(standalone(exporter), BlockContent.SYNERGY_MATRIX_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.HEISENBERG_COMPENSATOR), of(BlockContent.MACHINE_SPEED_ADDON), of(BlockContent.MACHINE_EFFICIENCY_ADDON), of(ItemContent.OVERCHARGED_CRYSTAL), "addon/ultimate");
         offerAtomicForgeRecipe(exporter, BlockContent.MACHINE_BURST_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(TagContent.ELECTRUM_INGOTS), of(BlockContent.INDUSTRIAL_SUPPORT_GIRDER), of(TagContent.STEEL_INGOTS), of(Items.REDSTONE), "addon/burst");
         offerGeneratorRecipe(exporter, BlockContent.MACHINE_EFFICIENCY_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(TagContent.CARBON_FIBRE), of(TagContent.ELECTRUM_INGOTS), of(TagContent.PLASTIC_PLATES), "addon/eff");
         offerGeneratorRecipe(exporter, BlockContent.MACHINE_CAPACITOR_ADDON.asItem(), of(TagContent.PLATING_BLOCKS), of(ItemContent.ENERGITE_INGOT), of(ItemContent.MAGNETIC_COIL), of(TagContent.PLASTIC_PLATES), "addon/capacitor");

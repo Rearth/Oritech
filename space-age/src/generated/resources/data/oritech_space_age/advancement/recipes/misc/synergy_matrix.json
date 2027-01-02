@@ -1,11 +1,11 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_crystal": {
+    "has_stellar_gems": {
       "conditions": {
         "items": [
           {
-            "items": "oritech_space_age:crystal_glass"
+            "items": "oritech_space_age:stellar_gems"
           }
         ]
       },
@@ -13,7 +13,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "oritech_space_age:crystal_catalyst"
+        "recipe": "oritech_space_age:synergy_matrix"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -21,12 +21,12 @@
   "requirements": [
     [
       "has_the_recipe",
-      "has_crystal"
+      "has_stellar_gems"
     ]
   ],
   "rewards": {
     "recipes": [
-      "oritech_space_age:crystal_catalyst"
+      "oritech_space_age:synergy_matrix"
     ]
   }
 }

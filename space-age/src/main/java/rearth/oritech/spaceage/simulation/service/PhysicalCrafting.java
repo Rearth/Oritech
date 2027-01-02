@@ -4,6 +4,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.recipe.VacuumRecipe;
@@ -141,12 +142,12 @@ public final class PhysicalCrafting {
 
     public static boolean passive(BlockState state) {
 
-        // The core's block entity holds only a renderer. These materials carry no inventory or hardware.
+        // Block entity data is not carried yet, so cargo with contents lands empty. Only rocket hardware is excluded.
         if (state.is(SpaceAgeBlocks.STELLAR_CORE) || state.is(SpaceAgeBlocks.STELLAR_GEMS)
                 || state.is(SpaceAgeBlocks.ASTRAL_FIBRE) || state.is(SpaceAgeBlocks.MOON_DUST_BLOCK)
                 || state.is(SpaceAgeBlocks.LUNAR_REGOLITH) || state.is(SpaceAgeBlocks.VOID_REGOLITH)
-                || state.is(SpaceAgeBlocks.CRYSTAL_GLASS)) return true;
-        return !state.hasBlockEntity() && !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("oritech_space_age");
+                || state.is(SpaceAgeBlocks.CRYSTAL_GLASS) || state.getBlock() instanceof AstralAddonBlock) return true;
+        return !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals("oritech_space_age");
     }
 
     public static void finish(RocketControllerState machine, Job job, ActiveRocketData source, boolean cancel) {

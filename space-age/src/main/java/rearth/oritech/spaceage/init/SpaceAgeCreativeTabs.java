@@ -25,6 +25,7 @@ public final class SpaceAgeCreativeTabs {
             SpaceAgeBlocks.ELITE_BOOSTER_ROCKET,
             SpaceAgeBlocks.EXOTIC_BOOSTER_ROCKET,
             SpaceAgeBlocks.NAVIGATION_COMPUTER,
+            SpaceAgeBlocks.SPACE_SCANNER,
             SpaceAgeBlocks.ROCKET_COUPLING,
             SpaceAgeBlocks.PARACHUTE,
             SpaceAgeBlocks.ASTEROID_ANCHOR,

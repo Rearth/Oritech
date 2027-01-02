@@ -1,6 +1,6 @@
 {
   "type": "oritech_space_age:vacuum_crafting",
-  "first": "minecraft:glass",
+  "first": "oritech_space_age:moon_dust_block",
   "result": {
     "Name": "oritech_space_age:crystal_glass"
   },

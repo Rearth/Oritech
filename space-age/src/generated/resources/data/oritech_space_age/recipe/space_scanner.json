@@ -2,7 +2,7 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "c": "minecraft:ender_pearl",
+    "c": "minecraft:spyglass",
     "f": "oritech:machine_frame",
     "p": "oritech:processing_unit",
     "s": "oritech:steel_ingot"

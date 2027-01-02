@@ -1,4 +1,4 @@
-// 26.1.2	2026-12-29T12:37:01.1614488	Oritech Recipes
+// 26.1.2	2027-01-02T16:57:43.2161003	Oritech Recipes
 42f4dd49255f7cc579d92d894e61bb9a046bd666 data/oritech/advancement/recipes/building_blocks/carbon_plating_slab.json
 494b346be668357a3d9d9a4a8117dc607e02d964 data/oritech/advancement/recipes/building_blocks/carbon_plating_stairs.json
 2d4b9e39996d34c420265532b715611757f1b014 data/oritech/advancement/recipes/building_blocks/copper_reinforced_plating_slab.json
@@ -36,7 +36,6 @@ b08f2cd55649a92979a5f1d82031013f85edc9c9 data/oritech/advancement/recipes/misc/c
 59646abaab2bf986fae3a9b3eb3956799ebae070 data/oritech/advancement/recipes/misc/copper_ingot_from_smelting_copper_gem.json
 9d007a7991897fe19614aa50aa28266abbfbfda8 data/oritech/advancement/recipes/misc/copper_nugget_from_blasting_small_copper_dust.json
 22262fec0edec24a1f056fadd0cafd8aee9a9a8c data/oritech/advancement/recipes/misc/copper_nugget_from_smelting_small_copper_dust.json
-958b3280172ac170e2e97990732da6a2b0546547 data/oritech/advancement/recipes/misc/corn_farmland.json
 b672a254723f391846bf19f4fcc7cc8ef1e9b9f2 data/oritech/advancement/recipes/misc/crafting/absorberport.json
 976bb41f6e1d89f43184308c0ba5c09a90b4638f data/oritech/advancement/recipes/misc/crafting/addon/acceptor.json
 c2c161aaf0275dfd5e2de46e9cfe26dbc196faa5 data/oritech/advancement/recipes/misc/crafting/addon/burst.json
@@ -53,7 +52,7 @@ ffefb4383b923305691b45e5bb3c93068b7f016e data/oritech/advancement/recipes/misc/c
 4889ae72e89464d87b821863181c5c76c98b0a6b data/oritech/advancement/recipes/misc/crafting/addon/speed.json
 3125bf5e89282003c822f36589abfdd79eca7ee5 data/oritech/advancement/recipes/misc/crafting/addon/steamboiler.json
 a05ff5713cbce4064c89116939823498e70b29b5 data/oritech/advancement/recipes/misc/crafting/addon/steamboileralt.json
-bbc9c5a7d950a18631da3a9d1c08f00841b35cbe data/oritech/advancement/recipes/misc/crafting/addon/ultimate.json
+58478e8e5797cd0f4f32d72653e3ddf44c58b68d data/oritech/advancement/recipes/misc/crafting/addon/ultimate.json
 013fff7feccbe52141504c875bdedfb0b4c102d0 data/oritech/advancement/recipes/misc/crafting/addon/yield.json
 3d4fc01e2645789a2d95b6867e12f328f3fb47b3 data/oritech/advancement/recipes/misc/crafting/arboretum.json
 75d9e3f636db6999359991217b2495ba0bbac2dc data/oritech/advancement/recipes/misc/crafting/arcane_generator.json
@@ -338,7 +337,7 @@ e05c181f3c0e23e889add908f9918b738a4629b4 data/oritech/recipe/adamantblockinv.jso
 40d37e406c226d500ad78e0d98f30f4e6522a170 data/oritech/recipe/adamant_ingot_from_smelting_adamant_dust.json
 b6a05844db1da5c7e1aa035a05ead056e9dc1deb data/oritech/recipe/addon_splicer.json
 f9f2e8f3b86e2aef5c9ba826d0d625fef10e55e2 data/oritech/recipe/advanced_battery.json
-393d39effa88ec0036422f5d4339c8a7f9b5887e data/oritech/recipe/arboretum/astral_corn.json
+65cafcba2db5d1d4fa15d5e9c22933b4aa213bec data/oritech/recipe/arboretum/astral_corn.json
 29dfc8c02e52408d6fd659ef61570573aebaad4c data/oritech/recipe/arboretum/azalea.json
 04d88e138e735d5b8ee677a6691228fb353f6400 data/oritech/recipe/arboretum/bamboo.json
 ed0fd2c9bbfbb74bb9bd50e1002a791bbdaf75f6 data/oritech/recipe/arboretum/big_dripleaf.json
@@ -391,7 +390,6 @@ c2d2aeffb7f366eff9cdca8020181aa839e3e2b1 data/oritech/recipe/assembler/glazed_po
 c1b03cc3750e4ffc407db5463d58628ef79b4f28 data/oritech/recipe/assembler/golden_bar.json
 3db4d8d56938f41fed46a542339e314831b61400 data/oritech/recipe/assembler/golden_dandelion.json
 46ecc9eaab34506b8901b805bea3de96a8c1c5e3 data/oritech/recipe/assembler/golden_fuel.json
-9837b6837bfc8ab5e352a55d98a9a7b4f1a463b4 data/oritech/recipe/assembler/husk_plating.json
 adf97a933489c50d82eff0916490fcf21f2db959 data/oritech/recipe/assembler/husk_soil.json
 1c6244551dde1267ec65de103960cd8327de6bdd data/oritech/recipe/assembler/husk_string.json
 907240e0f8f74d08d0cd76b4123538c6b5095214 data/oritech/recipe/assembler/husk_wool.json
@@ -499,7 +497,6 @@ ac579af05ecc6e4755b307fdbe6da91634a5bb50 data/oritech/recipe/copper_nugget_from_
 6f42802ceacef9307a18a6fb1f47eaf53f2e4340 data/oritech/recipe/copper_reinforced_plating_slab.json
 23176c496a1d5f0532c678a9a17f026b3c3d3887 data/oritech/recipe/copper_reinforced_plating_stairs.json
 bbd3d27ff36157bab38d8c44554b434dc75fc727 data/oritech/recipe/cornbread.json
-03aae0fe6666c070e5ee33e4f220815db0edced9 data/oritech/recipe/corn_farmland.json
 f069bf74013bb441d76bd590ce395900aa3ba86a data/oritech/recipe/crafting/absorberport.json
 f0f49d9ae426acdcf16841036c17b428f7a0b984 data/oritech/recipe/crafting/addon/acceptor.json
 682147776da16c366be30fa15272627499f00728 data/oritech/recipe/crafting/addon/burst.json
@@ -516,7 +513,7 @@ c886b84bf3f169d8dabdc51d08c70d8674998989 data/oritech/recipe/crafting/addon/silk
 7205e6ecdbd2b94ec824b3c6bcd264a37cfd0688 data/oritech/recipe/crafting/addon/speed.json
 7fc14cb769814297b8b4d1fce5c72584ace64d21 data/oritech/recipe/crafting/addon/steamboiler.json
 abf2417b6a8fe63a1ce915a566a7192c492a52e0 data/oritech/recipe/crafting/addon/steamboileralt.json
-a92bba235c824c73cb73cd93208ba4258a2c7666 data/oritech/recipe/crafting/addon/ultimate.json
+35bd360ef5f40a4dd0cdd10efad674019a27d427 data/oritech/recipe/crafting/addon/ultimate.json
 7b03b8a13c2211907f2b6625266c7be79379d098 data/oritech/recipe/crafting/addon/yield.json
 18ed6797610278da9f961e351e230e7dddd1744c data/oritech/recipe/crafting/arboretum.json
 e3362fcf1552bf9c5d965ecb279d41a4103a7282 data/oritech/recipe/crafting/arcane_generator.json
@@ -983,7 +980,6 @@ d0039dca148910e10fa49c679f96649a705bef14 data/oritech/recipe/sculk_paint.json
 f0023d0253ba857a2bee021375d4db3e9b04db46 data/oritech/recipe/soul_flowers.json
 0163ed7efcf900d2ebf919a7b97a7f001409c024 data/oritech/recipe/spawner_cage.json
 82b87941a0eec8f3d71dcc77a627ef74446b2d6f data/oritech/recipe/spawner_controller.json
-18093dcedb8cb3d75e94640f070561e8e63940b3 data/oritech/recipe/squeezing/astral_corn.json
 f98cfff014e8deacfd14aadf9e27d57f199e9f75 data/oritech/recipe/squeezing/golden_corn.json
 f1672947f4569090fc38afcb3407f5397f7d80df data/oritech/recipe/stable_farmland.json
 e94292e5aaafdbf8114216abe51d330a200b33ab data/oritech/recipe/starch_beads.json

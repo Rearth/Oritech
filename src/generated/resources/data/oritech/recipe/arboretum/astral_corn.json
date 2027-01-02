@@ -1,4 +1,13 @@
 {
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:not",
+      "value": {
+        "type": "neoforge:mod_loaded",
+        "modid": "oritech_space_age"
+      }
+    }
+  ],
   "type": "oritech:arboretum",
   "itemInputs": [
     "oritech:corn_tall_seeds",

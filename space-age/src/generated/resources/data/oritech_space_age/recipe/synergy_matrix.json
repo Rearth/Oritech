@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "e": "oritech:machine_efficiency_addon",
+    "g": "oritech_space_age:stellar_gems",
+    "h": "oritech:heisenberg_compensator",
+    "p": "#oritech:plating",
+    "s": "oritech:machine_speed_addon"
+  },
+  "pattern": [
+    "geg",
+    "hsh",
+    "ppp"
+  ],
+  "result": {
+    "id": "oritech:synergy_matrix_addon"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "type": "oritech_space_age:vacuum_crafting",
+  "first": "oritech:auxiliary_processing_chamber_addon",
+  "result": {
+    "Name": "oritech_space_age:astral_processing_addon",
+    "Properties": {
+      "addon_used": "false",
+      "color": "orange",
+      "face": "floor",
+      "facing": "north"
+    }
+  },
+  "rf_per_tick": 4000,
+  "second": "oritech_space_age:stellar_core",
+  "ticks": 6000
+}

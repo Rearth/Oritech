@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "key": {
-    "i": "minecraft:iron_block",
-    "p": "oritech:iron_plating",
+    "i": "#c:concretes",
+    "p": "#oritech:plating",
     "s": "oritech:steel_ingot"
   },
   "pattern": [

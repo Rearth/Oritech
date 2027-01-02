@@ -19,6 +19,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MapItem;
 import net.minecraft.world.item.context.DirectionalPlaceContext;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -81,6 +82,7 @@ import rearth.oritech.spaceage.simulation.rocket.DynamicRocketSegment;
 import rearth.oritech.spaceage.simulation.rocket.RocketAscent;
 import rearth.oritech.spaceage.simulation.rocket.RocketControllerState;
 import rearth.oritech.spaceage.simulation.rocket.RocketFlight;
+import rearth.oritech.spaceage.simulation.rocket.RocketLayout;
 import rearth.oritech.spaceage.simulation.rocket.RocketPayloadGameTests;
 import rearth.oritech.spaceage.simulation.rocket.RocketPerformanceCalculator;
 import rearth.oritech.spaceage.simulation.rocket.RocketRecovery;
@@ -88,6 +90,7 @@ import rearth.oritech.spaceage.simulation.rocket.RocketSimulationController;
 import rearth.oritech.spaceage.simulation.rocket.RocketStructureScan;
 import rearth.oritech.spaceage.simulation.rocket.StaticRocketSegment;
 import rearth.oritech.spaceage.simulation.service.PhysicalCrafting;
+import rearth.oritech.spaceage.simulation.service.RocketProcessingService;
 import rearth.oritech.spaceage.simulation.service.VacuumProcessing;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Report;
 import rearth.oritech.spaceage.simulation.survey.EarthScan.Target;
@@ -130,6 +133,7 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("assembly_identity", () -> SpaceAgeGameTests::assemblyIdentity);
         FUNCTIONS.register("launch_attachments", () -> SpaceAgeGameTests::launchAttachments);
         FUNCTIONS.register("recovery", () -> SpaceAgeGameTests::recovery);
+        FUNCTIONS.register("addon_vacuum_crafting", () -> SpaceAgeGameTests::addonVacuumCrafting);
         FUNCTIONS.register("visual_reload", () -> SpaceAgeGameTests::visualReload);
         FUNCTIONS.register("rocket_payloads", () -> RocketPayloadGameTests::weather);
         FUNCTIONS.register("cube_sat_shrink", () -> CubeSatGameTests::shrink);
@@ -200,7 +204,7 @@ public final class SpaceAgeGameTests {
         }
 
         var recipes = test.getLevel().recipeAccess().recipeMap().byType(SpaceAgeRecipes.VACUUM_CRAFTING.get());
-        test.assertTrue(recipes.size() == 16, "All sixteen generated vacuum recipes load");
+        test.assertTrue(recipes.size() == 9, "All nine generated vacuum recipes load");
         test.assertTrue(Blocks.TNT.builtInRegistryHolder().getData(SpaceAgeDataMaps.ROCKET_EXPLOSIVES) > 0, "TNT explosive data map loads on server");
         test.assertTrue(VacuumProcessing.match(BlockContent.ADAMANT.get().defaultBlockState(), BlockContent.PLATINUM.get().defaultBlockState(), recipes).valid(),
                 "Generated block recipe matches reversed inputs");
@@ -210,6 +214,25 @@ public final class SpaceAgeGameTests {
         test.assertTrue(core.valid() && core.recipe().resultState().is(SpaceAgeBlocks.STELLAR_CORE), "Vacuum crafting produces Stellar Cores");
         for (var holder : recipes)
             test.assertTrue(PhysicalCrafting.passive(holder.value().resultState()), "Every vacuum output is legal cargo");
+        var addons = Map.of(BlockContent.MACHINE_SPEED_ADDON.get(), SpaceAgeBlocks.ASTRAL_SPEED_ADDON.get(),
+                BlockContent.MACHINE_EFFICIENCY_ADDON.get(), SpaceAgeBlocks.ASTRAL_EFFICIENCY_ADDON.get(),
+                BlockContent.MACHINE_CAPACITOR_ADDON.get(), SpaceAgeBlocks.ASTRAL_ENERGY_ADDON.get(),
+                BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON.get(), SpaceAgeBlocks.ASTRAL_PROCESSING_ADDON.get());
+        addons.forEach((base, astral) -> {
+            test.assertTrue(PhysicalCrafting.passive(base.defaultBlockState()), "Base addons are legal cargo");
+            var match = VacuumProcessing.match(base.defaultBlockState(), SpaceAgeBlocks.STELLAR_CORE.get().defaultBlockState(), recipes);
+            test.assertTrue(match.valid() && match.recipe().resultState().is(astral), "Vacuum crafting produces astral addons");
+        });
+        for (var stateful : List.of(Blocks.CHEST, BlockContent.MACHINE_ACCEPTOR_ADDON.get(), BlockContent.PORTABLE_ENERGY_STORAGE.get()))
+            test.assertTrue(PhysicalCrafting.passive(stateful.defaultBlockState()), "Blocks with block entities are legal cargo");
+        var synergy = test.getLevel().recipeAccess().recipeMap().byType(RecipeType.CRAFTING).stream()
+                .filter(holder -> holder.id().identifier().getPath().equals("crafting/addon/ultimate") || holder.id().identifier().getPath().equals("synergy_matrix")).toList();
+        test.assertTrue(synergy.size() == 1 && synergy.getFirst().id().identifier().getNamespace().equals(OritechSpaceAge.MOD_ID),
+                "Only the Stellar Gems recipe makes synergy addons");
+        var astralSeeds = test.getLevel().recipeAccess().recipeMap().byType(RecipeContent.ARBORETUM.get()).stream()
+                .filter(holder -> holder.id().identifier().getPath().equals("arboretum/astral_corn")).toList();
+        test.assertTrue(astralSeeds.size() == 1 && astralSeeds.getFirst().value().itemInputs().stream()
+                .anyMatch(input -> input.test(new ItemStack(SpaceAgeBlocks.CRYSTAL_GLASS.get()))), "Astral corn seeds need Crystal Glass");
         var forge = test.getLevel().recipeAccess().recipeMap().byType(RecipeContent.ATOMIC_FORGE.get());
         var prometheum = forge.stream().filter(holder -> holder.id().identifier().getPath().equals("atomicforge/prometheum")).toList();
         test.assertTrue(prometheum.size() == 1 && prometheum.getFirst().value().itemInputs().stream()
@@ -470,6 +493,40 @@ public final class SpaceAgeGameTests {
         test.assertTrue(energy != null && energy.getAmountAsLong() == 0, "Battery resets independently of aggregate launch RF");
         var fluid = level.getCapability(Capabilities.Fluid.BLOCK, origin.offset(3, 0, 0), null);
         test.assertTrue(fluid != null && fluid.getAmountAsLong(0) == 0, "Fuel tank resets independently of aggregate launch fuel");
+        test.succeed();
+    }
+
+    private static void addonVacuumCrafting(GameTestHelper test) {
+
+        var level = test.getLevel();
+        var pad = test.absolutePos(new BlockPos(2, 1, 2));
+        var support = pad.above();
+        var cargo = support.above();
+        var addon = cargo.west();
+        level.setBlockAndUpdate(pad, SpaceAgeBlocks.ROCKET_PAD.get().defaultBlockState());
+        level.setBlockAndUpdate(support, Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(support.west(), Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(cargo, SpaceAgeBlocks.CARGO.get().defaultBlockState());
+        level.setBlockAndUpdate(cargo.above(), SpaceAgeBlocks.VACUUM_CRAFTER.get().defaultBlockState());
+        level.setBlockAndUpdate(addon, BlockContent.MACHINE_SPEED_ADDON.get().defaultBlockState());
+        level.setBlockAndUpdate(cargo.east(), SpaceAgeBlocks.STELLAR_CORE.get().defaultBlockState());
+
+        var scan = RocketStructureScan.scan(level, pad, false);
+        test.assertTrue(scan.rocket() != null, "A rocket can carry addons as cargo: " + scan.issue());
+        RocketStructureScan.removeBlocks(level, scan);
+        var rocket = scan.rocket();
+        var module = RocketProcessingService.modules(rocket).getFirst();
+        var pair = RocketLayout.pair(rocket, RocketLayout.controllers(rocket, false).getFirst());
+        var recipes = level.recipeAccess().recipeMap().byType(SpaceAgeRecipes.VACUUM_CRAFTING.get());
+        var issue = PhysicalCrafting.start(rocket, module, rocket, pair, recipes, rocket.getRocketId());
+        test.assertTrue(issue.isEmpty(), "The addon recipe starts: " + issue);
+        var machine = RocketProcessingService.controller(rocket, module);
+        PhysicalCrafting.advance(machine, machine.nextJob().remaining(), ignored -> rocket);
+
+        test.assertTrue(RocketRecovery.restore(level, rocket, support), "The rocket lands");
+        test.assertTrue(level.getBlockState(addon).is(SpaceAgeBlocks.ASTRAL_SPEED_ADDON)
+                && level.getBlockState(cargo.east()).is(SpaceAgeBlocks.ASTRAL_SPEED_ADDON), "Both astral addons land in the cargo cells");
+        test.assertTrue(level.getEntitiesOfClass(ItemEntity.class, new AABB(cargo).inflate(3)).isEmpty(), "Landing never drops addons");
         test.succeed();
     }
 

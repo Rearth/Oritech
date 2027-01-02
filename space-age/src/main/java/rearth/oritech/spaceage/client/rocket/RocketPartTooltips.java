@@ -40,7 +40,7 @@ public final class RocketPartTooltips {
     public static void append(Block block, List<Component> lines) {
 
         if (!SpaceAgeCreativeTabs.isRocketPart(block) && block != SpaceAgeBlocks.ANTENNA.get()
-                && block != SpaceAgeBlocks.SPACE_SCANNER.get() && block != SpaceAgeBlocks.BEAM_APERTURE.get()) return;
+                && block != SpaceAgeBlocks.BEAM_APERTURE.get()) return;
 
         append(block, lines, Minecraft.getInstance().hasControlDown());
     }

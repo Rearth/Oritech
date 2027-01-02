@@ -1,0 +1,13 @@
+{
+  "type": "oritech:arboretum",
+  "itemInputs": [
+    "oritech:corn_tall_seeds",
+    "oritech:overcharged_crystal",
+    "oritech_space_age:crystal_glass",
+    "oritech:enderic_compound"
+  ],
+  "result": {
+    "id": "oritech:corn_astral_seeds"
+  },
+  "time": 67
+}
