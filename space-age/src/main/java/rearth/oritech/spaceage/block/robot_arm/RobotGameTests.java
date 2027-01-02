@@ -107,11 +107,14 @@ public final class RobotGameTests {
             }
             var arm = arms[0];
             var power = arm.energyStorage.getAmountAsInt();
-            tick(arm, 1);
+            var grip = arm.visual;
+            tick(arm, 12);
+            test.assertTrue(arm.visual == grip && grip.slot() >= 0, "A steady grip needs no new motion samples");
             test.assertTrue(arm.energyStorage.getAmountAsInt() < power, "Holding consumes energy");
             arm.energyStorage.set(0);
             tick(arm, 1);
-            test.assertTrue(deity.restraint.count() == 3, "Unpowered arm releases");
+            test.assertTrue(deity.restraint.count() == 3 && !arm.visual.active() && arm.visual.slot() == -1,
+                    "Unpowered arm releases and clears its chain immediately");
             arm.energyStorage.set(100_000);
             tick(arm, 32);
             test.assertTrue(deity.restraint.count() == 4, "Repeat reacquires");
@@ -170,9 +173,18 @@ public final class RobotGameTests {
                 action(Kind.DESTROY, target, ItemStack.EMPTY),
                 action(Kind.INTERACT, lever, ItemStack.EMPTY)));
         arm.inventory.set(1, ItemResource.of(Items.DIRT), 1);
-        arm.energyStorage.set(100_000);
         arm.running = true;
-        tick(arm, 28);
+        tick(arm, 1);
+        test.assertTrue(arm.status.equals("no_energy") && arm.inventory.getItem(1).is(Items.DIRT),
+                "Unpowered arm leaves the requested item in storage");
+        arm.energyStorage.set(100_000);
+        tick(arm, 1);
+        var pickup = arm.visual;
+        tick(arm, 3);
+        test.assertTrue(arm.visual == pickup && pickup.active(), "Movement between samples reuses the pickup visual");
+        tick(arm, 1);
+        test.assertTrue(arm.visual.elapsed() == 5 && arm.visual.held() == pickup.held(), "Motion correction reuses unchanged cargo");
+        tick(arm, 23);
         test.assertTrue(arm.visual.phase() == RobotArmBlockEntity.Phase.WORK && arm.inventory.getItem(1).isEmpty(), "Placement reserves exactly one item");
         var saved = arm.saveWithFullMetadata(level.registryAccess());
         var restored = (RobotArmBlockEntity) BlockEntity.loadStatic(pos, state, saved, level.registryAccess());
@@ -219,7 +231,13 @@ public final class RobotGameTests {
         test.assertTrue(!arm.running && !level.getBlockState(lever).getValue(BlockStateProperties.POWERED),
                 "Block match accepts the same block with different properties");
 
-        arm.redstoneMode = 2;
+        level.setBlock(pos.west(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        arm.cycleRedstoneMode();
+        arm.cycleRedstoneMode();
+        tick(arm, 1);
+        test.assertTrue(!arm.running, "Switching to pulse mode while powered does not manufacture an edge");
+        level.setBlock(pos.west(), Blocks.AIR.defaultBlockState(), 3);
+        tick(arm, 1);
         arm.repeat = true;
         level.setBlock(pos.west(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
         tick(arm, 130);
@@ -242,7 +260,7 @@ public final class RobotGameTests {
         tick(arm, 1);
 
         arm.repeat = false;
-        arm.redstoneMode = 0;
+        arm.cycleRedstoneMode();
         arm.program = arm.program.withActions(List.of(action(Kind.DESTROY, target, ItemStack.EMPTY)));
         level.setBlock(target, Blocks.DIRT.defaultBlockState(), 3);
         for (int slot = 1; slot < arm.getInventorySize(); slot++)
@@ -251,6 +269,10 @@ public final class RobotGameTests {
         tick(arm, 85);
         test.assertTrue(arm.status.equals("inventory_full") && level.getBlockState(target).isAir() && arm.visual.held().is(Items.DIRT),
                 "Harvest remains in the gripper when storage is full");
+        var waitingPower = arm.energyStorage.getAmountAsLong();
+        tick(arm, 2);
+        test.assertTrue(arm.energyStorage.getAmountAsLong() < waitingPower && arm.status.equals("inventory_full"),
+                "Holding a blocked deposit still uses power between attempts");
         arm.inventory.set(1, ItemResource.EMPTY, 0);
         tick(arm, 1);
         test.assertTrue(arm.inventory.getItem(1).is(Items.DIRT) && !arm.running, "Freeing storage deposits the pending harvest once");
@@ -279,9 +301,17 @@ public final class RobotGameTests {
         arm.program = arm.program.withActions(List.of(action(Kind.PLACE, target, new ItemStack(Items.DIRT))));
         level.setBlock(target, Blocks.STONE.defaultBlockState(), 3);
         arm.restart();
-        tick(arm, 65);
+        tick(arm, 1);
         test.assertTrue(arm.status.equals("occupied") && arm.inventory.getItem(1).getCount() == 1,
                 "Blocked placement waits without consuming its item");
+        level.setBlock(target, Blocks.AIR.defaultBlockState(), 3);
+        tick(arm, 4);
+        test.assertTrue(arm.status.equals("occupied"), "Blocked placements wait between checks");
+        tick(arm, 1);
+        test.assertTrue(arm.visual.active() && arm.inventory.getItem(1).isEmpty(), "A cleared target is retried after five ticks");
+        level.setBlock(target, Blocks.STONE.defaultBlockState(), 3);
+        arm.restart();
+        tick(arm, 1);
         arm.skipBlocked = true;
         tick(arm, 1);
         test.assertTrue(!arm.running && arm.inventory.getItem(1).getCount() == 1, "Skip finishes an impossible action without consuming items");
@@ -374,6 +404,9 @@ public final class RobotGameTests {
                 tick(arm, 1);
                 test.assertTrue(arm.status.equals("missing_item") && level.getBlockState(target).is(Blocks.OAK_LOG),
                         "A recorded tool interaction requires the tool in inventory");
+                arm.inventory.set(1, ItemResource.of(axe), 1);
+                tick(arm, 1);
+                test.assertTrue(arm.visual.active() && arm.visual.held().is(Items.IRON_AXE), "Restocking wakes a blocked pickup immediately");
                 test.assertTrue(card.get(SpaceAgeComponents.ROBOT_PROGRAM.get()).actions().size() == 1,
                         "Robot replay does not record itself");
                 test.succeed();

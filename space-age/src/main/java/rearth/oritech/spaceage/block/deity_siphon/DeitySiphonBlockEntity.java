@@ -43,6 +43,7 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
 
     // The tips sweep almost nine pixels from the axle. Leave clearance at diagonal headings.
     public static final float TRACKING_SCALE = .89f;
+    private static final int SCAN_INTERVAL = 10;
     private static final RawAnimation IDLE_SOULS = RawAnimation.begin().thenPlayAndHold("idle_souls");
     private static final RawAnimation WORKING_SOULS = RawAnimation.begin().thenPlay("working_souls");
 
@@ -67,6 +68,8 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
     @SyncField(SyncType.GUI_TICK)
     public int requiredArms;
 
+    private int ticksUntilScan;
+
     // Fractions of a mB and of a soul carried over to the next tick.
     private float drained;
     private float soulProgress;
@@ -81,12 +84,38 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
 
         addBurstTicks();
         var assembled = isAssembled(state);
-        var target = assembled && !releasingSouls ? nearestDeity(world) : null;
+        var target = assembled && !releasingSouls ? trackDeity(world) : null;
+        if (!assembled) ticksUntilScan = 0;
         updateTarget(target);
-        if (!assembled || disabledViaRedstone) return;
+        if (!assembled || disabledViaRedstone || (!releasingSouls && target == null)) return;
 
-        if (releasingSouls) releaseSouls(world);
-        else if (target != null) drainDeity(world, target);
+        var cost = (int) calculateEnergyUsage();
+        if (energyStorage.getAmountAsLong() < cost) return;
+        if (target != null) drainDeity(world, target, cost);
+        else releaseSouls(world, cost);
+    }
+
+    private @Nullable AlienDeityEntity trackDeity(ServerLevel world) {
+
+        // Scan immediately on assembly, then stagger regular searches across neighboring machines.
+        if (ticksUntilScan == 0) {
+            ticksUntilScan = SCAN_INTERVAL - Math.floorMod(world.getGameTime() + worldPosition.hashCode(), SCAN_INTERVAL);
+        } else if (--ticksUntilScan == 0) {
+            ticksUntilScan = SCAN_INTERVAL;
+        } else {
+            // Cache empty searches too, but replace a lost target immediately.
+            if (deityId == -1) return null;
+            var target = currentDeity(world);
+            if (target != null) return target;
+        }
+        return nearestDeity(world);
+    }
+
+    private @Nullable AlienDeityEntity currentDeity(ServerLevel world) {
+
+        if (deityId == -1 || !(world.getEntity(deityId) instanceof AlienDeityEntity deity) || !deity.isAlive()) return null;
+        var range = AlienDeityRestraint.RANGE;
+        return deity.distanceToSqr(center()) <= range * range ? deity : null;
     }
 
     private @Nullable AlienDeityEntity nearestDeity(ServerLevel world) {
@@ -107,42 +136,53 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
 
     private void updateTarget(@Nullable AlienDeityEntity target) {
 
-        tension = target == null ? 0 : target.tension();
-        arms = target == null ? 0 : target.restraint.count();
-        requiredArms = target == null ? 0 : target.restraint.requiredArms();
-
         var id = target == null ? -1 : target.getId();
         if (id == deityId) return;
         deityId = id;
         sendUpdate(SyncType.SPARSE_TICK);
     }
 
-    private void drainDeity(ServerLevel world, AlienDeityEntity target) {
+    @Override
+    public void preNetworkUpdate(SyncType type) {
 
-        var amount = drained + SpaceBalance.SIPHON_MATTER_PER_TICK * workRate();
+        super.preNetworkUpdate(type);
+        if (type != SyncType.GUI_TICK || !(level instanceof ServerLevel world)) return;
+
+        var target = currentDeity(world);
+        tension = target == null ? 0 : target.tension();
+        arms = target == null ? 0 : target.restraint.count();
+        requiredArms = target == null ? 0 : target.restraint.requiredArms();
+    }
+
+    private void drainDeity(ServerLevel world, AlienDeityEntity target, int cost) {
+
+        var rate = workRate();
+        var amount = drained + SpaceBalance.SIPHON_MATTER_PER_TICK * rate;
         var whole = (int) amount;
+        if (tank.getCapacity() - tank.getAmount() < whole) return;
+
         try (var transaction = Transaction.openRoot()) {
             if (tank.insert(FluidResource.of(FluidContent.STILL_STRANGE_MATTER.get()), whole, transaction) != whole) return;
-            if (!consumeEnergy(transaction)) return;
+            if (energyStorage.internalExtract(cost, transaction) != cost) return;
             transaction.commit();
         }
         drained = amount - whole;
 
         // Only a committed drain adds chain tension or provokes an unrestrained deity.
-        target.restraint.drain(worldPosition, workRate());
+        target.restraint.drain(worldPosition, rate);
         markWorking(world);
         if (world.getGameTime() % 4 == 0) matterParticles(world, target);
     }
 
-    private void releaseSouls(ServerLevel world) {
+    private void releaseSouls(ServerLevel world, int cost) {
 
         if (tank.getAmount() < SpaceBalance.SIPHON_MATTER_PER_SOUL) return;
 
         var progress = soulProgress + workRate() / SpaceBalance.SIPHON_SOUL_TICKS;
         var souls = Math.min((int) progress, tank.getAmount() / SpaceBalance.SIPHON_MATTER_PER_SOUL);
         try (var transaction = Transaction.openRoot()) {
-            if (!consumeEnergy(transaction)) return;
-            tank.extract(tank.getResource(0), souls * SpaceBalance.SIPHON_MATTER_PER_SOUL, transaction);
+            if (energyStorage.internalExtract(cost, transaction) != cost) return;
+            if (souls > 0) tank.extract(tank.getResource(0), souls * SpaceBalance.SIPHON_MATTER_PER_SOUL, transaction);
             transaction.commit();
         }
         soulProgress = progress - souls;
@@ -173,17 +213,11 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
         world.sendParticles(ParticleTypes.REVERSE_PORTAL, point.x, point.y, point.z, 0, pull.x, pull.y, pull.z, .05);
     }
 
-    private boolean consumeEnergy(Transaction transaction) {
-
-        var cost = (int) calculateEnergyUsage();
-        return energyStorage.internalExtract(cost, transaction) == cost;
-    }
-
     private void markWorking(ServerLevel world) {
 
+        // Committing the storage changes already marks the machine dirty.
         consumeBurstTicks();
         lastWorkedAt = world.getGameTime();
-        setChanged();
     }
 
     /**
@@ -198,6 +232,7 @@ public final class DeitySiphonBlockEntity extends MultiblockMachineEntity implem
 
         releasingSouls = !releasingSouls;
         deityId = -1;
+        ticksUntilScan = 0;
         setChanged();
         sendUpdate(SyncType.SPARSE_TICK);
     }

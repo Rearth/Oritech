@@ -92,7 +92,7 @@ public abstract class MachineBlockEntity extends NetworkedBlockEntity
     private final Map<Direction, ResourceHandler<ItemResource>> sidedInventories = new HashMap<>(); // only for sided input mode
 
     // own storages
-    public final MachineInventoryStorage inventory = new MachineInventoryStorage(getInventorySize(), this::setChanged, getSlotAssignments());
+    public final MachineInventoryStorage inventory = new MachineInventoryStorage(getInventorySize(), this::onInventoryChanged, getSlotAssignments());
     @SyncField({SyncType.GUI_TICK, SyncType.GUI_OPEN})
     public final DynamicEnergyStorage energyStorage = new DynamicEnergyStorage(getDefaultCapacity(), getDefaultInsertRate(), getDefaultExtractionRate(), 0, this::setChanged, this.canEnergyStorageChangeWhileGUIOpen());
 
@@ -208,6 +208,10 @@ public abstract class MachineBlockEntity extends NetworkedBlockEntity
 
     protected OritechRecipeInput getRecipeInput() {
         return new OritechRecipeInput(getInputView(), FluidStack.EMPTY);
+    }
+
+    protected void onInventoryChanged() {
+        setChanged();
     }
 
     @Override

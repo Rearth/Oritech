@@ -39,7 +39,9 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.common.CommonHooks;
 import org.jspecify.annotations.Nullable;
@@ -54,6 +56,9 @@ import java.util.function.Consumer;
 public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterloggedBlock {
     public static final Identifier PARTS_DROP = Oritech.id("ribbon_parts");
     public static final Identifier MOTORS_DROP = Oritech.id("ribbon_motors");
+
+    // spans the lanes of all three kinds, leaving out the two model units at each block edge
+    private static final VoxelShape SUPPORT_AREA = Block.box(2, 2, 2, 14, 14, 14);
 
     public PipeCoreBlock(BlockBehaviour.Properties settings) {
         super(settings.dynamicShape().pushReaction(PushReaction.DESTROY));
@@ -85,10 +90,17 @@ public class PipeCoreBlock extends Block implements EntityBlock, SimpleWaterlogg
 
         // shape-only updates can also take away a backing face
         if (level instanceof ServerLevel serverLevel && level.getBlockEntity(pos) instanceof PipeCoreBlockEntity pipe
-            && pipe.hasSurfacePart(side) && !neighborState.isFaceSturdy(level, neighbor, side.getOpposite())) {
+            && pipe.hasSurfacePart(side) && !canSupportRibbon(neighborState, level, neighbor, side.getOpposite())) {
             PipeNetworks.get(serverLevel).queueRefresh(pos);
         }
         return super.updateShape(state, level, ticks, pos, side, neighbor, neighborState, random);
+    }
+
+    // placement and support checks must agree, or a ribbon would drop right after it is placed
+    // the face only needs to back the lanes, so machines that stop just short of a full block still count
+    static boolean canSupportRibbon(BlockState support, BlockGetter level, BlockPos pos, Direction face) {
+        return support.isFaceSturdy(level, pos, face)
+            || !Shapes.joinIsNotEmpty(support.getBlockSupportShape(level, pos).getFaceShape(face), SUPPORT_AREA, BooleanOp.ONLY_SECOND);
     }
 
     @Override

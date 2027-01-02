@@ -83,6 +83,10 @@ public class SimpleFluidStorage extends FluidStacksResourceHandler implements Up
     }
 
     public void deserialize(ValueInput input) {
-        input.read("fluid", FluidStack.OPTIONAL_CODEC).ifPresent(this::handleDeltaUpdate);
+        // the capacity may have been lowered since the world was saved
+        input.read("fluid", FluidStack.OPTIONAL_CODEC).ifPresent(stack -> {
+            stack.limitSize(capacity);
+            handleDeltaUpdate(stack);
+        });
     }
 }

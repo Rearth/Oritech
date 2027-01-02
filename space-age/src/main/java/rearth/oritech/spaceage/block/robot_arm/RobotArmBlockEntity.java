@@ -68,6 +68,8 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     public static final int REDSTONE_MODES = 3;
 
     private static final int DEFAULT_PHASE_TICKS = 20;
+    private static final int RETRY_TICKS = 5;
+    private static final int MOTION_INTERVAL = 4;
     private static final GameProfile ROBOT_PROFILE = new GameProfile(
             UUID.nameUUIDFromBytes("oritech_robot_arm".getBytes(StandardCharsets.UTF_8)), "[Oritech Robot]");
 
@@ -106,6 +108,8 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
     // redstone and retries
     private boolean powered;
     private boolean retry;
+    private int retryTicks;
+    private boolean visualChanged;
 
     // Uses and breaks blocks in place of a player.
     private FakePlayer robot;
@@ -140,19 +144,9 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         addBurstTicks();
         if (robot != null) robot.getCooldowns().tick();
 
-        var signal = hasRedstoneSignal(world, pos, state);
-        var rising = signal && !powered;
-        if (powered != signal) {
-            powered = signal;
-            setChanged();
-        }
-
-        if (redstoneMode == REDSTONE_PULSE && rising && !running && phase == Phase.PREPARE) {
-            cursor = 0;
-            running = true;
-        }
-
-        var active = running && isAssembled(state) && !disabledViaRedstone && (redstoneMode != REDSTONE_POWERED || signal);
+        if (redstoneMode == REDSTONE_PULSE) updatePulse(world, pos, state);
+        var active = running && isAssembled(state) && !disabledViaRedstone
+                && (redstoneMode != REDSTONE_POWERED || hasRedstoneSignal(world, pos, state));
         if (!active || program.actions().isEmpty()) {
             releaseGrip();
             updateVisual(false);
@@ -161,9 +155,20 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
         if (cursor >= program.actions().size()) cursor = 0;
         var action = program.actions().get(cursor);
+        if (phase == Phase.PREPARE && !skipBlocked && waitingToRetry()) return;
+
+        var cost = Math.max(1, (int) calculateEnergyUsage());
+        if (energyStorage.getAmountAsLong() < cost) {
+            var holding = action.kind() == Kind.RESTRAIN && phase == Phase.WORK;
+            releaseGrip();
+            status = "no_energy";
+            if (holding) advance();
+            updateVisual(false);
+            return;
+        }
 
         if (action.kind() == Kind.RESTRAIN) {
-            restrain(world, action);
+            restrain(world, action, cost);
             return;
         }
 
@@ -172,18 +177,23 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             return;
         }
 
-        if (!consumeEnergy()) {
+        if (!consumeEnergy(cost)) {
             status = "no_energy";
             updateVisual(false);
             return;
         }
 
         consumeBurstTicks();
+        // Holding cargo still costs power. Retry the deposit only when storage may have room.
+        if (phase == Phase.RETRACT && waitingToRetry()) {
+            status = "inventory_full";
+            updateVisual(true);
+            return;
+        }
         status = "working";
         if (++elapsed >= duration) finishPhase(world, action);
 
         updateVisual(running);
-        setChanged();
     }
 
     private void releaseGrip() {
@@ -196,23 +206,24 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         elapsed = 0;
     }
 
-    private void restrain(ServerLevel world, Action action) {
+    private void restrain(ServerLevel world, Action action, int cost) {
 
         // Reserve during approach. Only powered arms in WORK count toward containment.
         var target = action.deity().map(world::getEntity).orElse(null);
         var holding = phase == Phase.WORK;
         var deity = target instanceof AlienDeityEntity alien && alien.isAlive() ? alien : null;
-        slot = deity == null ? -1 : deity.restraint.claim(worldPosition, holding);
+        slot = deity == null ? -1 : deity.restraint.claim(worldPosition, holding, slot);
         if (slot < 0) {
             releaseGrip();
             status = "seeking";
             if (holding || skipBlocked) advance();
+            else retryTicks = RETRY_TICKS;
             updateVisual(false);
             return;
         }
 
         captive = deity;
-        if (!consumeEnergy()) {
+        if (!consumeEnergy(cost)) {
             releaseGrip();
             status = "no_energy";
             if (holding) advance();
@@ -228,11 +239,31 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         }
         if (phase == Phase.APPROACH && ++elapsed >= duration) {
             phase = Phase.WORK;
-            deity.restraint.claim(worldPosition, true);
+            deity.restraint.claim(worldPosition, true, slot);
         }
 
         status = phase == Phase.WORK ? "holding" : "working";
         updateVisual(true);
+    }
+
+    void cycleRedstoneMode() {
+
+        redstoneMode = (redstoneMode + 1) % REDSTONE_MODES;
+        // An existing signal is not a new pulse when the player switches modes.
+        if (redstoneMode == REDSTONE_PULSE && level instanceof ServerLevel world) {
+            powered = hasRedstoneSignal(world, worldPosition, getBlockState());
+        }
+    }
+
+    private void updatePulse(ServerLevel world, BlockPos pos, BlockState state) {
+
+        var signal = hasRedstoneSignal(world, pos, state);
+        if (signal == powered) return;
+        powered = signal;
+        if (signal && !running && phase == Phase.PREPARE) {
+            cursor = 0;
+            running = true;
+        }
         setChanged();
     }
 
@@ -245,6 +276,12 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
             if (world.hasChunkAt(corePos) && world.hasNeighborSignal(corePos)) return true;
         }
         return false;
+    }
+
+    private boolean waitingToRetry() {
+
+        if (retryTicks > 0) retryTicks--;
+        return retryTicks > 0;
     }
 
     /**
@@ -260,9 +297,11 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         if (!issue.isEmpty()) {
             status = issue;
             if (skipBlocked) advance();
+            else retryTicks = RETRY_TICKS;
             return false;
         }
 
+        retryTicks = 0;
         if (action.kind() == Kind.PLACE) warpParticles(world);
 
         phase = Phase.APPROACH;
@@ -271,10 +310,9 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         return true;
     }
 
-    private boolean consumeEnergy() {
+    private boolean consumeEnergy(int cost) {
 
         try (var transaction = Transaction.openRoot()) {
-            var cost = Math.max(1, (int) calculateEnergyUsage());
             if (energyStorage.internalExtract(cost, transaction) != cost) return false;
             transaction.commit();
             return true;
@@ -306,6 +344,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
                 if (!deposit()) {
                     elapsed = duration - 1;
                     status = "inventory_full";
+                    retryTicks = RETRY_TICKS;
                 } else {
                     if (hadCargo) warpParticles(world);
                     motionStart = returnToWarp ? worldPosition : action.pos();
@@ -357,6 +396,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     private void advance() {
 
+        retryTicks = 0;
         phase = Phase.PREPARE;
         elapsed = 0;
         cursor++;
@@ -373,6 +413,7 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     private void resetPlayback() {
 
+        retryTicks = 0;
         releaseGrip();
         clearBreakingProgress();
         phase = Phase.PREPARE;
@@ -449,6 +490,14 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         return "";
     }
 
+    @Override
+    protected void onInventoryChanged() {
+
+        // Wake a blocked pickup or deposit without reacting to every RF transfer.
+        retryTicks = 0;
+        super.onInventoryChanged();
+    }
+
     private boolean reserve(ItemStack wanted, boolean exactComponents) {
 
         for (int slot = 1; slot < getInventorySize(); slot++) {
@@ -470,11 +519,13 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     private boolean deposit() {
 
+        if (cargo.isEmpty()) return true;
         try (var transaction = Transaction.openRoot()) {
             for (var stack : cargo) {
                 var remaining = stack.getCount();
+                var resource = ItemResource.of(stack);
                 for (int slot = 1; slot < getInventorySize() && remaining > 0; slot++)
-                    remaining -= inventory.insert(slot, ItemResource.of(stack), remaining, transaction);
+                    remaining -= inventory.insert(slot, resource, remaining, transaction);
                 if (remaining > 0) return false;
             }
             transaction.commit();
@@ -625,15 +676,23 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
         var action = actions.isEmpty() ? null : actions.get(Math.min(cursor, actions.size() - 1));
         updateBreakingProgress(action, active);
 
+        var target = action == null ? worldPosition : action.pos();
+        var kind = action == null ? Kind.PLACE : action.kind();
+        var deityId = captive == null ? -1 : captive.getId();
         var held = cargo.isEmpty() ? ItemStack.EMPTY : cargo.getFirst();
-        var next = new Visual(action == null ? worldPosition : action.pos(), action == null ? Kind.PLACE : action.kind(),
-                phase, elapsed, duration, active, held.copy(), level.getGameTime(), motionStart, returnToWarp,
-                captive == null ? -1 : captive.getId(), slot);
+        var sameCargo = ItemStack.matches(held, visual.held);
 
-        if (next.sameMotion(visual)) return;
+        // Send transitions immediately, but let the renderer advance between progress samples.
+        if (visual.active == active && visual.phase == phase && visual.duration == duration
+                && visual.kind == kind && visual.target.equals(target) && visual.start.equals(motionStart)
+                && visual.returnToWarp == returnToWarp && visual.deityId == deityId && visual.slot == slot && sameCargo
+                && elapsed >= visual.elapsed && elapsed - visual.elapsed < MOTION_INTERVAL) return;
 
-        visual = next;
-        setChanged();
+        visual = new Visual(target, kind, phase, elapsed, duration, active, sameCargo ? visual.held : held.copy(),
+                level.getGameTime(), motionStart, returnToWarp, deityId, slot);
+        visualChanged = true;
+        // Active movement already committed an energy transaction, which marks the arm dirty.
+        if (!active) setChanged();
     }
 
     private void updateBreakingProgress(Action action, boolean active) {
@@ -886,7 +945,19 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     @Override
     public int getTickUpdateInterval() {
+
         return 1;
+    }
+
+    @Override
+    public void sendUpdate(SyncType type) {
+
+        // Energy transfers dirty the machine every tick, even during a stationary grip.
+        if (type == SyncType.TICK) {
+            if (!visualChanged) return;
+            visualChanged = false;
+        }
+        super.sendUpdate(type);
     }
 
     @Override
@@ -909,16 +980,5 @@ public final class RobotArmBlockEntity extends MultiblockMachineEntity {
 
     public record Visual(BlockPos target, Kind kind, Phase phase, int elapsed, int duration, boolean active,
                          ItemStack held, long tick, BlockPos start, boolean returnToWarp, int deityId, int slot) {
-
-        /**
-         * Ignores the timestamp, so an unchanged arm is not resent every tick.
-         */
-        boolean sameMotion(Visual other) {
-
-            return deityId == other.deityId && slot == other.slot && target.equals(other.target)
-                    && kind == other.kind && phase == other.phase && elapsed == other.elapsed
-                    && duration == other.duration && active == other.active && start.equals(other.start)
-                    && returnToWarp == other.returnToWarp && ItemStack.matches(held, other.held);
-        }
     }
 }

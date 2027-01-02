@@ -144,6 +144,10 @@ public class InOutFluidStorage extends FluidStacksResourceHandler implements Upd
     }
 
     public void deserialize(ValueInput input) {
-        input.read("fluids", FluidStack.OPTIONAL_CODEC.listOf()).ifPresent(this::handleDeltaUpdate);
+        // the capacity may have been lowered since the world was saved
+        input.read("fluids", FluidStack.OPTIONAL_CODEC.listOf()).ifPresent(stacks -> {
+            stacks.forEach(stack -> stack.limitSize(capacity));
+            handleDeltaUpdate(stacks);
+        });
     }
 }

@@ -31,6 +31,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import rearth.oritech.api.networking.SyncType;
 import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.config.OritechConfig;
 import rearth.oritech.init.BlockContent;
@@ -376,6 +377,7 @@ public final class AlienDeityGameTests {
 
             tickSiphon(deity, siphon, 3, 30);
             deity.behavior.tick(world);
+            siphon.preNetworkUpdate(SyncType.GUI_TICK);
             test.assertTrue(siphon.arms == 3 && siphon.tank.getAmount() > 0 && deity.behavior.fighting(),
                     "A partial restraint allows draining but provokes retaliation");
 
@@ -396,7 +398,9 @@ public final class AlienDeityGameTests {
                 deity.restraint.drain(pos.north(), 1);
                 tickSiphon(deity, siphon, 8, 1);
             }
-            test.assertTrue(deity.restraint.requiredArms() == 8 && deity.tension() < .7f, "Eight arms carry two siphons");
+            siphon.preNetworkUpdate(SyncType.GUI_TICK);
+            test.assertTrue(siphon.requiredArms == 8 && siphon.arms == 8 && siphon.tension == deity.tension() && deity.tension() < .7f,
+                    "The open screen shows the shared load and tension of both siphons");
 
             deity.tension(.98f);
             for (int i = 0; i < 100 && deity.tension() > 0; i++) {
@@ -411,7 +415,9 @@ public final class AlienDeityGameTests {
             siphon.toggleMode();
             drained = siphon.tank.getAmount();
             for (int i = 0; i <= SpaceBalance.SIPHON_SOUL_TICKS; i++) siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
-            test.assertTrue(siphon.deityId == -1, "Soul mode clears the target");
+            siphon.preNetworkUpdate(SyncType.GUI_TICK);
+            test.assertTrue(siphon.deityId == -1 && siphon.arms == 0 && siphon.requiredArms == 0 && siphon.tension == 0,
+                    "Soul mode clears the target and chain readings");
             test.assertTrue(siphon.tank.getAmount() == drained - SpaceBalance.SIPHON_MATTER_PER_SOUL, "Releasing a soul uses stored matter");
 
             var addon = new BlockPos(Geometry.offsetToWorldPosition(siphon.getFacingForAddon(), siphon.getAddonSlots().getFirst(), pos));
@@ -461,12 +467,7 @@ public final class AlienDeityGameTests {
         var free = test.spawn(SpaceAgeEntityTypes.ALIEN_DEITY.get(), 4, 25, 4);
         try {
             rules.set(GameRules.MOB_GRIEFING, true, world.getServer());
-            free.setPos(pos.north(5).getBottomCenter());
-            siphon.energyStorage.energy = 0;
-            siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
-            free.behavior.tick(world);
-            test.assertTrue(siphon.deityId == free.getId() && siphon.arms == 0 && !free.behavior.fighting(),
-                    "The nearer free deity is targeted without provoking it while unpowered");
+            siphonTracking(test, siphon, free);
 
             var before = siphon.tank.getAmount();
             tickSiphon(free, siphon, 0, 1);
@@ -482,6 +483,37 @@ public final class AlienDeityGameTests {
             rules.set(GameRules.MOB_GRIEFING, grief, world.getServer());
             free.discard();
         }
+    }
+
+    private static void siphonTracking(GameTestHelper test, DeitySiphonBlockEntity siphon, AlienDeityEntity free) {
+
+        var world = test.getLevel();
+        var pos = siphon.getBlockPos();
+        var original = siphon.deityId;
+        var before = siphon.tank.getAmount();
+        siphon.energyStorage.energy = 0;
+        free.setPos(pos.north(5).getBottomCenter());
+        for (int i = 0; i < 10 && siphon.deityId == original; i++) siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+        siphon.preNetworkUpdate(SyncType.GUI_TICK);
+        test.assertTrue(siphon.deityId == free.getId() && siphon.arms == 0 && siphon.tank.getAmount() == before,
+                "An unpowered siphon finds the nearer deity within ten ticks without draining it");
+
+        free.setPos(pos.north(9).getBottomCenter());
+        siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+        test.assertTrue(siphon.deityId == free.getId(), "A valid target is retained between searches");
+        free.setPos(pos.above(AlienDeityRestraint.RANGE + 2).getBottomCenter());
+        siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+        test.assertTrue(siphon.deityId == original, "A target leaving range is replaced immediately");
+
+        free.setPos(pos.north(5).getBottomCenter());
+        var fluid = siphon.tank.getResource(0);
+        siphon.tank.set(0, fluid, siphon.tank.getCapacity());
+        siphon.energyStorage.energy = siphon.energyStorage.capacity;
+        for (int i = 0; i < 10; i++) siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+        free.behavior.tick(world);
+        test.assertTrue(siphon.deityId == free.getId() && !free.behavior.fighting() && siphon.energyStorage.energy == siphon.energyStorage.capacity,
+                "A full siphon tracks without drawing power or provoking the deity");
+        siphon.tank.set(0, fluid, before);
     }
 
     public static void astralShield(GameTestHelper test) {

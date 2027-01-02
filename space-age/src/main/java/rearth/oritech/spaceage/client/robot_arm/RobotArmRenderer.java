@@ -390,6 +390,8 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         Phase phase = Phase.PREPARE;
         RobotArmIk.Pose pose = ik.solve(target, null);
         double lastTime = -1;
+        double sampleTime;
+        Visual sample;
         float elapsed;
         float closure;
         float spin;
@@ -401,13 +403,19 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
 
             var seconds = lastTime < 0 ? .05f : (float) Math.clamp((time - lastTime) / 20, 0, .1);
             lastTime = time;
+            // Measure age locally so a server clock ahead of the client cannot stall the arm.
+            if (sample != visual) {
+                sample = visual;
+                sampleTime = time;
+            }
             if (phase != visual.phase() || !actionTarget.equals(visual.target())) {
                 elapsed = visual.elapsed();
                 actionTarget = visual.target();
             } else if (visual.active()) {
                 elapsed += seconds * 20;
-                // Advance on the render clock; server tick timestamps can lead the client clock.
-                elapsed += (visual.elapsed() - elapsed) * (1 - (float) Math.exp(-seconds * 3));
+                var predicted = Math.min(visual.duration(), visual.elapsed() + time - sampleTime);
+                elapsed += (predicted - elapsed) * (1 - (float) Math.exp(-seconds * 3));
+                elapsed = Math.min(elapsed, visual.duration());
             }
             return seconds;
         }

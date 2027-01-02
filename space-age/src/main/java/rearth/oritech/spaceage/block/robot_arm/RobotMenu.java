@@ -93,7 +93,7 @@ public final class RobotMenu extends UpgradableOritechScreenHandler implements R
             case RESTART_BUTTON -> arm.restart();
             case REPEAT_BUTTON -> arm.repeat = !arm.repeat;
             case SKIP_BUTTON -> arm.skipBlocked = !arm.skipBlocked;
-            case REDSTONE_BUTTON -> arm.redstoneMode = (arm.redstoneMode + 1) % RobotArmBlockEntity.REDSTONE_MODES;
+            case REDSTONE_BUTTON -> arm.cycleRedstoneMode();
             default -> {
                 var index = (button - MATCH_BUTTON) / Match.values().length;
                 if (button < MATCH_BUTTON || index >= arm.program.actions().size()) return false;

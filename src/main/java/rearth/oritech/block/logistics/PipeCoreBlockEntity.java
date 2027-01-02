@@ -217,7 +217,7 @@ public class PipeCoreBlockEntity extends BlockEntity implements EnergyProvider {
             if (!hasSurfacePart(side)) continue;
             var support = worldPosition.relative(side);
             var chunk = PipeCoreBlock.getLoadedChunk(level, support);
-            if (chunk != null && !chunk.getBlockState(support).isFaceSturdy(level, support, side.getOpposite())) {
+            if (chunk != null && !PipeCoreBlock.canSupportRibbon(chunk.getBlockState(support), level, support, side.getOpposite())) {
                 unsupported.add(PartPosition.FromDirection(side));
             }
         }

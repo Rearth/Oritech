@@ -27,6 +27,7 @@ public final class AlienDeityRestraint {
     // Crown, brow, temple, cheek, jaw and chin on each side of the mantle.
     private static final int[] PLATE_ANGLES = {17, 50, 83, 112, 139, 166};
     private static final double[] PLATE_TOPS = {67.5, 66.5, 64.5, 65.5, 64.5, 64.5};
+    private static final Vec3[] ANCHORS = createAnchors();
     private final Map<Integer, Grip> grips = new HashMap<>();
     private final Map<BlockPos, Drain> drains = new HashMap<>();
     private final AlienDeityEntity deity;
@@ -38,17 +39,25 @@ public final class AlienDeityRestraint {
         this.deity = deity;
     }
 
-    static Vec3 anchor(int slot) {
+    private static Vec3[] createAnchors() {
 
-        var plate = slot % PLATE_ANGLES.length;
-        var angle = Math.toRadians(PLATE_ANGLES[plate]) * (slot < PLATE_ANGLES.length ? -1 : 1);
-        // Seat the last link two pixels inside the outer scale so plate motion cannot expose a gap.
-        return new Vec3(0, (PLATE_TOPS[plate] - 2) / 16, 0).zRot((float) -angle);
+        var anchors = new Vec3[PLATE_ANGLES.length * 2];
+        for (int slot = 0; slot < anchors.length; slot++) {
+            var plate = slot % PLATE_ANGLES.length;
+            var angle = Math.toRadians(PLATE_ANGLES[plate]) * (slot < PLATE_ANGLES.length ? -1 : 1);
+            // Seat the last link two pixels inside the outer scale so plate motion cannot expose a gap.
+            anchors[slot] = new Vec3(0, (PLATE_TOPS[plate] - 2) / 16, 0).zRot((float) -angle);
+        }
+        return anchors;
     }
 
     public int count() {
 
-        return (int) grips.values().stream().filter(Grip::attached).count();
+        var attached = 0;
+        for (var grip : grips.values()) {
+            if (grip.attached()) attached++;
+        }
+        return attached;
     }
 
     public boolean held() {
@@ -90,9 +99,11 @@ public final class AlienDeityRestraint {
 
         var tension = deity.tension();
         var arms = count();
-        var rise = held() ? load() / arms / SpaceBalance.CHAIN_SNAP_TICKS : 0;
-        if (arms >= requiredArms() || !held()) {
-            var rest = held() ? LOADED_TENSION * load() / arms : 0;
+        var held = arms >= REQUIRED_GRIPS;
+        var load = held ? load() : 0;
+        var rise = held ? load / arms / SpaceBalance.CHAIN_SNAP_TICKS : 0;
+        if (arms >= load) {
+            var rest = held ? LOADED_TENSION * load / arms : 0;
             deity.tension(tension < rest ? Math.min(rest, tension + rise) : Math.max(rest, tension - 1f / SpaceBalance.CHAIN_RELAX_TICKS));
             return;
         }
@@ -166,8 +177,13 @@ public final class AlienDeityRestraint {
 
     public int claim(BlockPos arm, boolean attach) {
 
+        return claim(arm, attach, -1);
+    }
+
+    public int claim(BlockPos arm, boolean attach, int previousSlot) {
+
         if (recovering()) return -1;
-        var slot = findSlot(arm);
+        var slot = findSlot(arm, previousSlot);
         if (slot < 0) return -1;
 
         var previous = grips.get(slot);
@@ -183,23 +199,21 @@ public final class AlienDeityRestraint {
         return slot;
     }
 
-    private int findSlot(BlockPos arm) {
+    private int findSlot(BlockPos arm, int previousSlot) {
 
+        // A reservation can expire or be taken by another arm between renewals.
+        var previous = grips.get(previousSlot);
+        if (previous != null && previous.arm.equals(arm)) return renewSlot(arm, previousSlot);
+
+        for (var entry : grips.entrySet()) {
+            if (entry.getValue().arm.equals(arm)) return renewSlot(arm, entry.getKey());
+        }
         var base = arm.above().getCenter();
-        double nearest = RANGE;
+        double nearest = RANGE * RANGE;
         var slot = -1;
-        for (int i = 0; i < PLATE_ANGLES.length * 2; i++) {
-            var grip = grips.get(i);
-            if (grip != null && !grip.arm.equals(arm)) continue;
-
-            var distance = point(i, 1).distanceTo(base);
-            if (grip != null) {
-                // Keep the original anchor. One block of slack until fully held.
-                if (distance <= RANGE + 1 || held()) return i;
-                grips.remove(i);
-                return -1;
-            }
-
+        for (int i = 0; i < ANCHORS.length; i++) {
+            if (grips.containsKey(i)) continue;
+            var distance = point(i, 1).distanceToSqr(base);
             if (distance <= nearest) {
                 nearest = distance;
                 slot = i;
@@ -208,9 +222,17 @@ public final class AlienDeityRestraint {
         return slot;
     }
 
+    private int renewSlot(BlockPos arm, int slot) {
+
+        // Once fully held, a struggling deity cannot break a chain by moving out of reach.
+        if (held() || point(slot, 1).distanceToSqr(arm.above().getCenter()) <= (RANGE + 1) * (RANGE + 1)) return slot;
+        grips.remove(slot);
+        return -1;
+    }
+
     public Vec3 point(int slot, float partial) {
 
-        return deity.surface(anchor(slot), partial);
+        return deity.surface(ANCHORS[slot], partial);
     }
 
     private record Drain(int tick, float speed) {

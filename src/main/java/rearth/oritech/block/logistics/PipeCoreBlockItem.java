@@ -219,7 +219,7 @@ public class PipeCoreBlockItem extends BlockItem {
         var face = context.getClickedFace();
         var supportDirection = face.getOpposite();
         var supportPos = context.getClickedPos().relative(supportDirection);
-        return level.getBlockState(supportPos).isFaceSturdy(level, supportPos, face)
+        return PipeCoreBlock.canSupportRibbon(level.getBlockState(supportPos), level, supportPos, face)
             ? PartPosition.FromDirection(supportDirection)
             : PartPosition.CENTER;
     }

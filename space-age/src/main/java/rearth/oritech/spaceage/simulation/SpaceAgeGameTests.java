@@ -42,7 +42,9 @@ import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.FluidContent;
 import rearth.oritech.init.recipes.RecipeContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.FluidStorageGameTests;
 import rearth.oritech.spaceage.block.NetworkGameTests;
+import rearth.oritech.spaceage.block.RibbonSupportGameTests;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlockEntity;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock.Connection;
 import rearth.oritech.spaceage.block.basic.GalleryLightBlock;
@@ -135,6 +137,8 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("launch_ramp", () -> CubeSatGameTests::launchRamp);
 
         // Ground stations, surveys and power
+        FUNCTIONS.register("fluid_storage_load", () -> FluidStorageGameTests::load);
+        FUNCTIONS.register("ribbon_support", () -> RibbonSupportGameTests::support);
         FUNCTIONS.register("space_network", () -> NetworkGameTests::membership);
         FUNCTIONS.register("mission_control_initial", () -> SpaceAgeGameTests::missionControlInitial);
         FUNCTIONS.register("space_scanner_mount", () -> SpaceAgeGameTests::spaceScannerMount);
