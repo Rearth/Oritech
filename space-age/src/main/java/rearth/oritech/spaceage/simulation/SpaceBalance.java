@@ -16,6 +16,30 @@ import java.util.UUID;
  */
 public final class SpaceBalance {
 
+    // Deity siphon.
+    /**
+     * Strange matter in mB and energy in RF per tick of an unmodified siphon. Addons scale both.
+     */
+    public static final float SIPHON_MATTER_PER_TICK = 2;
+    public static final int SIPHON_RF = 512;
+    public static final int SIPHON_TANK_BUCKETS = 8;
+    /**
+     * Arms needed per unmodified siphon speed. Twelve anchors allow a total of 300% speed per deity.
+     */
+    public static final int ARMS_PER_SIPHON = 4;
+    /**
+     * Strange matter in mB used per released soul, and ticks per soul at base speed.
+     */
+    public static final int SIPHON_MATTER_PER_SOUL = 100;
+    public static final int SIPHON_SOUL_TICKS = 20;
+    /**
+     * Ticks for the tension to rise from slack to snapping when the load equals the arms. Heavier overload shortens this.
+     * Chains relax within the shorter time. Arms can't grip again during the recovery.
+     */
+    public static final int CHAIN_SNAP_TICKS = 6000;
+    public static final int CHAIN_RELAX_TICKS = 600;
+    public static final int CHAIN_RECOVERY_TICKS = 200;
+
     // Units and propulsion.
     /**
      * Simulation ticks per second; unit conversion, not a gameplay speed setting.

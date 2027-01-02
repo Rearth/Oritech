@@ -61,6 +61,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     private static final EntityDataAccessor<Integer> SUBJECT = data(EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> CONSUMPTION = data(EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> STRAIN = data(EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> TENSION = data(EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> MOOD = data(EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> REACH = data(EntityDataSerializers.INT);
     private static final EntityDataAccessor<Vector3fc> BEAM = data(EntityDataSerializers.VECTOR3);
@@ -153,6 +154,7 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
         builder.define(SUBJECT, -1);
         builder.define(CONSUMPTION, 0);
         builder.define(STRAIN, 0f);
+        builder.define(TENSION, 0f);
         builder.define(MOOD, 0);
         builder.define(REACH, -1);
         builder.define(BEAM, Vec3.ZERO.toVector3f());
@@ -336,6 +338,19 @@ public final class AlienDeityEntity extends PathfinderMob implements GeoEntity {
     void strain(float value) {
 
         entityData.set(STRAIN, value);
+    }
+
+    /**
+     * How close the chains are to snapping, from 0 to 1.
+     */
+    public float tension() {
+
+        return entityData.get(TENSION);
+    }
+
+    void tension(float value) {
+
+        entityData.set(TENSION, value);
     }
 
     public Mood mood() {

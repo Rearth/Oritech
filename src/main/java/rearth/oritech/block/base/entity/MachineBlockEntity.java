@@ -364,13 +364,22 @@ public abstract class MachineBlockEntity extends NetworkedBlockEntity
 
         if (assembled) {
             if (isActivelyWorking()) {
-                return state.setAndContinue(WORKING);
+                return state.setAndContinue(getWorkingAnimation());
             } else {
-                return state.setAndContinue(IDLE);
+                return state.setAndContinue(getIdleAnimation());
             }
         }
 
         return state.setAndContinue(PACKAGED);
+    }
+
+    // machines with multiple modes can swap these
+    protected RawAnimation getIdleAnimation() {
+        return IDLE;
+    }
+
+    protected RawAnimation getWorkingAnimation() {
+        return WORKING;
     }
 
     public boolean isActivelyWorking() {

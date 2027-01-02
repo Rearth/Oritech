@@ -10,6 +10,7 @@ import com.geckolib.renderer.base.PerBoneRender;
 import com.geckolib.renderer.base.RenderPassInfo;
 import com.geckolib.renderer.layer.GeoRenderLayer;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -19,12 +20,14 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -53,6 +56,11 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
     private static final Vector3fc REST = new Vector3f(RobotArmReach.WARP).add(0, 12, 0);
     // Cargo returns above the port before sinking into it.
     private static final Vector3fc DROP = new Vector3f(8, 47, -5);
+    // A greyscale chain, tinted from iron through orange to red as it nears its breaking point.
+    private static final Identifier CHAIN_TEXTURE = OritechSpaceAge.id("textures/models/robot_arm_chain.png");
+    private static final int RELAXED_COLOR = 0xFF6A7080;
+    private static final int LOADED_COLOR = 0xFFF08A24;
+    private static final int SNAPPING_COLOR = 0xFFFF2414;
     private static final float HALF_TURN = (float) Math.PI;
     // Placing spends the first fifth of the approach picking the block up from the warp port.
     private static final float PICKUP = .2f;
@@ -123,15 +131,44 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         return new Vector3f((float) delta.x * 16, (float) delta.y * 16, (float) delta.z * 16).rotateY(-yaw);
     }
 
-    private static Chain chain(Motion motion, Vec3 hook, float yaw, Visual visual, float progress) {
+    private static Chain chain(Motion motion, Vec3 hook, float tension, float yaw, Visual visual, float progress) {
 
         // Follow the rendered fingers, including hinge lag during deployment.
         var grip = motion.ik.gripPosition(motion.pose).rotateY(yaw).div(16);
         var start = new Vec3(grip).add(.5, 0, .5);
         var extension = visual.phase() == Phase.APPROACH ? RobotArmIk.ease((progress - .35f) / .65f) : 1;
-        var model = new BlockModelRenderState();
-        Minecraft.getInstance().getBlockModelResolver().update(model, Blocks.IRON_CHAIN.defaultBlockState(), BLOCK_CONTEXT);
-        return new Chain(start, start.lerp(hook, extension), model);
+        return new Chain(start, start.lerp(hook, extension), tension);
+    }
+
+    private static int chainColor(float tension) {
+
+        // A fully loaded but stable chain rests near the middle colour.
+        if (tension < .65f) return ARGB.srgbLerp(tension / .65f, RELAXED_COLOR, LOADED_COLOR);
+        return ARGB.srgbLerp((tension - .65f) / .35f, LOADED_COLOR, SNAPPING_COLOR);
+    }
+
+    // Two crossed strips, like the vanilla chain.
+    private static void links(PoseStack.Pose pose, VertexConsumer consumer, float length, int count, int color, int light) {
+
+        for (int side = 0; side < 2; side++) {
+            var x = side == 0 ? 1.5f / 16 : 0;
+            var z = side == 0 ? 0 : 1.5f / 16;
+            var u = side * 3 / 16f;
+            for (int i = 0; i < count; i++) {
+                var bottom = length * i / count;
+                var top = length * (i + 1) / count;
+                vertex(pose, consumer, -x, bottom, -z, u, 1, color, light);
+                vertex(pose, consumer, x, bottom, z, u + 3 / 16f, 1, color, light);
+                vertex(pose, consumer, x, top, z, u + 3 / 16f, 0, color, light);
+                vertex(pose, consumer, -x, top, -z, u, 0, color, light);
+            }
+        }
+    }
+
+    private static void vertex(PoseStack.Pose pose, VertexConsumer consumer, float x, float y, float z, float u, float v, int color, int light) {
+
+        consumer.addVertex(pose.pose(), x, y, z).setColor(color).setUv(u, v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 1, 0);
     }
 
     @Override
@@ -162,11 +199,13 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         // The wrist, not the cargo pivot, supplies the required endpoint orientation.
         var destination = destination(arm, visual, yaw, progress);
         Vec3 hook = null;
+        float tension = 0;
         float pistonTravel = 0;
         if (visual.slot() >= 0 && arm.getLevel().getEntity(visual.deityId()) instanceof AlienDeityEntity deity) {
             var origin = arm.getBlockPos();
             var point = deity.restraint.point(visual.slot(), partialTick).subtract(origin.getX() + .5, origin.getY(), origin.getZ() + .5);
             hook = point.add(.5, 0, .5);
+            tension = deity.tension();
 
             // Brace above the controller. Give way under tension, then draw back.
             var phase = (deity.tickCount + partialTick) * .075 + visual.slot() * 1.7;
@@ -202,7 +241,7 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
             held = Held.of(arm, visual, offset);
         }
 
-        var chain = hook == null ? null : chain(motion, hook, yaw, visual, progress);
+        var chain = hook == null ? null : chain(motion, hook, tension, yaw, visual, progress);
         state.addGeckolibData(FRAME, new Frame(pose, motion.closure, spin, held, chain));
     }
 
@@ -218,17 +257,14 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         var length = (float) delta.length();
         if (length < .05f) return;
 
-        // Repeat the actual vanilla model, sharing the fractional length across links.
+        // Share the fractional length across links. Tense chains also start to glow.
         var links = Math.max(1, Math.round(length));
         stack.pushPose();
         stack.translate(chain.start.x, chain.start.y, chain.start.z);
         stack.mulPose(new Quaternionf().rotationTo(new Vector3f(0, 1, 0), delta.normalize().toVector3f()));
-        stack.scale(1, length / links, 1);
-        stack.translate(-.5, 0, -.5);
-        for (int i = 0; i < links; i++) {
-            chain.model.submit(stack, tasks, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
-            stack.translate(0, 1, 0);
-        }
+        var color = chainColor(chain.tension);
+        var light = LightCoordsUtil.lightCoordsWithEmission(state.lightCoords, (int) (chain.tension * 15));
+        tasks.submitCustomGeometry(stack, RenderTypes.entityCutout(CHAIN_TEXTURE), (pose, consumer) -> links(pose, consumer, length, links, color, light));
         stack.popPose();
     }
 
@@ -393,7 +429,7 @@ public final class RobotArmRenderer<R extends BlockEntityRenderState & GeoRender
         }
     }
 
-    private record Chain(Vec3 start, Vec3 end, BlockModelRenderState model) {
+    private record Chain(Vec3 start, Vec3 end, float tension) {
     }
 
     private record Frame(RobotArmIk.Pose pose, float closure, float spin, @Nullable Held held, @Nullable Chain chain) {

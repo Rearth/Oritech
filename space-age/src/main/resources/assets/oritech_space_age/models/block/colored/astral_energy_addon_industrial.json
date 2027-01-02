@@ -1,0 +1,6 @@
+{
+  "parent": "oritech_space_age:block/astral_energy_addon",
+  "textures": {
+    "1": "oritech_space_age:block/colored/astral_energy_addon_off_industrial"
+  }
+}

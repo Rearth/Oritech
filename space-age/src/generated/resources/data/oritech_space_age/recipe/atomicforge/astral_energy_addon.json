@@ -1,0 +1,14 @@
+{
+  "type": "oritech:atomic_forge",
+  "itemInputs": [
+    "oritech:machine_capacitor_addon",
+    "oritech_space_age:astral_fibre",
+    "oritech:overcharged_crystal"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech_space_age:astral_energy_addon"
+    }
+  ],
+  "time": 120
+}

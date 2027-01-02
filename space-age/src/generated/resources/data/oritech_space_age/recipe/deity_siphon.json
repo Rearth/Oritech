@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "a": "oritech_space_age:astral_fibre",
+    "d": "oritech:duratium_ingot",
+    "f": "oritech:machine_frame",
+    "h": "oritech:heisenberg_compensator",
+    "m": "oritech:motor",
+    "t": "oritech:portable_tank"
+  },
+  "pattern": [
+    "aha",
+    "mtm",
+    "dfd"
+  ],
+  "result": {
+    "id": "oritech_space_age:deity_siphon"
+  }
+}

@@ -4,13 +4,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.AmethystClusterBlock;
 import net.minecraft.world.level.block.Block;
@@ -21,18 +27,25 @@ import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import rearth.oritech.block.blocks.interaction.CornCropBlock;
 import rearth.oritech.config.OritechConfig;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.init.ComponentContent;
 import rearth.oritech.init.FluidContent;
+import rearth.oritech.block.base.block.MultiblockMachine;
 import rearth.oritech.init.ItemContent;
+import rearth.oritech.spaceage.block.deity_siphon.DeitySiphonBlockEntity;
 import rearth.oritech.spaceage.entity.AlienDeityBehavior.State;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeEntityTypes;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
+import rearth.oritech.spaceage.simulation.SpaceBalance;
+import rearth.oritech.util.Geometry;
 
 import java.util.List;
 
@@ -348,6 +361,171 @@ public final class AlienDeityGameTests {
         test.assertTrue(brain.state == State.STUN && brain.crouch < -5, "Stays down for four seconds");
         brain.tick(world);
         test.assertTrue(brain.state == State.WANDER, "Losing attacker ends combat after stun");
+    }
+
+    public static void siphon(GameTestHelper test) {
+
+        var world = test.getLevel();
+        var deity = test.spawn(SpaceAgeEntityTypes.ALIEN_DEITY.get(), 4, 25, 4);
+        var ground = deity.blockPosition();
+        var pos = ground.north(6);
+        try {
+            world.setBlockAndUpdate(pos, SpaceAgeBlocks.DEITY_SIPHON.get().defaultBlockState().setValue(MultiblockMachine.ASSEMBLED, true));
+            var siphon = (DeitySiphonBlockEntity) world.getBlockEntity(pos);
+            siphonCraftingAndHarvest(test, siphon);
+
+            tickSiphon(deity, siphon, 3, 30);
+            deity.behavior.tick(world);
+            test.assertTrue(siphon.arms == 3 && siphon.tank.getAmount() > 0 && deity.behavior.fighting(),
+                    "A partial restraint allows draining but provokes retaliation");
+
+            tickSiphon(deity, siphon, 4, 100);
+            deity.behavior.tick(world);
+            test.assertTrue(!deity.behavior.fighting(), "Completing the restraint stops retaliation");
+            var drained = siphon.tank.getAmount();
+            test.assertTrue(drained > 100 && deity.restraint.held() && deity.tension() > 0 && deity.tension() < .05f,
+                    "Four arms carry one siphon: " + drained + " mB, tension " + deity.tension());
+
+            // Skip most of the slow build-up. A fully loaded chain rests well below snapping.
+            deity.tension(.64f);
+            tickSiphon(deity, siphon, 4, 200);
+            test.assertTrue(deity.tension() == .65f, "Loaded chains settle: " + deity.tension());
+
+            // Doubling the load needs eight arms.
+            for (int i = 0; i < 100; i++) {
+                deity.restraint.drain(pos.north(), 1);
+                tickSiphon(deity, siphon, 8, 1);
+            }
+            test.assertTrue(deity.restraint.requiredArms() == 8 && deity.tension() < .7f, "Eight arms carry two siphons");
+
+            deity.tension(.98f);
+            for (int i = 0; i < 100 && deity.tension() > 0; i++) {
+                deity.restraint.drain(pos.north(), 1);
+                tickSiphon(deity, siphon, 4, 1);
+            }
+            test.assertTrue(deity.restraint.count() == 0 && deity.restraint.claim(ground, true) < 0, "Overloaded chains snap");
+            test.assertTrue(deity.restraint.retaliationTarget() != null, "The freed deity turns on an arm");
+            deity.tickCount += SpaceBalance.CHAIN_RECOVERY_TICKS;
+            test.assertTrue(deity.restraint.claim(ground, true) >= 0, "Arms can grip again after the recovery");
+
+            siphon.toggleMode();
+            drained = siphon.tank.getAmount();
+            for (int i = 0; i <= SpaceBalance.SIPHON_SOUL_TICKS; i++) siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+            test.assertTrue(siphon.deityId == -1, "Soul mode clears the target");
+            test.assertTrue(siphon.tank.getAmount() == drained - SpaceBalance.SIPHON_MATTER_PER_SOUL, "Releasing a soul uses stored matter");
+
+            var addon = new BlockPos(Geometry.offsetToWorldPosition(siphon.getFacingForAddon(), siphon.getAddonSlots().getFirst(), pos));
+            world.setBlockAndUpdate(addon, SpaceAgeBlocks.ASTRAL_PROCESSING_ADDON.get().defaultBlockState());
+            siphon.initAddons();
+            test.assertTrue(siphon.workRate() == 4, "Double speed and a second chamber make four siphons: " + siphon.workRate());
+            world.removeBlock(addon, false);
+
+            siphon.toggleMode();
+            tickSiphon(deity, siphon, 4, 1);
+            test.assertTrue(siphon.deityId == deity.getId(), "Returning to drain mode reacquires the held deity");
+            siphonRetaliation(test, siphon);
+            test.succeed();
+        } finally {
+            deity.discard();
+            world.removeBlock(pos, false);
+        }
+    }
+
+    private static void siphonCraftingAndHarvest(GameTestHelper test, DeitySiphonBlockEntity siphon) {
+
+        var world = test.getLevel();
+        var grid = CraftingInput.of(3, 3, List.of(
+                SpaceAgeBlocks.ASTRAL_FIBRE.toStack(), ItemContent.HEISENBERG_COMPENSATOR.toStack(), SpaceAgeBlocks.ASTRAL_FIBRE.toStack(),
+                ItemContent.MOTOR.toStack(), BlockContent.PORTABLE_TANK.toStack(), ItemContent.MOTOR.toStack(),
+                ItemContent.DURATIUM_INGOT.toStack(), BlockContent.MACHINE_FRAME.toStack(), ItemContent.DURATIUM_INGOT.toStack()));
+        var recipe = world.recipeAccess().getRecipeFor(RecipeType.CRAFTING, grid, world).orElseThrow();
+        var result = recipe.value().assemble(grid);
+        test.assertTrue(result.is(SpaceAgeBlocks.DEITY_SIPHON.asItem()) && result.getCount() == 1, "The recipe crafts one siphon");
+
+        var state = siphon.getBlockState();
+        var pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        test.assertTrue(state.requiresCorrectToolForDrops() && pickaxe.isCorrectToolForDrops(state)
+                && !new ItemStack(Items.STONE_PICKAXE).isCorrectToolForDrops(state)
+                && !new ItemStack(Items.IRON_AXE).isCorrectToolForDrops(state), "Harvesting requires an iron-tier pickaxe");
+        var drops = Block.getDrops(state, world, siphon.getBlockPos(), siphon, null, pickaxe);
+        test.assertTrue(drops.size() == 1 && drops.getFirst().is(result.getItem()) && drops.getFirst().getCount() == 1,
+                "Mining the assembled controller returns one siphon");
+    }
+
+    private static void siphonRetaliation(GameTestHelper test, DeitySiphonBlockEntity siphon) {
+
+        var world = test.getLevel();
+        var rules = world.getGameRules();
+        var grief = rules.get(GameRules.MOB_GRIEFING);
+        var pos = siphon.getBlockPos();
+        var free = test.spawn(SpaceAgeEntityTypes.ALIEN_DEITY.get(), 4, 25, 4);
+        try {
+            rules.set(GameRules.MOB_GRIEFING, true, world.getServer());
+            free.setPos(pos.north(5).getBottomCenter());
+            siphon.energyStorage.energy = 0;
+            siphon.serverTick(world, pos, siphon.getBlockState(), siphon);
+            free.behavior.tick(world);
+            test.assertTrue(siphon.deityId == free.getId() && siphon.arms == 0 && !free.behavior.fighting(),
+                    "The nearer free deity is targeted without provoking it while unpowered");
+
+            var before = siphon.tank.getAmount();
+            tickSiphon(free, siphon, 0, 1);
+            free.behavior.tick(world);
+            test.assertTrue(siphon.tank.getAmount() > before && free.mood() == Mood.ANGRY, "Draining a free deity angers it");
+
+            for (int i = 0; i < 30; i++) free.behavior.tick(world);
+            test.assertTrue(free.mood() == Mood.CHARGING && pos.getCenter().equals(free.behavior.combat.lock),
+                    "The beam locks onto the offending siphon");
+            for (int i = 0; i < AlienDeityCombat.CHARGE; i++) free.behavior.tick(world);
+            test.assertTrue(world.getBlockState(pos).isAir(), "The beam destroys the siphon");
+        } finally {
+            rules.set(GameRules.MOB_GRIEFING, grief, world.getServer());
+            free.discard();
+        }
+    }
+
+    public static void astralShield(GameTestHelper test) {
+
+        var world = test.getLevel();
+        var player = test.makeMockPlayer(GameType.SURVIVAL);
+        var attacker = EntityType.ZOMBIE.create(world, EntitySpawnReason.COMMAND);
+        var arrow = new Arrow(world, attacker, new ItemStack(Items.ARROW), null);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(SpaceAgeItems.ASTRAL_HELMET.get()));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(SpaceAgeItems.ASTRAL_CHESTPLATE.get()));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(SpaceAgeItems.ASTRAL_LEGGINGS.get()));
+        var shot = world.damageSources().arrow(arrow, attacker);
+        player.hurtServer(world, shot, 10);
+        test.assertTrue(player.getHealth() < player.getMaxHealth(), "An incomplete set gives no shield");
+
+        player.setHealth(player.getMaxHealth());
+        player.invulnerableTime = 0;
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(SpaceAgeItems.ASTRAL_BOOTS.get()));
+        player.hurtServer(world, shot, 10);
+        player.hurtServer(world, world.damageSources().mobProjectile(attacker, attacker), 10);
+        test.assertTrue(player.getHealth() == player.getMaxHealth(), "The full set blocks arrows and the deity's beam");
+
+        // The arrow flies towards the player and has to turn around.
+        arrow.setPos(player.getEyePosition().add(3, 0, 0));
+        arrow.setDeltaMovement(-1, 0, 0);
+        var impact = new ProjectileImpactEvent(arrow, new EntityHitResult(player));
+        NeoForge.EVENT_BUS.post(impact);
+        test.assertTrue(impact.isCanceled() && arrow.getDeltaMovement().x > 0, "The shield throws projectiles back");
+
+        player.hurtServer(world, world.damageSources().mobAttack(attacker), 10);
+        test.assertTrue(player.getHealth() < player.getMaxHealth(), "Melee attacks pass through the shield");
+        test.succeed();
+    }
+
+    private static void tickSiphon(AlienDeityEntity deity, DeitySiphonBlockEntity siphon, int arms, int ticks) {
+
+        var world = (ServerLevel) deity.level();
+        for (int i = 0; i < ticks; i++) {
+            siphon.energyStorage.energy = siphon.energyStorage.capacity;
+            deity.tickCount++;
+            for (int arm = 0; arm < arms; arm++) deity.restraint.claim(deity.blockPosition().east(arm), true);
+            deity.restraint.tick();
+            siphon.serverTick(world, siphon.getBlockPos(), siphon.getBlockState(), siphon);
+        }
     }
 
     private static void restrain(GameTestHelper test, AlienDeityEntity deity, BlockPos ground) {

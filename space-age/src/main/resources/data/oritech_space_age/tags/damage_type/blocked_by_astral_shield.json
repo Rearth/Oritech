@@ -1,0 +1,8 @@
+{
+  "values": [
+    "#minecraft:is_projectile",
+    "minecraft:indirect_magic",
+    "minecraft:lightning_bolt",
+    "minecraft:sonic_boom"
+  ]
+}

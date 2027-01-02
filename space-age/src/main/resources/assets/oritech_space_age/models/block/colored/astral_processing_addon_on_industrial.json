@@ -1,0 +1,6 @@
+{
+  "parent": "oritech_space_age:block/astral_processing_addon_on",
+  "textures": {
+    "0": "oritech_space_age:block/colored/astral_processing_addon_on_industrial"
+  }
+}

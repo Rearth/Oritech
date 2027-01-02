@@ -43,7 +43,7 @@ class AssemblyModelsTest {
     void animatedBlockResourcesBake() throws IOException {
 
         var loader = new GeckoLibGsonLoader();
-        for (var name : List.of("stellar_core", "industrial_vacuum_processor")) {
+        for (var name : List.of("stellar_core", "industrial_vacuum_processor", "deity_siphon")) {
             var model = "geckolib/models/" + name + ".geo.json";
             var animation = "geckolib/animations/" + name + ".animation.json";
             assertTrue(loader.bakeGeckoLibModelFile(OritechSpaceAge.id(model), resource(model)).topLevelBones().length > 0);

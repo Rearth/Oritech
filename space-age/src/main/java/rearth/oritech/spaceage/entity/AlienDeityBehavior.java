@@ -19,6 +19,7 @@ import rearth.oritech.init.ItemContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.entity.AlienDeityEntity.Mood;
 import rearth.oritech.spaceage.entity.AlienDeityPose.Limb;
+import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeSounds;
 
 final class AlienDeityBehavior {
@@ -48,7 +49,8 @@ final class AlienDeityBehavior {
 
     // What it is angry at, in order of preference.
     private LivingEntity attacker;
-    private BlockPos armTarget;
+    private BlockPos machineTarget;
+    private BlockPos siphonTarget;
     private Vec3 obstruction;
 
     // Closest fluxite nearby. It stays around while wandering.
@@ -169,7 +171,8 @@ final class AlienDeityBehavior {
 
         anger = 0;
         attacker = null;
-        armTarget = null;
+        machineTarget = null;
+        siphonTarget = null;
         obstruction = null;
         trapped = 0;
         escapeTicks = 0;
@@ -222,9 +225,18 @@ final class AlienDeityBehavior {
         friendliness = Math.max(0, friendliness - 5);
     }
 
+    void siphonedBy(BlockPos siphon) {
+
+        // Commit to one machine through the beam charge, even if it runs out of power.
+        if (siphonTarget != null) return;
+        siphonTarget = siphon;
+        restTicks = 0;
+        provoke();
+    }
+
     private Vec3 environmentalTarget() {
 
-        return armTarget == null ? obstruction : armTarget.getCenter();
+        return machineTarget == null ? obstruction : machineTarget.getCenter();
     }
 
     void tick(ServerLevel world) {
@@ -246,7 +258,7 @@ final class AlienDeityBehavior {
         updateAnger(world);
         var held = mob.restraint.held();
         if (mob.tickCount % 100 == 1) environment(world, held);
-        updateArmTarget(held);
+        updateMachineTarget(world, held);
 
         if (held) {
             if (state != State.HELD && state != State.TRANSFORM) enter(State.HELD);
@@ -273,17 +285,26 @@ final class AlienDeityBehavior {
         }
     }
 
-    private void updateArmTarget(boolean held) {
+    private void updateMachineTarget(ServerLevel world, boolean held) {
 
-        // Attaching still upsets the deity. Only a sustained grip becomes a beam target.
-        var nextArm = held || attacker != null ? null : mob.restraint.retaliationTarget();
-        if (armTarget != null && !armTarget.equals(nextArm) && state == State.BEAM) enter(State.WANDER);
-        armTarget = nextArm;
+        if (siphonTarget != null && (held || anger == 0 || !world.hasChunkAt(siphonTarget)
+                || !world.getBlockState(siphonTarget).is(SpaceAgeBlocks.DEITY_SIPHON.get()))) {
+            siphonTarget = null;
+        }
+
+        // Finish retaliation for a snapped chain before turning on a siphon.
+        BlockPos next = null;
+        if (!held && attacker == null) {
+            next = mob.restraint.retaliationTarget();
+            if (next == null) next = siphonTarget;
+        }
+        if (machineTarget != null && !machineTarget.equals(next) && state == State.BEAM) enter(State.WANDER);
+        machineTarget = next;
     }
 
     private void chooseActivity(ServerLevel world) {
 
-        if (armTarget != null || anger > 0 && (attacker != null || obstruction != null)) {
+        if (machineTarget != null || anger > 0 && (attacker != null || obstruction != null)) {
             fight(world);
             return;
         }
@@ -350,7 +371,7 @@ final class AlienDeityBehavior {
 
         if (state == State.BEAM) {
             var finished = combat.beam(world, age, aim);
-            if (obstruction != null && age == AlienDeityCombat.CHARGE + 1 && combat.openShell(world, exit)) {
+            if (machineTarget == null && obstruction != null && age == AlienDeityCombat.CHARGE + 1 && combat.openShell(world, exit)) {
                 escapeTicks = 100;
                 anger = 0;
             }
@@ -623,7 +644,9 @@ final class AlienDeityBehavior {
 
         // Let anger ebb over the same 30 seconds as pursuit. Integrate the phase
         // so slowing down never jumps backwards in the struggle animation.
-        var tension = .12f * (1 - friendliness / 100f) + .88f * (anger / (float) ANGER_TICKS);
+        var upset = .12f * (1 - friendliness / 100f) + .88f * (anger / (float) ANGER_TICKS);
+        // Siphons strain the chains even once the deity has calmed down.
+        var tension = Math.max(upset, mob.tension());
         mob.strain(state != State.RESTING && mob.restraint.count() > 0 ? tension : 0);
         var struggle = state == State.HELD ? tension : 0;
         strugglePhase += .09 + .24 * struggle;

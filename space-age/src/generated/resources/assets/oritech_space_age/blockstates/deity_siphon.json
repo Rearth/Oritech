@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=east": {
+      "model": "oritech_space_age:block/deity_siphon",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "oritech_space_age:block/deity_siphon"
+    },
+    "facing=south": {
+      "model": "oritech_space_age:block/deity_siphon",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "oritech_space_age:block/deity_siphon",
+      "y": 270
+    }
+  }
+}

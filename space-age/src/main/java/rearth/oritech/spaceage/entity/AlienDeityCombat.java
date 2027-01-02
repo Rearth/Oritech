@@ -187,7 +187,7 @@ final class AlienDeityCombat {
             if (target == mob) continue;
             var box = target.getBoundingBox().inflate(.65);
             if (box.contains(eye) || box.clip(eye, stop).isPresent())
-                target.hurtServer(world, mob.damageSources().mobAttack(mob), 8);
+                target.hurtServer(world, mob.damageSources().mobProjectile(mob, mob), 8);
         }
     }
 

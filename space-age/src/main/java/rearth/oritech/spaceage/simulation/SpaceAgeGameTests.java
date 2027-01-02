@@ -148,6 +148,8 @@ public final class SpaceAgeGameTests {
         FUNCTIONS.register("alien_delivery", () -> AsteroidGameTests::egg);
         FUNCTIONS.register("alien_combat", () -> AlienDeityGameTests::combat);
         FUNCTIONS.register("alien_drops", () -> AlienDeityGameTests::drops);
+        FUNCTIONS.register("alien_siphon", () -> AlienDeityGameTests::siphon);
+        FUNCTIONS.register("astral_shield", () -> AlienDeityGameTests::astralShield);
         FUNCTIONS.register("alien_spawn_egg", () -> AlienDeityGameTests::spawnEgg);
         FUNCTIONS.register("robot_restraint", () -> RobotGameTests::restraint);
         FUNCTIONS.register("robot_playback", () -> RobotGameTests::playback);
@@ -241,7 +243,7 @@ public final class SpaceAgeGameTests {
             var segment = rocket.getStaticSegments().values().iterator().next();
             var engine = !processor;
             test.assertTrue(segment.engineCount() == (engine ? 1 : 0), "Only functional engine origins produce thrust");
-            test.assertTrue(segment.staticWeight() == cells.size() * 4L, "Every occupied cell contributes mass");
+            test.assertTrue(segment.staticWeight() == cells.size() * 4L, "Every occupied cell contributes mass: " + block + " weighs " + segment.staticWeight());
             RocketStructureScan.removeBlocks(level, scan);
             test.assertTrue(cells.stream().allMatch(level::isEmptyBlock), "Launch clears the footprint");
             test.assertTrue(RocketRecovery.restore(level, rocket, pos), "Recovery restores the assembly");

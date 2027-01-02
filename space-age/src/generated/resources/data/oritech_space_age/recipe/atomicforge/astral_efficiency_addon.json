@@ -1,0 +1,14 @@
+{
+  "type": "oritech:atomic_forge",
+  "itemInputs": [
+    "oritech:machine_efficiency_addon",
+    "oritech_space_age:astral_fibre",
+    "oritech:flux_gate"
+  ],
+  "itemResults": [
+    {
+      "id": "oritech_space_age:astral_efficiency_addon"
+    }
+  ],
+  "time": 120
+}

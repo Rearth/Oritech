@@ -234,7 +234,8 @@ public interface MachineAddonController extends MachineControllerLifecycle {
                 speed += 1 - addonSettings.speedMultiplier();
                 efficiency += 1 - addonSettings.efficiencyMultiplier();
             } else {
-                speed *= addonSettings.speedMultiplier();
+                // addons with +100% speed or more would otherwise make the machine instant
+                speed *= Math.max(0.1f, addonSettings.speedMultiplier());
                 efficiency *= addonSettings.efficiencyMultiplier();
             }
 

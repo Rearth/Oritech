@@ -56,6 +56,10 @@ public final class SpacePowerGameTests {
         solarCraftFlight(test, owner);
         orbitalBeamNetwork(test, owner);
         groundBeamReceiver(test, owner);
+
+        // The largest receiver reaches into the neighbouring tests, so it must not stay behind.
+        var origin = test.absolutePos(new BlockPos(3, 3, 3));
+        for (var pos : BlockPos.betweenClosed(origin.offset(-5, 0, -5), origin.offset(5, 1, 5))) test.getLevel().removeBlock(pos, false);
         test.succeed();
     }
 

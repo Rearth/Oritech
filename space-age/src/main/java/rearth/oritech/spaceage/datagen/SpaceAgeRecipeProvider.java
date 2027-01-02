@@ -11,9 +11,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import rearth.oritech.datagen.builders.AssemblerRecipeBuilder;
 import rearth.oritech.datagen.builders.AtomicForgeRecipeBuilder;
@@ -30,6 +32,7 @@ import rearth.oritech.init.ItemContent;
 import rearth.oritech.init.TagContent;
 import rearth.oritech.init.ToolsContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.item.AstralArmorItem;
@@ -96,6 +99,13 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .define('p', ItemContent.PROCESSING_UNIT).define('s', ItemContent.ADVANCED_COMPUTING_ENGINE)
                 .define('m', ItemContent.MOTOR).define('c', BlockContent.PLACER).define('b', TagContent.PLATING_BLOCKS)
                 .unlockedBy("has_placer", has(BlockContent.PLACER)).save(output);
+        // The robot arm unlocks the recipe so players discover restraint before risking a drain.
+        shaped(RecipeCategory.MISC, SpaceAgeBlocks.DEITY_SIPHON)
+                .pattern("aha").pattern("mtm").pattern("dfd")
+                .define('a', SpaceAgeBlocks.ASTRAL_FIBRE).define('h', ItemContent.HEISENBERG_COMPENSATOR)
+                .define('m', ItemContent.MOTOR).define('t', BlockContent.PORTABLE_TANK)
+                .define('d', ItemContent.DURATIUM_INGOT).define('f', BlockContent.MACHINE_FRAME)
+                .unlockedBy("has_robot_arm", has(SpaceAgeBlocks.ROBOT_ARM)).save(output);
         // Redstone keeps this apart from the mission card, which otherwise shares the layout.
         shaped(RecipeCategory.MISC, SpaceAgeItems.ACTION_CARD)
                 .pattern("pp").pattern("rc").define('p', Items.PAPER).define('r', Items.REDSTONE)
@@ -424,10 +434,21 @@ public class SpaceAgeRecipeProvider extends RecipeProvider {
                 .input(ItemContent.OVERCHARGED_CRYSTAL).input(SpaceAgeBlocks.STELLAR_CORE)
                 .result(ItemContent.PROMETHEUM_INGOT).time(240).export(output, "prometheum", OritechSpaceAge.MOD_ID);
 
+        astralAddon(BlockContent.MACHINE_SPEED_ADDON, ItemContent.ADVANCED_COMPUTING_ENGINE, SpaceAgeBlocks.ASTRAL_SPEED_ADDON);
+        astralAddon(BlockContent.MACHINE_EFFICIENCY_ADDON, ItemContent.FLUX_GATE, SpaceAgeBlocks.ASTRAL_EFFICIENCY_ADDON);
+        astralAddon(BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON, ItemContent.PROMETHEUM_INGOT, SpaceAgeBlocks.ASTRAL_PROCESSING_ADDON);
+        astralAddon(BlockContent.MACHINE_CAPACITOR_ADDON, ItemContent.OVERCHARGED_CRYSTAL, SpaceAgeBlocks.ASTRAL_ENERGY_ADDON);
+
         astralUpgrade(Items.NETHERITE_HELMET, SpaceAgeItems.ASTRAL_HELMET);
         astralUpgrade(Items.NETHERITE_CHESTPLATE, SpaceAgeItems.ASTRAL_CHESTPLATE);
         astralUpgrade(Items.NETHERITE_LEGGINGS, SpaceAgeItems.ASTRAL_LEGGINGS);
         astralUpgrade(Items.NETHERITE_BOOTS, SpaceAgeItems.ASTRAL_BOOTS);
+    }
+
+    private void astralAddon(ItemLike base, ItemLike core, DeferredBlock<AstralAddonBlock> result) {
+
+        new AtomicForgeRecipeBuilder(registries).input(base).input(SpaceAgeBlocks.ASTRAL_FIBRE).input(core)
+                .result(result).time(120).export(output, result.getId().getPath(), OritechSpaceAge.MOD_ID);
     }
 
     private void astralUpgrade(Item base, DeferredItem<AstralArmorItem> result) {

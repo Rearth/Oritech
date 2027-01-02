@@ -9,14 +9,17 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.init.BlockContent;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.block.basic.StellarCoreItem;
 import rearth.oritech.spaceage.block.cubesat.CubeSatItem;
 import rearth.oritech.spaceage.block.launch_ramp.ParticleLauncherItem;
 import rearth.oritech.spaceage.block.mission_control.MissionControlItem;
+import rearth.oritech.spaceage.block.deity_siphon.DeitySiphonItem;
 import rearth.oritech.spaceage.block.robot_arm.ActionCardItem;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmItem;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyItem;
 import rearth.oritech.spaceage.block.vacuum_crafter.IndustrialProcessorItem;
+import rearth.oritech.spaceage.item.AstralAddonItem;
 import rearth.oritech.spaceage.item.AstralArmorItem;
 import rearth.oritech.spaceage.item.MissionCardItem;
 import rearth.oritech.util.RegistryReflectionUtil;
@@ -76,8 +79,14 @@ public final class SpaceAgeItems {
             else if (block == SpaceAgeBlocks.ROBOT_ARM)
                 ITEMS.registerItem(name, properties -> new RobotArmItem(block.get(), properties),
                         () -> new Item.Properties().useBlockDescriptionPrefix());
+            else if (block == SpaceAgeBlocks.DEITY_SIPHON)
+                ITEMS.registerItem(name, properties -> new DeitySiphonItem(block.get(), properties),
+                        () -> new Item.Properties().useBlockDescriptionPrefix());
             else if (block == SpaceAgeBlocks.LAUNCH_RAMP)
                 ITEMS.registerItem(name, properties -> new ParticleLauncherItem(block.get(), properties),
+                        () -> new Item.Properties().useBlockDescriptionPrefix());
+            else if (name.startsWith("astral_") && name.endsWith("_addon"))
+                ITEMS.registerItem(name, properties -> new AstralAddonItem((AstralAddonBlock) block.get(), properties),
                         () -> new Item.Properties().useBlockDescriptionPrefix());
             else ITEMS.registerSimpleBlockItem(name, block);
         });

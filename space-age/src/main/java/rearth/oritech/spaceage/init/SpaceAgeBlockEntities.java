@@ -12,6 +12,7 @@ import rearth.oritech.spaceage.block.cubesat.CubeSatBlockEntity;
 import rearth.oritech.spaceage.block.hologram.HoloControllerBlockEntity;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampBlockEntity;
 import rearth.oritech.spaceage.block.mission_control.GroundStationBlockEntity;
+import rearth.oritech.spaceage.block.deity_siphon.DeitySiphonBlockEntity;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmBlockEntity;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyBlockEntity;
 import rearth.oritech.spaceage.block.vacuum_crafter.IndustrialProcessorBlockEntity;
@@ -64,6 +65,9 @@ public final class SpaceAgeBlockEntities {
                     BeamApertureBlockEntity::new, SpaceAgeBlocks.BEAM_APERTURE.get()));
 
     public static final Supplier<BlockEntityType<RobotArmBlockEntity>> ROBOT_ARM = BLOCK_ENTITY_TYPES.register("robot_arm", () -> new BlockEntityType<>(RobotArmBlockEntity::new, SpaceAgeBlocks.ROBOT_ARM.get()));
+
+    public static final Supplier<BlockEntityType<DeitySiphonBlockEntity>> DEITY_SIPHON = BLOCK_ENTITY_TYPES.register("deity_siphon", () -> new BlockEntityType<>(
+            DeitySiphonBlockEntity::new, SpaceAgeBlocks.DEITY_SIPHON.get()));
 
     public static final Supplier<BlockEntityType<CubeSatBlockEntity>> CUBE_SAT = BLOCK_ENTITY_TYPES.register("cube_sat", () -> new BlockEntityType<>(
             CubeSatBlockEntity::new, SpaceAgeBlocks.CUBE_SAT.get()));

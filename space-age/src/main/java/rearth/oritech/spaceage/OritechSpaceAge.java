@@ -21,6 +21,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import org.slf4j.Logger;
 import rearth.oritech.Oritech;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.block.basic.StellarLighting;
 import rearth.oritech.spaceage.block.cubesat.CubeSatSplicerBehavior;
 import rearth.oritech.spaceage.block.launch_ramp.LaunchRampImpactBehavior;
@@ -36,6 +37,9 @@ import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.init.SpaceAgeMenus;
 import rearth.oritech.spaceage.init.SpaceAgeRecipes;
 import rearth.oritech.spaceage.init.SpaceAgeSounds;
+import rearth.oritech.spaceage.item.AstralShield;
+import rearth.oritech.spaceage.network.AstralShieldNetworking;
+import rearth.oritech.spaceage.network.DeitySiphonNetworking;
 import rearth.oritech.spaceage.network.FleetCategoryNetworking;
 import rearth.oritech.spaceage.network.GroundBeamNetworking;
 import rearth.oritech.spaceage.network.HoloNetworking;
@@ -68,6 +72,9 @@ public final class OritechSpaceAge {
         NeoForge.EVENT_BUS.addListener(this::onServerTickPost);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(this::onPlayerChangedDimension);
+        NeoForge.EVENT_BUS.addListener(AstralShield::onEquip);
+        NeoForge.EVENT_BUS.addListener(AstralShield::onImpact);
+        NeoForge.EVENT_BUS.addListener(AstralShield::onDamage);
         modEventBus.addListener(this::addNetworkHandlers);
         modEventBus.addListener(SpaceAgeDataMaps::register);
         modEventBus.addListener(ResourceBodies::register);
@@ -87,6 +94,8 @@ public final class OritechSpaceAge {
         modEventBus.addListener((RegisterCapabilitiesEvent event) -> {
             event.registerBlockEntity(Capabilities.Energy.BLOCK, SpaceAgeBlockEntities.ROBOT_ARM.get(), (entity, side) -> entity.getEnergyStorage());
             event.registerBlockEntity(Capabilities.Item.BLOCK, SpaceAgeBlockEntities.ROBOT_ARM.get(), (entity, side) -> entity.inventory.getExternalAccess());
+            event.registerBlockEntity(Capabilities.Energy.BLOCK, SpaceAgeBlockEntities.DEITY_SIPHON.get(), (entity, side) -> entity.getEnergyStorage());
+            event.registerBlockEntity(Capabilities.Fluid.BLOCK, SpaceAgeBlockEntities.DEITY_SIPHON.get(), (entity, side) -> entity.tank);
         });
 
         SpaceAgeComponents.COMPONENTS.register(modEventBus);
@@ -102,6 +111,7 @@ public final class OritechSpaceAge {
         modEventBus.addListener((EntityAttributeCreationEvent event) ->
                 event.put(SpaceAgeEntityTypes.ALIEN_DEITY.get(), AlienDeityEntity.attributes().build()));
         SpaceAgeBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
+        modEventBus.addListener(AstralAddonBlock::addToAddonEntity);
         SpaceAgeMenus.MENUS.register(modEventBus);
         SpaceAgeCreativeTabs.TABS.register(modEventBus);
         modEventBus.addListener((BuildCreativeModeTabContentsEvent event) -> {
@@ -125,6 +135,8 @@ public final class OritechSpaceAge {
         GroundBeamNetworking.register(event.registrar("1"));
         StellarLighting.registerNetwork(event.registrar("1"));
         RobotNetworking.register(event.registrar("1"));
+        DeitySiphonNetworking.register(event.registrar("1"));
+        AstralShieldNetworking.register(event.registrar("1"));
     }
 
     private void onServerTickPost(ServerTickEvent.Post event) {

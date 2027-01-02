@@ -7,6 +7,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.registries.DeferredRegister;
+import rearth.oritech.client.ui.UpgradableOritechScreenHandler;
 import rearth.oritech.spaceage.OritechSpaceAge;
 import rearth.oritech.spaceage.block.hologram.HoloControllerMenu;
 import rearth.oritech.spaceage.client.hologram.HoloControllerScreen;
@@ -19,6 +20,7 @@ import rearth.oritech.spaceage.block.robot_arm.RobotMenu;
 import rearth.oritech.spaceage.block.vacuum_crafter.VacuumCrafterMenu;
 import rearth.oritech.spaceage.client.assembler.RocketAssemblerScreen;
 import rearth.oritech.spaceage.client.beam_aperture.BeamApertureScreen;
+import rearth.oritech.spaceage.client.deity_siphon.DeitySiphonScreen;
 import rearth.oritech.spaceage.client.launch_ramp.LaunchRampScreen;
 import rearth.oritech.spaceage.client.mission_control.MissionControlScreen;
 import rearth.oritech.spaceage.client.robot_arm.ActionCardScreen;
@@ -49,6 +51,8 @@ public final class SpaceAgeMenus {
             MENUS.register("action_card", () -> IMenuTypeExtension.create(ActionCardMenu::new));
     public static final Supplier<MenuType<LaunchRampMenu>> LAUNCH_RAMP =
             MENUS.register("launch_ramp", () -> IMenuTypeExtension.create(LaunchRampMenu::new));
+    public static final Supplier<MenuType<UpgradableOritechScreenHandler>> DEITY_SIPHON =
+            MENUS.register("deity_siphon", () -> IMenuTypeExtension.create(UpgradableOritechScreenHandler::new));
 
     private SpaceAgeMenus() {
     }
@@ -59,6 +63,7 @@ public final class SpaceAgeMenus {
         event.register(HOLO_CONTROLLER.get(), HoloControllerScreen::new);
         event.register(LAUNCH_RAMP.get(), LaunchRampScreen::new);
 
+        event.register(DEITY_SIPHON.get(), DeitySiphonScreen::new);
         event.register(ROBOT.get(), RobotScreen::new);
         event.register(ACTION_CARD.get(), ActionCardScreen::new);
         event.register(BEAM_APERTURE.get(), BeamApertureScreen::new);

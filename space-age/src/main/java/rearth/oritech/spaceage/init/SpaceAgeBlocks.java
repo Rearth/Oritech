@@ -11,6 +11,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import rearth.oritech.init.BlockContent.NoAutoDrop;
 import rearth.oritech.init.BlockContent.NoBlockItem;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.block.basic.StellarCoreBlock;
 import rearth.oritech.spaceage.block.assembler.RocketAssemblerBlock;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
@@ -30,6 +31,7 @@ import rearth.oritech.spaceage.block.launch_ramp.LaunchRampBlock;
 import rearth.oritech.spaceage.block.mission_control.AntennaBlock;
 import rearth.oritech.spaceage.block.mission_control.MissionControlBlock;
 import rearth.oritech.spaceage.block.mission_control.SpaceScannerBlock;
+import rearth.oritech.spaceage.block.deity_siphon.DeitySiphonBlock;
 import rearth.oritech.spaceage.block.robot_arm.RobotArmBlock;
 import rearth.oritech.spaceage.block.trophy.SpaceTrophyBlock;
 import rearth.oritech.spaceage.block.vacuum_crafter.BlockPairController;
@@ -56,6 +58,16 @@ public final class SpaceAgeBlocks {
     public static final DeferredBlock<SpaceTrophyBlock> SPACE_TROPHY = BLOCKS.registerBlock("space_trophy",
             SpaceTrophyBlock::new, () -> machineProperties().noOcclusion());
     public static final DeferredBlock<RobotArmBlock> ROBOT_ARM = BLOCKS.registerBlock("robot_arm", RobotArmBlock::new, () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<DeitySiphonBlock> DEITY_SIPHON = BLOCKS.registerBlock("deity_siphon",
+            DeitySiphonBlock::new, () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<AstralAddonBlock> ASTRAL_SPEED_ADDON = BLOCKS.registerBlock("astral_speed_addon",
+            properties -> new AstralAddonBlock(properties, AstralAddonBlock.SPEED), () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<AstralAddonBlock> ASTRAL_EFFICIENCY_ADDON = BLOCKS.registerBlock("astral_efficiency_addon",
+            properties -> new AstralAddonBlock(properties, AstralAddonBlock.EFFICIENCY), () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<AstralAddonBlock> ASTRAL_PROCESSING_ADDON = BLOCKS.registerBlock("astral_processing_addon",
+            properties -> new AstralAddonBlock(properties, AstralAddonBlock.PROCESSING), () -> machineProperties().noOcclusion());
+    public static final DeferredBlock<AstralAddonBlock> ASTRAL_ENERGY_ADDON = BLOCKS.registerBlock("astral_energy_addon",
+            properties -> new AstralAddonBlock(properties, AstralAddonBlock.ENERGY), () -> machineProperties().noOcclusion());
     @NoBlockItem
     public static final DeferredBlock<PlanetBlock> EARTH = BLOCKS.registerBlock("earth", PlanetBlock::new,
             () -> machineProperties().noOcclusion());

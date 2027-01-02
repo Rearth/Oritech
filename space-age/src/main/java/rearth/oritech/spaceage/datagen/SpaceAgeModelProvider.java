@@ -13,6 +13,7 @@ import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.client.data.models.model.TexturedModel;
 import net.minecraft.client.renderer.block.dispatch.VariantMutator;
 import net.minecraft.client.resources.model.sprite.Material;
+import net.minecraft.core.Holder;
 import net.minecraft.data.PackOutput;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
@@ -23,6 +24,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import rearth.oritech.Oritech;
 import rearth.oritech.spaceage.OritechSpaceAge;
+import rearth.oritech.spaceage.block.addon.AstralAddonBlock;
 import rearth.oritech.spaceage.block.basic.AssemblyBlock;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock.Ore;
 import rearth.oritech.spaceage.block.basic.AsteroidBlock;
@@ -33,6 +35,8 @@ import rearth.oritech.spaceage.block.basic.RocketCouplingBlock;
 import rearth.oritech.spaceage.init.SpaceAgeBlocks;
 import rearth.oritech.spaceage.init.SpaceAgeItems;
 import rearth.oritech.spaceage.simulation.DenseOres.Family;
+
+import java.util.stream.Stream;
 
 import static net.minecraft.client.data.models.BlockModelGenerators.ROTATIONS_COLUMN_WITH_FACING;
 import static net.minecraft.client.data.models.BlockModelGenerators.ROTATION_FACING;
@@ -140,6 +144,7 @@ public class SpaceAgeModelProvider extends ModelProvider {
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.CARGO.get(), ROTATION_FACING);
         createDirectionalModelBlock(blocks, SpaceAgeBlocks.VACUUM_CRAFTER.get(), ROTATION_FACING);
         createAnimatedItemBlock(blocks, items, SpaceAgeBlocks.ROBOT_ARM.get());
+        createAnimatedItemBlock(blocks, items, SpaceAgeBlocks.DEITY_SIPHON.get());
 
         items.generateFlatItem(SpaceAgeItems.ALIEN_DEITY_SPAWN_EGG.get(), ModelTemplates.FLAT_ITEM);
         items.itemModelOutput.accept(SpaceAgeItems.ACTION_CARD.get(),
@@ -243,6 +248,13 @@ public class SpaceAgeModelProvider extends ModelProvider {
         blocks.blockStateOutput.accept(MultiVariantGenerator.dispatch(block, plainVariant(model)).with(ROTATION_HORIZONTAL_FACING));
         items.itemModelOutput.accept(block.asItem(),
                 ItemModelUtils.specialModel(ModelLocationUtils.getModelLocation(block.asItem()), new GeckolibItemSpecialRenderer.Unbaked()));
+    }
+
+    @Override
+    protected Stream<? extends Holder<Block>> getKnownBlocks() {
+
+        // The addons' blockstates are hand-authored, like those of Oritech's addons.
+        return super.getKnownBlocks().filter(block -> !(block.value() instanceof AstralAddonBlock));
     }
 
     @Override

@@ -317,7 +317,7 @@ public class MachineAddonBlock extends FaceAttachedHorizontalDirectionalBlock im
                 consumer.accept(Component.translatable("tooltip.oritech.addon_hunter_desc").withStyle(ChatFormatting.GRAY));
             if (blockType == BlockContent.CONTROL_UNIT_ADDON.value())
                 consumer.accept(Component.translatable("tooltip.oritech.addon_redstone_desc").withStyle(ChatFormatting.GRAY));
-            if (blockType == BlockContent.AUXILIARY_PROCESSING_CHAMBER_ADDON.value())
+            if (addonSettings.chamberCount() > 0)
                 consumer.accept(Component.translatable("tooltip.oritech.processing_addon_desc").withStyle(ChatFormatting.GRAY));
             if (blockType == BlockContent.MACHINE_SILK_TOUCH_ADDON.value())
                 consumer.accept(Component.translatable("tooltip.oritech.addon_silk_touch_desc").withStyle(ChatFormatting.GRAY));
